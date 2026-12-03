@@ -15,7 +15,7 @@
     <link rel="stylesheet" href="/picasso-base.css?v=6">
     <link rel="stylesheet" href="/picasso-select.css?v=5">
     <link rel="stylesheet" href="/contacts/entity-detail.css?v=23">
-    <link rel="stylesheet" href="daily-work.css?v=1">
+    <link rel="stylesheet" href="daily-work.css?v=3">
 </head>
 <body>
 <div class="dw-shell" data-testid="daily-work-page">
@@ -28,15 +28,21 @@
     <div class="dw-body" id="dwBody" data-testid="daily-work-body">
         <div class="dw-wrap">
 
-            <!-- The entry form: only "What did you do?" is required. The date and time fill themselves. -->
-            <section class="dw-card" id="dwFormCard" data-testid="dw-form-card">
-                <h2 class="dw-fold-head" data-fold="form" data-testid="dw-form-head">
-                    <span id="dwFormTitle">Log work</span>
+            <!-- Story 6933: the form shows only in edit mode (Add new, or Edit on an entry), and then the
+                 list is hidden until it is saved or canceled. A title or "What did you do?" is enough.
+                 The date and time fill themselves. -->
+            <section class="dw-card" id="dwFormCard" data-testid="dw-form-card" hidden>
+                <h2 data-testid="dw-form-head">
+                    <span id="dwFormTitle">New entry</span>
                     <span class="dw-sub" id="dwFormSub"></span>
-                    <span class="dw-chev" aria-hidden="true">&#9662;</span>
                 </h2>
                 <div class="dw-fold-body">
                     <div class="dw-warn" id="dwWarn" data-testid="dw-warn" role="alert"></div>
+                    <div class="dw-fld">
+                        <label for="fldTitle">Title</label>
+                        <input type="text" id="fldTitle" maxlength="200" autocomplete="off" data-testid="dw-title"
+                               placeholder="A few words, shown when the entry is rolled up">
+                    </div>
                     <div class="dw-fld">
                         <label for="fldWorkDone">What did you do?</label>
                         <textarea id="fldWorkDone" rows="2" maxlength="1000" data-testid="dw-work-done"
@@ -55,10 +61,11 @@
                     </div>
 
                     <div class="dw-more">
-                        <button type="button" class="dw-link-btn dw-fold-head" data-fold="more" data-testid="dw-more-toggle">
-                            <span class="dw-chev" aria-hidden="true">&#9662;</span> More
+                        <div class="dw-fold-head dw-band" data-fold="more" data-testid="dw-more-toggle" role="button" tabindex="0">
+                            <span>More</span>
                             <span class="dw-sub" id="dwMoreSummary"></span>
-                        </button>
+                            <span class="dw-chev" aria-hidden="true">&#9662;</span>
+                        </div>
                         <div class="dw-fold-body" data-testid="dw-more">
                             <div class="dw-row2">
                                 <div class="dw-fld">
@@ -102,7 +109,7 @@
                     <div class="dw-foot">
                         <button type="button" class="dw-btn danger" id="btnDelete" data-testid="dw-delete" hidden>Delete</button>
                         <span class="dw-spacer"></span>
-                        <button type="button" class="dw-btn" id="btnClear" data-testid="dw-clear">Clear</button>
+                        <button type="button" class="dw-btn" id="btnClear" data-testid="dw-clear">Cancel</button>
                         <button type="button" class="dw-btn primary" id="btnSave" data-testid="dw-save">Save</button>
                     </div>
                 </div>
@@ -113,6 +120,7 @@
                 <h2 class="dw-fold-head" data-fold="list" data-testid="dw-list-head">
                     <span>Entries</span>
                     <span class="dw-sub" id="dwCount" data-testid="dw-count"></span>
+                    <button type="button" class="dw-btn primary dw-add" id="btnAddNew" data-testid="dw-add-new">+ Add new</button>
                     <span class="dw-chev" aria-hidden="true">&#9662;</span>
                 </h2>
                 <div class="dw-fold-body">
@@ -120,7 +128,7 @@
                         <div class="dw-fld grow">
                             <label for="fldSearch">Search</label>
                             <input type="search" id="fldSearch" autocomplete="off" data-testid="dw-search"
-                                   placeholder="Words in what you did, a story, a person, a team">
+                                   placeholder="Words in a title, what you did, a story, a person, a team">
                         </div>
                         <div class="dw-fld">
                             <label for="fldRange">When</label>
@@ -134,7 +142,7 @@
                             </select>
                         </div>
                         <label class="dw-check"><input type="checkbox" id="chkFollowUp" data-testid="dw-follow-up-only"> Follow-ups only</label>
-                        <button type="button" class="dw-btn" id="btnFoldAll" data-testid="dw-fold-all" title="Fold every day">Fold all</button>
+                        <button type="button" class="dw-btn" id="btnFoldAll" data-testid="dw-fold-all" title="Fold every day and entry">Fold all</button>
                     </div>
                     <div id="dwList" data-testid="dw-list"><div class="dw-empty">Loading&hellip;</div></div>
                 </div>
@@ -154,6 +162,6 @@
 <script src="/picasso-select.js?v=5"></script>
 <script src="/contacts/entity-detail.js?v=126"></script>
 <script src="/contacts/entity-detail-echo.js?v=2"></script>
-<script src="daily-work.js?v=1"></script>
+<script src="daily-work.js?v=2"></script>
 </body>
 </html>

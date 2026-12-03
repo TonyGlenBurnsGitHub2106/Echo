@@ -120,9 +120,9 @@ public class JdbcDailyWorkRepository implements DailyWorkRepository {
             Map<String, Object> r = jdbc.queryForMap(
                 "EXEC dbo.stp_DailyWorkEntry_Save @prmDailyWorkEntryID=?, @prmWorkDate=?, @prmWorkDone=?,"
                     + " @prmStoryRef=?, @prmTeamID=?, @prmDailyWorkKindID=?, @prmMinutesSpent=?, @prmIsFollowUp=?,"
-                    + " @prmNotes=?, @prmContactIDs=?, @prmLinks=?, @prmUser=?",
+                    + " @prmNotes=?, @prmContactIDs=?, @prmLinks=?, @prmUser=?, @prmTitle=?",
                 id, d.workDate() == null ? null : Timestamp.valueOf(d.workDate()), d.workDone(), d.storyRef(),
-                d.teamId(), d.kindId(), d.minutesSpent(), d.isFollowUp(), d.notes(), contactIds, links, user);
+                d.teamId(), d.kindId(), d.minutesSpent(), d.isFollowUp(), d.notes(), contactIds, links, user, d.title());
             return intVal(r.get("DailyWorkEntryID"));
         } catch (DataAccessException ex) {
             throw SaveRefusedException.translate(ex);
@@ -158,7 +158,7 @@ public class JdbcDailyWorkRepository implements DailyWorkRepository {
             bool(r.get("IsFollowUp")), strOrNull(r.get("Notes")), strOrNull(r.get("NotesPreview")),
             bool(r.get("NotesCut")), contactsOf(strOrNull(r.get("ContactList"))), linksOf(strOrNull(r.get("LinkList"))),
             strOrNull(r.get("CreatedBy")), ts(r.get("CreatedDate")), strOrNull(r.get("ModifiedBy")),
-            ts(r.get("ModifiedDate")));
+            ts(r.get("ModifiedDate")), strOrNull(r.get("Title")));   // Story 6933
     }
 
     /** "12:Jill\t7:Ron" -> [(12, Jill), (7, Ron)]. A malformed item is skipped. */

@@ -376,14 +376,33 @@ class JdbcDailyWorkRepositoryITSpec extends EchoDbITSpec {
         8   | 'the entry is gone'          | 987654321 | null      | null      | null    | null        | null                            || 'That entry is no longer in Echo. Nothing was saved.'
     }
 
-    def "save should refuse 'Say what you did.' when workDone is blank"() {
+    def "save should refuse 'Give it a title or say what you did.' when workDone is blank and there is no title"() {
 
         when:
         repo.save(0, draft('   '), 'tony')
 
         then:
         SaveRefusedException ex = thrown()
-        ex.message == 'Say what you did. Nothing was saved.'
+        ex.message == 'Give it a title or say what you did. Nothing was saved.'
+    }
+
+    // Story 6933: a title alone is enough, and it comes back on get and search.
+    def "save should keep a title with no workDone and return it on get and search"() {
+
+        given:
+        String t = 'zz title ' + uniq()
+
+        when:
+        int id = repo.save(0, new EntryDraft(null, '', null, null, null, null, false, null, null, null, t), 'tony')
+        Entry e = repo.get(id).get()
+        List<Entry> found = repo.search(new Filter(null, null, t, null, null, false, 20))
+
+        then:
+        id > 0
+        e.title() == t
+        e.workDone() == ''
+        found*.id() == [id]
+        found[0].title() == t
     }
 
     def "save should refuse a link longer than 1000 characters"() {

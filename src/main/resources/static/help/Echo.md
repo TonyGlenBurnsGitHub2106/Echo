@@ -197,7 +197,7 @@ address, both types by name, notes, Important, order) are made again with Echo's
 same transaction -- an address Echo already has is linked, not duplicated. A failed import moves the
 files it had written to `EchoFiles\trash`.
 
-**Daily Work (11/26/2026, Story 6852).** Echo's own tables (in `db\tables-app.sql`, each with its
+**Daily Work (11/26/2026, Story 6852; Title 12/03/2026, Story 6933: `DailyWorkEntry.Title`, NVARCHAR(200), nullable, and a title or WorkDone is required).** Echo's own tables (in `db\tables-app.sql`, each with its
 `_LOG` mirror and three triggers): `Team`, `Contact` (with the `TeamID` it learns), `DailyWorkKind`,
 `DailyWorkEntry`, `DailyWorkEntryContact`, `DailyWorkEntryLink`. Leonardo's 2008 `DailyWork` tables
 are a different shape, so these are named apart and the drift tool never pairs them. The view
@@ -454,31 +454,39 @@ solution, cannot delete or share the solution, and cannot reach any other page o
 
 Main menu -> Work -> Daily Work. A log of what you did, kept so it takes seconds, not minutes.
 
-**Log something.** Type what you did (or the issue) in **What did you do?** and tap **Save**, or press
-**Ctrl+Enter**. That is a whole entry: the date and time are the moment you save. Everything else is
-optional:
+The page opens on the list. **+ Add new** opens the form, and while the form is up the list is out of
+sight; **Save** or **Cancel** brings it back. (12/03/2026, Story 6933.)
+
+**Log something.** Tap **+ Add new**, give it a **Title** (a few words, the line the list shows) or say
+what you did (or the issue) in **What did you do?**, and tap **Save**, or press **Ctrl+Enter**. Either
+box alone is a whole entry: the date and time are the moment you save. Everything else is optional:
 
 - **Who for**: pick a contact, as many as you like; each one shows as a chip (tap its x to take it off).
   Someone new? Type the name in the dropdown's box and tap **+ Add contact**.
 - **Team**: fills itself from the first contact you pick who has a team, unless you already chose one.
   Pick a team once with a contact and Echo remembers that contact's team. **+ Add team** makes a new one.
-- **More** holds the rest, folded until you want it: the **Story** (a key such as ABC-123, or its link),
+- **More** holds the rest, and is open whenever the form is (fold it if you like): the **Story** (a key such as ABC-123, or its link),
   **Kind of work** (Jira, support call, meeting ... with **+ Add kind**), **Confluence links** (paste one
   per line), the **Date** and **Time** (change them to log something from earlier), **Minutes spent**,
   **Needs a follow-up**, and **Notes**. Folded, More says what it holds.
 
 **The list.** Entries show newest first, a band per day (Today, Yesterday, then the date), with the
-day's count and minutes. Each row shows who it was for, the team, the kind, the story, and the
-Confluence links by their page names (they open in a new tab).
+day's count and minutes. Each entry rolls up to its time and title (an entry with no title shows the
+first line of what you did); tap it to roll it down and see what you did, who it was for, the team,
+the kind, the story, and the Confluence links by their page names (they open in a new tab). Echo
+remembers which entries you rolled down. A new entry shows rolled down after you save it.
 
-- **Search** finds words in what you did, the story, a person, a team, a kind or a link (every word
+- **Search** finds words in the title, what you did, the story, a person, a team, a kind or a link (every word
   must match; notes are not searched). **When** picks the span: this week, the last two weeks, this
   month, the last 90 days, this year, or everything. **Follow-ups only** shows just the flagged ones.
 - **Follow up** on a row flags it (an amber edge); tap it again when it is dealt with.
 - **View** shows the whole entry, notes and all, with **Edit** and **Print**. **Edit** opens it in the
-  form at the top: change it and **Save**, **Cancel edit**, or **Delete** (asks first).
-- **Clear** empties the form (it asks first when you have typed something).
-- Every heading folds, and Echo remembers what you folded; **Fold all** folds or opens every day.
+  form (the list steps aside): change it and **Save**, **Cancel**, or **Delete** (asks first).
+- **Cancel** (or Escape) closes the form and brings the list back. It asks first when you have typed
+  or changed something.
+- Every heading folds, and Echo remembers what you folded. **Fold all** steps through three levels:
+  from all folded, **Open days** opens every day with its entries rolled up; then **Open all** rolls
+  every entry down; then **Fold all** folds everything again.
 - **Print** prints what the list shows now: the span, search and filter, the count, then a table per day.
 
 ### The Print menu

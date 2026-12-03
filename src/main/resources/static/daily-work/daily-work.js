@@ -6,13 +6,20 @@
     // I don't want logging work to become a task unto itself." So: one required box (What did
     // you do?), the date and time are the moment of saving unless changed, the team fills itself
     // from the first contact picked, and everything else waits under More.
+    //
+    // Story 6933 (Tony, 2026-12-03): a Title above "What did you do?" (either one is enough), and
+    // each entry in the list rolls up to its title. The form shows only in edit mode, reached by
+    // Add new or an entry's Edit, and while it is up the list is hidden. More opens whenever the
+    // form does. The form, More and the list's bands are full-width.
 
     var VS = window.PicassoViewState;
     var PREFIX = 'echo.dw.';
     var KEY_DAYS = PREFIX + 'fold.days';
     var KEY_RANGE = PREFIX + 'range';
     var KEY_FOLLOW = PREFIX + 'followUp';
+    var KEY_OPEN_ENTRIES = PREFIX + 'open.entries';   // Story 6933: entries rolled down (the rest are rolled up)
     var MAX_FOLDED_DAYS = 120;
+    var MAX_OPEN_ENTRIES = 200;
 
     var mLookups = { teams: [], contacts: [], kinds: [] };
     var mPicked = [];            // contact ids on the form, in the order picked
@@ -21,6 +28,8 @@
     var mEntries = [];
     var mSearchTimer = null;
     var mLoadSeq = 0;
+    var mEditing = false;        // Story 6933: the form is up and the list is hidden
+    var mBaseline = '';          // the form as it was opened, to tell whether anything was typed
 
     function $(id) { return document.getElementById(id); }
     function esc(s) {
@@ -113,15 +122,21 @@
     function wireFolds() {
         Array.prototype.forEach.call(document.querySelectorAll('.dw-fold-head[data-fold]'), function (head) {
             var name = head.getAttribute('data-fold');
-            var saved = vsGet(foldKey(name));
-            // More starts folded; the form and the list start open.
-            applyFold(head, saved == null ? name === 'more' : saved === '1');
-            head.addEventListener('click', function (e) {
-                if (e.target.closest('a, input, select, textarea')) return;
+            // Story 6933: More opens every time the form does, so its fold is not remembered.
+            var saved = name === 'more' ? null : vsGet(foldKey(name));
+            applyFold(head, saved === '1');
+            function toggle() {
                 var folded = !head.parentNode.classList.contains('is-folded');
                 applyFold(head, folded);
-                vsSet(foldKey(name), folded ? '1' : '0');
+                if (name !== 'more') vsSet(foldKey(name), folded ? '1' : '0');
                 if (name === 'more') paintMoreSummary();
+            }
+            head.addEventListener('click', function (e) {
+                if (e.target.closest('a, button, input, select, textarea')) return;
+                toggle();
+            });
+            head.addEventListener('keydown', function (e) {
+                if ((e.key === 'Enter' || e.key === ' ') && e.target === head) { e.preventDefault(); toggle(); }
             });
         });
     }
@@ -132,6 +147,22 @@
     }
     function setFoldedDays(list) {
         vsSet(KEY_DAYS, list.slice(-MAX_FOLDED_DAYS).join(','));
+    }
+
+    function openEntries() {
+        var raw = vsGet(KEY_OPEN_ENTRIES) || '';
+        return raw ? raw.split(',') : [];
+    }
+    function setOpenEntries(list) {
+        vsSet(KEY_OPEN_ENTRIES, list.slice(-MAX_OPEN_ENTRIES).join(','));
+    }
+
+    /** The line a rolled-up entry shows: its title, else the first line of what I did. */
+    function titleOf(e) {
+        var t = String(e.title || '').trim();
+        if (t) return { text: t, untitled: false };
+        var first = String(e.workDone || '').split(/\r?\n/)[0].trim();
+        return { text: first || '(no title)', untitled: true };
     }
 
     // ---- lookups and the dropdowns --------------------------------------------------------
@@ -221,9 +252,28 @@
         $('dwMoreSummary').textContent = bits.filter(Boolean).length ? '(' + bits.filter(Boolean).join(', ') + ')' : '';
     }
 
+    /** Story 6933: anything changed since the form opened (a new entry or an edit). */
     function hasTyping() {
-        return !!($('fldWorkDone').value.trim() || mPicked.length || $('fldStory').value.trim() || $('fldLinks').value.trim()
-            || $('fldNotes').value.trim() || $('fldMinutes').value || $('fldFollowUp').checked || $('fldKind').value);
+        return mEditing && JSON.stringify(draft()) !== mBaseline;
+    }
+
+    /** Story 6933: edit mode shows the form and hides the list; leaving it does the reverse. */
+    function setEditing(on) {
+        mEditing = on;
+        $('dwFormCard').hidden = !on;
+        $('dwListCard').hidden = on;
+        document.body.classList.toggle('dw-editing', on);
+        if (on) {
+            openFold('more');   // More is open whenever the form is (Tony, 2026-12-03)
+            mBaseline = JSON.stringify(draft());
+            $('dwBody').scrollTop = 0;
+            $('fldTitle').focus();
+        }
+    }
+
+    function addNew() {
+        resetForm();
+        setEditing(true);
     }
 
     function resetForm() {
@@ -231,6 +281,7 @@
         mPicked = [];
         mWhenTouched = false;
         warn('');
+        $('fldTitle').value = '';
         $('fldWorkDone').value = '';
         $('fldStory').value = '';
         $('fldLinks').value = '';
@@ -242,10 +293,9 @@
         fillKinds('');
         setWhen(new Date());
         paintChips();
-        $('dwFormTitle').textContent = 'Log work';
+        $('dwFormTitle').textContent = 'New entry';
         $('dwFormSub').textContent = '';
         $('btnDelete').hidden = true;
-        $('btnClear').textContent = 'Clear';
         paintWhenHint();
         paintMoreSummary();
     }
@@ -254,7 +304,8 @@
         var head = document.querySelector('.dw-fold-head[data-fold="' + name + '"]');
         if (head && head.parentNode.classList.contains('is-folded')) {
             applyFold(head, false);
-            vsSet(foldKey(name), '0');
+            if (name !== 'more') vsSet(foldKey(name), '0');
+            if (name === 'more') paintMoreSummary();
         }
     }
 
@@ -264,6 +315,7 @@
         var e = r.data;
         resetForm();
         mEditId = e.id;
+        $('fldTitle').value = e.title || '';
         $('fldWorkDone').value = e.workDone || '';
         mPicked = (e.contacts || []).map(function (c) { return c.id; });
         // A contact made inactive still shows on an old entry: keep its name for the chip.
@@ -281,12 +333,9 @@
         $('dwFormTitle').textContent = 'Edit entry';
         $('dwFormSub').textContent = when ? dayLabel(when) + ' ' + clock(when) : '';
         $('btnDelete').hidden = false;
-        $('btnClear').textContent = 'Cancel edit';
         paintWhenHint();
         paintMoreSummary();
-        openFold('form');
-        $('dwBody').scrollTop = 0;
-        $('fldWorkDone').focus();
+        setEditing(true);
     }
 
     function draft() {
@@ -298,6 +347,7 @@
         }
         return {
             workDate: when,
+            title: $('fldTitle').value,
             workDone: $('fldWorkDone').value,
             storyRef: $('fldStory').value,
             teamId: $('fldTeam').value ? +$('fldTeam').value : null,
@@ -313,7 +363,7 @@
     async function save() {
         warn('');
         var body = draft();
-        if (!body.workDone.trim()) { warn('Say what you did.'); $('fldWorkDone').focus(); return; }
+        if (!body.workDone.trim() && !body.title.trim()) { warn('Give it a title or say what you did.'); $('fldTitle').focus(); return; }
         if (body.minutesSpent != null && (isNaN(body.minutesSpent) || body.minutesSpent < 0 || body.minutesSpent > 1440)) {
             warn('Minutes spent should be between 0 and 1440.'); openFold('more'); return;
         }
@@ -327,23 +377,26 @@
         // contact its team (the proc learns it), so the lookups are read again before the next pick.
         await loadLookups();
         resetForm();
+        setEditing(false);
         await loadList(r.data && r.data.id);
-        $('fldWorkDone').focus();
     }
 
-    async function clearOrCancel() {
+    /** Cancel: back to the list. Asks first when anything was typed (Escape never throws typing away). */
+    async function cancelEdit() {
+        if (!mEditing) return;
         if (hasTyping()) {
             var ok = await window.Picasso.yesNo(mEditId ? 'Stop editing? The changes you made are not saved.'
-                                                         : 'Clear what you typed?');
+                                                         : 'Throw away this new entry?');
             if (!ok) return;
         }
         resetForm();
-        $('fldWorkDone').focus();
+        setEditing(false);
+        $('btnAddNew').focus();
     }
 
     async function deleteEntry() {
         if (!mEditId) return;
-        var what = $('fldWorkDone').value.trim();
+        var what = $('fldTitle').value.trim() || $('fldWorkDone').value.trim();
         if (what.length > 60) what = what.slice(0, 57) + '...';
         var ok = await window.Picasso.confirmDelete('Delete Daily Work entry: ' + what + '?\n\n' +
             'Its contacts and links come off with it (the people and teams stay). This cannot be undone.');
@@ -351,6 +404,7 @@
         var r = await window.LWAuth.apiPost('/api/daily-work/entries/' + mEditId, null, 'DELETE');
         if (!r || !r.ok) { await window.Picasso.error(fail(r, 'The entry was not deleted.')); return; }
         resetForm();
+        setEditing(false);
         await loadList();
     }
 
@@ -399,8 +453,9 @@
         return h ? h + 'h' + (mm ? ' ' + mm + 'm' : '') : mm + 'm';
     }
 
-    function entryHtml(e) {
+    function entryHtml(e, open) {
         var d = parseLocal(e.workDate);
+        var t = titleOf(e);
         var meta = [];
         (e.contacts || []).forEach(function (c) { meta.push('<span class="dw-chip plain">' + esc(c.name) + '</span>'); });
         if (e.teamName) meta.push('<span class="dw-chip team">' + esc(e.teamName) + '</span>');
@@ -408,10 +463,17 @@
         if (e.storyRef) meta.push('<span>Story ' + storyHtml(e.storyRef) + '</span>');
         (e.links || []).forEach(function (l) { meta.push(linkHtml(l)); });
         if (e.minutesSpent) meta.push('<span>' + esc(minutesText(e.minutesSpent)) + '</span>');
-        return '<div class="dw-entry' + (e.followUp ? ' follow' : '') + '" data-id="' + e.id + '" data-testid="dw-entry">' +
-            '<div class="dw-time">' + (d ? esc(clock(d)) : '') + '</div>' +
+        // Story 6933: rolled up, only the head shows (time and title); rolled down, the rest.
+        return '<div class="dw-entry' + (e.followUp ? ' follow' : '') + (open ? '' : ' is-folded') + '" data-id="' + e.id + '" data-testid="dw-entry">' +
+            '<div class="dw-fold-head dw-entry-head" data-testid="dw-entry-head" role="button" tabindex="0" aria-expanded="' + (open ? 'true' : 'false') + '">' +
+                '<span class="dw-chev" aria-hidden="true">&#9662;</span>' +
+                '<span class="dw-time">' + (d ? esc(clock(d)) : '') + '</span>' +
+                '<span class="dw-title' + (t.untitled ? ' untitled' : '') + '" data-testid="dw-entry-title">' + esc(t.text) + '</span>' +
+                (e.followUp ? '<span class="dw-mark" title="Needs a follow-up">&#9873;</span>' : '') +
+            '</div>' +
+            '<div class="dw-entry-body">' +
             '<div class="dw-main">' +
-                '<div class="dw-what" data-testid="dw-entry-what">' + esc(e.workDone) + '</div>' +
+                (e.workDone ? '<div class="dw-what" data-testid="dw-entry-what">' + esc(e.workDone) + '</div>' : '') +
                 (meta.length ? '<div class="dw-meta">' + meta.join('') + '</div>' : '') +
                 (e.notesPreview ? '<div class="dw-notes">' + esc(e.notesPreview) + (e.notesCut ? '...' : '') + '</div>' : '') +
             '</div>' +
@@ -421,6 +483,7 @@
                     (e.followUp ? '&#9873; Follow up' : '&#9872; Follow up') + '</button>' +
                 '<a data-view="' + e.id + '" data-testid="dw-entry-view">View</a>' +
                 '<a data-edit="' + e.id + '" data-testid="dw-entry-edit">Edit</a>' +
+            '</div>' +
             '</div>' +
         '</div>';
     }
@@ -437,6 +500,8 @@
             return;
         }
         var folded = foldedDays();
+        var opened = openEntries();
+        if (flashId && opened.indexOf(String(flashId)) < 0) { opened.push(String(flashId)); setOpenEntries(opened); }
         $('dwList').innerHTML = groupByDay(mEntries).map(function (g) {
             var isFolded = folded.indexOf(g.key) >= 0;
             return '<div class="dw-day' + (isFolded ? ' is-folded' : '') + '" data-day="' + g.key + '" data-testid="dw-day">' +
@@ -444,7 +509,7 @@
                     ' <span class="dw-sub">' + g.entries.length + (g.entries.length === 1 ? ' entry' : ' entries') +
                     (g.minutes ? ', ' + esc(minutesText(g.minutes)) : '') + '</span>' +
                     '<span class="dw-chev" aria-hidden="true">&#9662;</span></div>' +
-                '<div class="dw-fold-body">' + g.entries.map(entryHtml).join('') + '</div>' +
+                '<div class="dw-fold-body">' + g.entries.map(function (e) { return entryHtml(e, opened.indexOf(String(e.id)) >= 0); }).join('') + '</div>' +
             '</div>';
         }).join('');
         var follow = mEntries.filter(function (e) { return e.followUp; }).length;
@@ -456,6 +521,7 @@
             if (row) {
                 var day = row.closest('.dw-day');
                 if (day && day.classList.contains('is-folded')) toggleDay(day, false);
+                row.scrollIntoView({ block: 'nearest' });
             }
         }
     }
@@ -469,26 +535,60 @@
         paintFoldAll();
     }
 
+    function toggleEntry(row, folded) {
+        var id = row.getAttribute('data-id');
+        row.classList.toggle('is-folded', folded);
+        var head = row.querySelector('.dw-entry-head');
+        if (head) head.setAttribute('aria-expanded', folded ? 'false' : 'true');
+        var list = openEntries().filter(function (k) { return k !== id; });
+        if (!folded) list.push(id);
+        setOpenEntries(list);
+        paintFoldAll();
+    }
+
+    /** Story 6933: what the next Fold All tap does -- 'days' (open the days, entries rolled up), 'all', or 'fold'. */
+    function nextFoldStep() {
+        var days = Array.prototype.slice.call(document.querySelectorAll('.dw-day'));
+        var rows = Array.prototype.slice.call(document.querySelectorAll('.dw-entry'));
+        var anyDayOpen = days.some(function (d) { return !d.classList.contains('is-folded'); });
+        if (!anyDayOpen) return 'days';
+        var allDaysOpen = days.every(function (d) { return !d.classList.contains('is-folded'); });
+        var allRowsOpen = rows.every(function (r) { return !r.classList.contains('is-folded'); });
+        return allDaysOpen && allRowsOpen ? 'fold' : 'all';
+    }
+
     function paintFoldAll() {
-        var days = document.querySelectorAll('.dw-day');
         var btn = $('btnFoldAll');
-        btn.hidden = days.length < 2;
-        var anyOpen = Array.prototype.some.call(days, function (d) { return !d.classList.contains('is-folded'); });
-        btn.textContent = anyOpen ? 'Fold all' : 'Open all';
-        btn.title = anyOpen ? 'Fold every day' : 'Open every day';
+        btn.hidden = !document.querySelector('.dw-entry');
+        var step = nextFoldStep();
+        btn.textContent = step === 'days' ? 'Open days' : (step === 'all' ? 'Open all' : 'Fold all');
+        btn.title = step === 'days' ? 'Open every day, entries rolled up to their titles'
+            : (step === 'all' ? 'Open every day and every entry' : 'Fold every day and entry');
     }
 
     function foldAll() {
+        var step = nextFoldStep();
         var days = Array.prototype.slice.call(document.querySelectorAll('.dw-day'));
-        var anyOpen = days.some(function (d) { return !d.classList.contains('is-folded'); });
-        var list = foldedDays();
+        var rows = Array.prototype.slice.call(document.querySelectorAll('.dw-entry'));
+        var dayList = foldedDays();
         days.forEach(function (d) {
             var key = d.getAttribute('data-day');
-            d.classList.toggle('is-folded', anyOpen);
-            list = list.filter(function (k) { return k !== key; });
-            if (anyOpen) list.push(key);
+            d.classList.toggle('is-folded', step === 'fold');
+            dayList = dayList.filter(function (k) { return k !== key; });
+            if (step === 'fold') dayList.push(key);
         });
-        setFoldedDays(list);
+        setFoldedDays(dayList);
+        var openList = openEntries();
+        rows.forEach(function (r) {
+            var id = r.getAttribute('data-id');
+            var open = step === 'all';
+            r.classList.toggle('is-folded', !open);
+            var head = r.querySelector('.dw-entry-head');
+            if (head) head.setAttribute('aria-expanded', open ? 'true' : 'false');
+            openList = openList.filter(function (k) { return k !== id; });
+            if (open) openList.push(id);
+        });
+        setOpenEntries(openList);
         paintFoldAll();
     }
 
@@ -506,13 +606,14 @@
         var r = await window.LWAuth.apiGet('/api/daily-work/entries/' + id);
         if (!r || !r.ok || !r.data) { await window.Picasso.error(fail(r, 'Could not open that entry.')); return; }
         var e = r.data, d = parseLocal(e.workDate);
-        var title = String(e.workDone || '').split(/\r?\n/)[0];
+        var title = titleOf(e).text;
         if (title.length > 80) title = title.slice(0, 77) + '...';
         window.LWED.showRecordView({
             badge: 'Daily Work',
             title: title,
             fields: [
                 { label: 'When', value: d ? dayLabel(d) + ', ' + clock(d) : '' },
+                { label: 'Title', value: e.title || '' },
                 { label: 'What I did', type: 'textarea', value: e.workDone },
                 { label: 'Who for', value: (e.contacts || []).map(function (c) { return c.name; }).join(', ') },
                 { label: 'Team', value: e.teamName || '' },
@@ -551,7 +652,8 @@
                     var cell = 'style="vertical-align:top;border-bottom:1px solid #ddd;padding:3px 4px"';
                     return '<tr>' +
                         '<td ' + cell + '>' + (d ? esc(clock(d)) : '') + '</td>' +
-                        '<td ' + cell + '>' + esc(e.workDone) + (e.followUp ? ' <b>(follow up)</b>' : '') +
+                        '<td ' + cell + '>' + (e.title ? '<b>' + esc(e.title) + '</b>' + (e.workDone ? '<br>' : '') : '') +
+                            esc(e.workDone) + (e.followUp ? ' <b>(follow up)</b>' : '') +
                             (e.notesPreview ? '<br><i>' + esc(e.notesPreview) + (e.notesCut ? '...' : '') + '</i>' : '') + '</td>' +
                         '<td ' + cell + '>' + esc((e.contacts || []).map(function (c) { return c.name; }).join(', ')) + '</td>' +
                         '<td ' + cell + '>' + esc(e.teamName || '') + '</td>' +
@@ -572,7 +674,8 @@
             b.disabled = true;
             save().finally(function () { b.disabled = false; });
         });
-        $('btnClear').addEventListener('click', clearOrCancel);
+        $('btnClear').addEventListener('click', cancelEdit);
+        $('btnAddNew').addEventListener('click', function (e) { e.stopPropagation(); addNew(); });
         $('btnDelete').addEventListener('click', deleteEntry);
         $('btnPrint').addEventListener('click', function (e) { e.preventDefault(); printReport(); });
         $('btnFoldAll').addEventListener('click', foldAll);
@@ -580,6 +683,14 @@
         // Ctrl+Enter (or Cmd+Enter) saves from anywhere in the form.
         $('dwFormCard').addEventListener('keydown', function (e) {
             if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('btnSave').click(); }
+        });
+        // Escape leaves edit mode, asking first when anything was typed. A Picasso dropdown or
+        // dialog that is open takes its own Escape first.
+        document.addEventListener('keydown', function (e) {
+            if (e.key !== 'Escape' || !mEditing || e.defaultPrevented) return;
+            if (document.querySelector('.pdlg-backdrop')) return;
+            e.preventDefault();
+            cancelEdit();
         });
 
         $('fldContact').addEventListener('change', function () {
@@ -642,8 +753,18 @@
             var edit = t.closest('[data-edit]');
             if (edit) { startEdit(+edit.getAttribute('data-edit')); return; }
             if (t.closest('a')) return;   // a story or Confluence link opens itself
+            var entryHead = t.closest('.dw-entry-head');
+            if (entryHead) { var row = entryHead.parentNode; toggleEntry(row, !row.classList.contains('is-folded')); return; }
             var head = t.closest('.dw-day > .dw-fold-head');
             if (head) { var day = head.parentNode; toggleDay(day, !day.classList.contains('is-folded')); }
+        });
+        $('dwList').addEventListener('keydown', function (e) {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            var entryHead = e.target.closest && e.target.closest('.dw-entry-head');
+            if (!entryHead || e.target !== entryHead) return;
+            e.preventDefault();
+            var row = entryHead.parentNode;
+            toggleEntry(row, !row.classList.contains('is-folded'));
         });
     }
 
@@ -654,7 +775,8 @@
         wire();
         await loadLookups();
         resetForm();
+        setEditing(false);
         await loadList();
-        $('fldWorkDone').focus();
+        $('btnAddNew').focus();
     })();
 })();

@@ -17,7 +17,7 @@ AS
 /*
 
 Story 6852 (Daily Work): the entries for the list, newest first, filtered and limited here --
-never in Java. Every word of @prmText must appear in what I did, the story, the team, the
+never in Java. Every word of @prmText must appear in the title, what I did, the story, the team, the
 kind, a contact's name or a link. Notes are NOT searched and NOT returned (only the first 300
 characters, NotesPreview): a list never scans or carries an NVARCHAR(MAX) body. A work log
 grows by a handful of rows a day, so LIKE over these short columns stays instant; if it ever
@@ -33,6 +33,7 @@ VERSION HISTORY
 Date        Developer    Description
 ----------  -----------  ------------------------------------------------------------
 2026-11-25  Felix        New (Story 6852).
+2026-12-03  Felix        Story 6933: returns and searches Title.
 
 */
 
@@ -56,7 +57,7 @@ BEGIN
 END
 
 SELECT TOP (@top)
-       v.DailyWorkEntryID, v.WorkDate, v.WorkDone, v.StoryRef, v.TeamID, v.TeamName,
+       v.DailyWorkEntryID, v.WorkDate, v.WorkDone, v.Title, v.StoryRef, v.TeamID, v.TeamName,
        v.DailyWorkKindID, v.KindName, v.MinutesSpent, v.IsFollowUp, v.NotesPreview, v.NotesCut,
        v.ContactList, v.LinkList, v.CreatedBy, v.CreatedDate, v.ModifiedBy, v.ModifiedDate
 FROM   dbo.vw_DailyWorkEntry v
@@ -67,7 +68,7 @@ WHERE  (@prmFromDate IS NULL OR v.WorkDate >= CAST(@prmFromDate AS DATETIME))
   AND  (@prmContactID IS NULL OR EXISTS (SELECT 1 FROM dbo.DailyWorkEntryContact x
                                         WHERE x.DailyWorkEntryID = v.DailyWorkEntryID AND x.ContactID = @prmContactID))
   AND  NOT EXISTS (SELECT 1 FROM @words w
-                   WHERE ISNULL(v.WorkDone, N'') + N' ' + ISNULL(v.StoryRef, N'') + N' ' + ISNULL(v.TeamName, N'') + N' '
+                   WHERE ISNULL(v.Title, N'') + N' ' + ISNULL(v.WorkDone, N'') + N' ' + ISNULL(v.StoryRef, N'') + N' ' + ISNULL(v.TeamName, N'') + N' '
                          + ISNULL(v.KindName, N'') + N' ' + ISNULL(v.ContactList, N'') + N' ' + ISNULL(v.LinkList, N'')
                          NOT LIKE N'%' + REPLACE(REPLACE(REPLACE(w.Word, N'[', N'[[]'), N'%', N'[%]'), N'_', N'[_]') + N'%')
 ORDER BY v.WorkDate DESC, v.DailyWorkEntryID DESC

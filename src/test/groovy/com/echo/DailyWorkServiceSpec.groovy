@@ -156,33 +156,80 @@ class DailyWorkServiceSpec extends EchoSpockBaseSpec {
     }
 
     @Unroll
-    def "save should refuse 'Say what you did.' when workDone is #scenario"() {
+    // Story 6933: a title or what I did is enough; both blank is refused.
+    def "save should refuse 'Give it a title or say what you did.' when workDone is #scenario and there is no title"() {
 
         when:
-        service.save(0, new EntryDraft(null, workDone, null, null, null, null, null, null, null, null), 'tony')
+        service.save(0, new EntryDraft(null, workDone, null, null, null, null, null, null, null, null, title), 'tony')
 
         then:
         IllegalArgumentException ex = thrown()
-        ex.message == 'Say what you did.'
+        ex.message == 'Give it a title or say what you did.'
         0 * repo._
 
         where:
-        scenario    | workDone
-        'null'      | null
-        'empty'     | ''
-        'blank'     | '   '
-        'a newline' | '\n\t'
+        scenario    | workDone | title
+        'null'      | null     | null
+        'empty'     | ''       | ''
+        'blank'     | '   '    | '  '
+        'a newline' | '\n\t'   | '\t'
     }
 
-    def "save should refuse 'Say what you did.' when the draft itself is null"() {
+    def "save should refuse 'Give it a title or say what you did.' when the draft itself is null"() {
 
         when:
         service.save(0, null, 'tony')
 
         then:
         IllegalArgumentException ex = thrown()
-        ex.message == 'Say what you did.'
+        ex.message == 'Give it a title or say what you did.'
         0 * repo._
+    }
+
+    def "save should accept a title alone and send it trimmed with an empty workDone"() {
+
+        given:
+        EntryDraft sent = null
+
+        when:
+        int id = service.save(0, new EntryDraft(null, null, null, null, null, null, null, null, null, null, '  Claims call  '), 'tony')
+
+        then:
+        1 * repo.save(0, _, 'tony') >> { args -> sent = args[1]; 41 }
+        id == 41
+        sent.title() == 'Claims call'
+        sent.workDone() == ''
+    }
+
+    def "save should send a null title when the title is blank and workDone is given"() {
+
+        given:
+        EntryDraft sent = null
+
+        when:
+        service.save(0, new EntryDraft(null, 'Did a thing', null, null, null, null, null, null, null, null, '   '), 'tony')
+
+        then:
+        1 * repo.save(0, _, 'tony') >> { args -> sent = args[1]; 1 }
+        sent.title() == null
+        sent.workDone() == 'Did a thing'
+    }
+
+    def "save should refuse a title longer than 200 characters"() {
+
+        when:
+        service.save(0, new EntryDraft(null, null, null, null, null, null, null, null, null, null, 'x' * 201), 'tony')
+
+        then:
+        IllegalArgumentException ex = thrown()
+        ex.message == 'The title is longer than 200 characters. Put the rest in What did you do.'
+        0 * repo._
+    }
+
+    def "the ten-argument EntryDraft should carry no title"() {
+
+        expect:
+        new EntryDraft(null, 'w', null, null, null, null, null, null, null, null).title() == null
     }
 
     @Unroll

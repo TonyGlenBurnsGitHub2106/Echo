@@ -13,12 +13,13 @@ VERSION HISTORY
 Date        Developer    Description
 ----------  -----------  ----------------------------------------------------------
 2026-11-25  Felix        Story 6852 (Daily Work): audit row into DailyWorkEntry_LOG.
+2026-12-03  Felix        Story 6933: carries Title.
 
 */
 
 CREATE TRIGGER dbo.trg_DailyWorkEntry_Update ON dbo.DailyWorkEntry AFTER UPDATE AS
 BEGIN SET NOCOUNT ON;
-    INSERT INTO dbo.DailyWorkEntry_LOG (IsInsertion, DailyWorkEntryID, WorkDate, WorkDone, StoryRef, TeamID, DailyWorkKindID, MinutesSpent, IsFollowUp, Notes, CreatedBy, CreatedDate, ModifiedBy, ModifiedDate)
-    SELECT 0, DailyWorkEntryID, WorkDate, WorkDone, StoryRef, TeamID, DailyWorkKindID, MinutesSpent, IsFollowUp, Notes, CreatedBy, CreatedDate, ModifiedBy, ModifiedDate FROM Inserted; END;
+    INSERT INTO dbo.DailyWorkEntry_LOG (IsInsertion, DailyWorkEntryID, WorkDate, WorkDone, StoryRef, TeamID, DailyWorkKindID, MinutesSpent, IsFollowUp, Notes, CreatedBy, CreatedDate, ModifiedBy, ModifiedDate, Title)
+    SELECT 0, DailyWorkEntryID, WorkDate, WorkDone, StoryRef, TeamID, DailyWorkKindID, MinutesSpent, IsFollowUp, Notes, CreatedBy, CreatedDate, ModifiedBy, ModifiedDate, Title FROM Inserted; END;
 
 GO

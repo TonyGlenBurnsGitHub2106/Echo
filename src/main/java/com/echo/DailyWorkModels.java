@@ -6,7 +6,9 @@ import java.util.List;
 
 /**
  * Story 6852 (Daily Work): the shapes behind /api/daily-work. A quick log of what I did at work:
- * only {@code workDone} is required, everything else is optional.
+ * a title or {@code workDone} is required (either one), everything else is optional.
+ * Story 6933 added {@code title}, last in each record; the older constructors stay so callers
+ * that know nothing of it (and the specs) still build an entry with no title.
  */
 public final class DailyWorkModels {
 
@@ -33,7 +35,19 @@ public final class DailyWorkModels {
                         Integer minutesSpent, boolean followUp, String notes, String notesPreview,
                         boolean notesCut, List<EntryContact> contacts, List<String> links,
                         String createdBy, LocalDateTime createdDate, String modifiedBy,
-                        LocalDateTime modifiedDate) { }
+                        LocalDateTime modifiedDate, String title) {
+
+        /** Story 6933: an entry with no title. */
+        public Entry(int id, LocalDateTime workDate, String workDone, String storyRef,
+                     Integer teamId, String teamName, Integer kindId, String kindName,
+                     Integer minutesSpent, boolean followUp, String notes, String notesPreview,
+                     boolean notesCut, List<EntryContact> contacts, List<String> links,
+                     String createdBy, LocalDateTime createdDate, String modifiedBy,
+                     LocalDateTime modifiedDate) {
+            this(id, workDate, workDone, storyRef, teamId, teamName, kindId, kindName, minutesSpent, followUp,
+                notes, notesPreview, notesCut, contacts, links, createdBy, createdDate, modifiedBy, modifiedDate, null);
+        }
+    }
 
     /**
      * What the page sends to add or change an entry. A null workDate means "now". followUp is a
@@ -42,7 +56,14 @@ public final class DailyWorkModels {
      */
     public record EntryDraft(LocalDateTime workDate, String workDone, String storyRef, Integer teamId,
                              Integer kindId, Integer minutesSpent, Boolean followUp, String notes,
-                             List<Integer> contactIds, List<String> links) {
+                             List<Integer> contactIds, List<String> links, String title) {
+
+        /** Story 6933: a draft with no title. */
+        public EntryDraft(LocalDateTime workDate, String workDone, String storyRef, Integer teamId,
+                          Integer kindId, Integer minutesSpent, Boolean followUp, String notes,
+                          List<Integer> contactIds, List<String> links) {
+            this(workDate, workDone, storyRef, teamId, kindId, minutesSpent, followUp, notes, contactIds, links, null);
+        }
 
         public boolean isFollowUp() { return Boolean.TRUE.equals(followUp); }
     }

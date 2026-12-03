@@ -19,6 +19,7 @@ VERSION HISTORY
 Date        Developer    Description
 ----------  -----------  ------------------------------------------------------------
 2026-11-25  Felix        New (Story 6852).
+2026-12-03  Felix        Story 6933: Title.
 
 */
 CREATE VIEW dbo.vw_DailyWorkEntry
@@ -26,6 +27,7 @@ AS
 SELECT e.DailyWorkEntryID,
        e.WorkDate,
        e.WorkDone,
+       e.Title,
        e.StoryRef,
        e.TeamID,
        t.TeamName,

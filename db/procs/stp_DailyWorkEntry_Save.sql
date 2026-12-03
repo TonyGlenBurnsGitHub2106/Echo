@@ -16,21 +16,22 @@ CREATE PROCEDURE dbo.stp_DailyWorkEntry_Save
     @prmNotes            NVARCHAR(MAX)  = NULL,
     @prmContactIDs       VARCHAR(4000)  = NULL,   -- "12,7,30" in the order picked
     @prmLinks            NVARCHAR(MAX)  = NULL,   -- one URL per line
-    @prmUser             NVARCHAR(100)  = NULL
+    @prmUser             NVARCHAR(100)  = NULL,
+    @prmTitle            NVARCHAR(200)  = NULL    -- Story 6933: the short line a rolled-up row shows
 AS
 
 /*
 
 Story 6852 (Daily Work): add or change one entry, its contacts and its links, in one
-transaction. Only @prmWorkDone is required.
+transaction. A title or what I did is required (either one; Story 6933 added the title).
 
 Everything is checked BEFORE the first write; a refusal ends "Nothing was saved." and writes
 nothing (SaveRefusedException shows it as is):
-  - what I did is blank
+  - the title and what I did are both blank
   - the entry, team, kind or a contact is not in Echo
   - minutes outside 0 .. 1440
   - a link that does not start with http:// or https:// (no javascript: in an href)
-  - a new entry with the same words as one saved in the last two minutes (a double tap)
+  - a new entry with the same title and words as one saved in the last two minutes (a double tap)
 
 Contacts and links are replaced as a set. A contact with no team yet is given the entry's
 team, so the page can fill the team from the contact next time.
@@ -49,6 +50,7 @@ VERSION HISTORY
 Date        Developer    Description
 ----------  -----------  ------------------------------------------------------------
 2026-11-25  Felix        New (Story 6852).
+2026-12-03  Felix        Story 6933: @prmTitle; a title or what I did is enough.
 
 */
 
@@ -56,6 +58,7 @@ SET NOCOUNT ON
 SET XACT_ABORT ON
 
 DECLARE @workDone NVARCHAR(1000) = LTRIM(RTRIM(ISNULL(@prmWorkDone, N'')))
+DECLARE @title    NVARCHAR(200)  = NULLIF(LTRIM(RTRIM(ISNULL(@prmTitle, N''))), N'')
 DECLARE @story    NVARCHAR(400)  = NULLIF(LTRIM(RTRIM(ISNULL(@prmStoryRef, N''))), N'')
 DECLARE @notes    NVARCHAR(MAX)  = NULLIF(LTRIM(RTRIM(ISNULL(@prmNotes, N''))), N'')
 DECLARE @when     DATETIME       = ISNULL(@prmWorkDate, GETDATE())
@@ -63,9 +66,9 @@ DECLARE @id       INT            = ISNULL(@prmDailyWorkEntryID, 0)
 
 -- ---- check everything first ------------------------------------------------------------
 
-IF @workDone = N''
+IF @workDone = N'' AND @title IS NULL
 BEGIN
-    RAISERROR('Say what you did. Nothing was saved.', 16, 1)
+    RAISERROR('Give it a title or say what you did. Nothing was saved.', 16, 1)
     RETURN
 END
 IF @id > 0 AND NOT EXISTS (SELECT 1 FROM dbo.DailyWorkEntry WHERE DailyWorkEntryID = @id)
@@ -128,7 +131,8 @@ BEGIN
 END
 
 IF @id = 0 AND EXISTS (SELECT 1 FROM dbo.DailyWorkEntry
-                       WHERE WorkDone = @workDone AND CreatedDate >= DATEADD(MINUTE, -2, GETDATE()))
+                       WHERE WorkDone = @workDone AND ISNULL(Title, N'') = ISNULL(@title, N'')
+                         AND CreatedDate >= DATEADD(MINUTE, -2, GETDATE()))
 BEGIN
     RAISERROR('That entry was just saved. Nothing was saved.', 16, 1)
     RETURN
@@ -140,9 +144,9 @@ BEGIN TRAN
 
     IF @id = 0
     BEGIN
-        INSERT INTO dbo.DailyWorkEntry (WorkDate, WorkDone, StoryRef, TeamID, DailyWorkKindID, MinutesSpent,
+        INSERT INTO dbo.DailyWorkEntry (WorkDate, Title, WorkDone, StoryRef, TeamID, DailyWorkKindID, MinutesSpent,
                                         IsFollowUp, Notes, CreatedBy)
-        VALUES (@when, @workDone, @story, @prmTeamID, @prmDailyWorkKindID, @prmMinutesSpent,
+        VALUES (@when, @title, @workDone, @story, @prmTeamID, @prmDailyWorkKindID, @prmMinutesSpent,
                 ISNULL(@prmIsFollowUp, 0), @notes, @prmUser)
         SET @id = SCOPE_IDENTITY()
     END
@@ -150,6 +154,7 @@ BEGIN TRAN
     BEGIN
         UPDATE dbo.DailyWorkEntry
         SET    WorkDate        = @when,
+               Title           = @title,
                WorkDone        = @workDone,
                StoryRef        = @story,
                TeamID          = @prmTeamID,

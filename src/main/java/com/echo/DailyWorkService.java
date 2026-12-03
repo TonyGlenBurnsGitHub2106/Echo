@@ -24,6 +24,7 @@ import java.util.Optional;
 public class DailyWorkService {
 
     static final int MAX_WORK_DONE = 1000;
+    static final int MAX_TITLE = 200;          // Story 6933
     static final int MAX_STORY_REF = 400;
     static final int MAX_NAME      = 100;
     static final int MAX_CONTACT   = 150;
@@ -66,9 +67,13 @@ public class DailyWorkService {
 
     /** id 0 adds. Returns the entry's id. */
     public int save(int id, EntryDraft d, String user) {
-        if (d == null) throw new IllegalArgumentException("Say what you did.");
+        // Story 6933: a title or what I did is enough (either one).
+        if (d == null) throw new IllegalArgumentException("Give it a title or say what you did.");
         String workDone = d.workDone() == null ? "" : d.workDone().trim();
-        if (workDone.isEmpty()) throw new IllegalArgumentException("Say what you did.");
+        String title = blankToNull(d.title());
+        if (workDone.isEmpty() && title == null) throw new IllegalArgumentException("Give it a title or say what you did.");
+        if (title != null && title.length() > MAX_TITLE)
+            throw new IllegalArgumentException("The title is longer than " + MAX_TITLE + " characters. Put the rest in What did you do.");
         if (workDone.length() > MAX_WORK_DONE)
             throw new IllegalArgumentException("What you did is longer than " + MAX_WORK_DONE + " characters. Put the rest in Notes.");
         String story = blankToNull(d.storyRef());
@@ -97,7 +102,7 @@ public class DailyWorkService {
         if (links.size() > MAX_LINKS) throw new IllegalArgumentException("An entry can hold up to " + MAX_LINKS + " links.");
 
         EntryDraft clean = new EntryDraft(d.workDate(), workDone, story, positiveOrNull(d.teamId()),
-            positiveOrNull(d.kindId()), d.minutesSpent(), d.isFollowUp(), blankToNull(d.notes()), contacts, links);
+            positiveOrNull(d.kindId()), d.minutesSpent(), d.isFollowUp(), blankToNull(d.notes()), contacts, links, title);
         return repo.save(Math.max(id, 0), clean, user);
     }
 

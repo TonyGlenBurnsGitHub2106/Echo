@@ -681,3 +681,12 @@ BEGIN
     );
 END;
 GO
+-- ---- Story 6933 (2026-12-03): Daily Work entries get a short Title, shown when a row is rolled up ----
+-- Nullable with no default: old entries keep none (the list shows the first line of WorkDone),
+-- and an older export still imports.
+IF COL_LENGTH('dbo.DailyWorkEntry', 'Title') IS NULL
+    ALTER TABLE dbo.DailyWorkEntry ADD Title NVARCHAR(200) NULL;
+GO
+IF COL_LENGTH('dbo.DailyWorkEntry_LOG', 'Title') IS NULL
+    ALTER TABLE dbo.DailyWorkEntry_LOG ADD Title NVARCHAR(200) NULL;
+GO
