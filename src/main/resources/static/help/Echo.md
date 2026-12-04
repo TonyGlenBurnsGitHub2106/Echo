@@ -212,7 +212,8 @@ Story 6949: `DailyWorkItem` gains `ItemDetail`, `Priority` (1-5, default 3), `As
 `PUT /api/daily-work/items/{itemId}/check`, `PUT|DELETE /api/daily-work/notes/{noteId}`. `DailyWorkNote.NoteLabel` (NVARCHAR(200),
 NULL = the page shows the first line), through `stp_DailyWorkNote_Add` / `_Save` (`@prmNoteLabel`), `_List` / `_Search`, and the story
 form's notes (`l="..."` in `@prmNoteItems`; a note sent with no `l` keeps its label). The story page's Edit draws
-`daily-work.html?edit=N&back=story&embed=1` in a frame over the page (only the form shows; it posts saved / cancelled / deleted back). Pages: `daily-work-items.js` / `.css` (the items
+`daily-work.html?edit=N&back=story&embed=1` in a frame over the page (the add arrow: `stp_DailyWorkItem_Save @prmAtTop`,
+`atTop` on `POST .../items`, view-state `echo.dw.items.addTop.<story>`) (only the form shows; it posts saved / cancelled / deleted back). Pages: `daily-work-items.js` / `.css` (the items
 view, Solutions' design on Daily Work's tables, no shared schema), `daily-work-notes.js` (a note's Edit / Delete); `picasso-utils.js`
 gains the Print menu's Clipboard. The To Do tab no longer uses `daily-work-todo.js`.
 Story 6936: `DailyWorkItem` (the checklist; `ParentItemID` nests it, `StatusCode` open / done / skipped,
@@ -501,6 +502,9 @@ tab you chose is on the page; Echo remembers it.
   *Items* below). Each band has **Open**, **Edit** and **Resolve** (solid green when every item is closed),
   a double tick that checks or unchecks every item, and **+ Item**. Tap a band's grey bar to roll it up.
   **Fold all** folds every story to its one line; **Open all** opens every story and item.
+  The **arrow** on each story's header (next to **+ Item**, and on its title line in the Stories and Days
+  views) says where new items go: down (the start) adds them at the bottom of their list, up adds them at the
+  top. It counts for items and sub-items alike, and Echo remembers it for each story (since 12/04/2026, Story 6949).
   **Arrange** puts the stories and the items in a new order: tap it (every row shrinks to one line), drag a
   story or an item by its grip, tap **Done arranging**. The order stays from day to day until you change it;
   a new story joins at the bottom.

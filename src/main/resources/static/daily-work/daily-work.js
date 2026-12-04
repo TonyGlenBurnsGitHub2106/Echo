@@ -904,6 +904,16 @@
         }).join('') + '</div>';
     }
 
+    /** Story 6949: the story's add arrow, the same one its To Do band shows (daily-work-items.js keeps the key). */
+    function addTopFor(id) { try { return window.PicassoViewState.get('echo.dw.items.addTop.' + id) === '1'; } catch (x) { return false; } }
+    function addDirHtml(id) {
+        var top = addTopFor(id);
+        var tip = top ? 'New items go to the TOP of their list (tap to add them at the bottom instead)'
+                      : 'New items go to the bottom of their list (tap to add them at the top instead)';
+        return '<button type="button" class="dw-hact dwi-add-dir' + (top ? ' top' : '') + '" data-add-dir="' + id + '" title="' + tip +
+            '" aria-label="' + tip + '" data-testid="dw-head-add-dir">' + (top ? '&#8593;' : '&#8595;') + '</button>';
+    }
+
     /** Story 6936: the note a checklist tick wrote ("Done: <item>"). */
     function isDoneNote(n) { return !!(n.itemId && /^Done: /.test(n.text || '')); }
 
@@ -947,6 +957,7 @@
                 // Story 6949 (Tony: "I don't see a way to edit, resolve, etc. stories anymore"): the story's own actions
                 // are on its title line, so a rolled-up story still has them.
                 '<span class="dw-head-acts">' +
+                    addDirHtml(e.id) +   // Story 6949: new items at the top or the bottom (the story's remembered arrow)
                     '<a class="dw-hact" href="/daily-work/story.html?id=' + e.id + '" title="Open the story on its own page" data-testid="dw-head-open">&#128196;<span>Open</span></a>' +
                     '<button type="button" class="dw-hact" data-edit="' + e.id + '" title="Edit the story" data-testid="dw-head-edit">&#9998;<span>Edit</span></button>' +
                     (isResolved(e)
@@ -1537,6 +1548,14 @@
             if (reo) { reopenEntry(+reo.getAttribute('data-reopen')); return; }
             var flag = t.closest('[data-flag]');
             if (flag) { toggleFollowUp(+flag.getAttribute('data-flag')); return; }
+            var dir = t.closest('[data-add-dir]');   // Story 6949: flip the story's add arrow in place
+            if (dir) {
+                var did = +dir.getAttribute('data-add-dir'), nowTop = !addTopFor(did);
+                try { window.PicassoViewState.set('echo.dw.items.addTop.' + did, nowTop ? '1' : '0'); } catch (x) { /* next time */ }
+                var tmp = document.createElement('span'); tmp.innerHTML = addDirHtml(did);
+                dir.parentNode.replaceChild(tmp.firstChild, dir);
+                return;
+            }
             var fold = t.closest('[data-note-fold]');   // Story 6949: a tap on a note's label rolls it down
             if (fold && !t.closest('[data-note-edit], [data-note-delete]')) { window.DWNotes.toggle(+fold.getAttribute('data-note-fold')); return; }
             var all = t.closest('[data-notes-all]');

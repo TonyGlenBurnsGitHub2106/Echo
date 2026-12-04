@@ -1877,4 +1877,27 @@ class DailyWorkServiceSpec extends EchoSpockBaseSpec {
         ex.message == 'A note label is up to 200 characters.'
         0 * repo._
     }
+
+    // ---- Story 6949: the add-at-top arrow ---------------------------------------------------------
+
+    def "saveItem should add a new item at the top when the draft says atTop"() {
+
+        when:
+        def id = service.saveItem(6, 0, new ItemDraft(20, ' Call Jill ', null, null, null, null, null, true), 'tony')
+
+        then:
+        1 * repo.addItemAtTop(6, 20, 'Call Jill', null, null, 'tony', null, null, null) >> 31
+        0 * repo.saveItem(*_)
+        id == 31
+    }
+
+    def "saveItem should ignore atTop on an edit"() {
+
+        when:
+        service.saveItem(6, 21, new ItemDraft(null, 'Call Jill', null, null, null, null, null, true), 'tony')
+
+        then:
+        0 * repo.addItemAtTop(*_)
+        1 * repo.saveItem(21, 6, null, 'Call Jill', null, null, 'tony') >> 21
+    }
 }

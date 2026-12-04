@@ -250,6 +250,21 @@ public class JdbcDailyWorkRepository implements DailyWorkRepository {
     }
 
     @Override
+    public int addItemAtTop(int entryId, Integer parentId, String title, LocalDate dueDate, LocalDate day, String user,
+                            String detail, Integer priority, Integer assigneeId) {   // Story 6949
+        try {
+            Map<String, Object> r = jdbc.queryForMap(
+                "EXEC dbo.stp_DailyWorkItem_Save @prmItemID=0, @prmEntryID=?, @prmParentItemID=?, @prmTitle=?,"
+                    + " @prmDueDate=?, @prmDay=?, @prmUser=?, @prmDetail=?, @prmPriority=?, @prmAssigneeContactID=?, @prmAtTop=1",
+                entryId, parentId, title, dueDate == null ? null : Date.valueOf(dueDate),
+                day == null ? null : Date.valueOf(day), user, detail, priority, assigneeId);
+            return intVal(r.get("DailyWorkItemID"));
+        } catch (DataAccessException ex) {
+            throw SaveRefusedException.translate(ex);
+        }
+    }
+
+    @Override
     public int setItemStatus(int id, String status, LocalDate day, String user) {
         return setItemStatus(id, status, day, user, true);
     }

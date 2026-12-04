@@ -249,6 +249,9 @@ public class DailyWorkService {
         if (d.priority() != null && (d.priority() < 1 || d.priority() > 5))
             throw new IllegalArgumentException("Priority is 1 (highest) to 5 (lowest).");
         if (d.assigneeId() != null && d.assigneeId() < 0) throw new IllegalArgumentException("invalid assignee");
+        if (itemId == 0 && Boolean.TRUE.equals(d.atTop()))   // Story 6949: the arrow says "add at the top"
+            return repo.addItemAtTop(entryId, positiveOrNull(d.parentId()), title, d.dueDate(), d.day(), user,
+                d.detail(), d.priority(), d.assigneeId());
         if (d.detail() == null && d.priority() == null && d.assigneeId() == null)
             return repo.saveItem(itemId, entryId, itemId == 0 ? positiveOrNull(d.parentId()) : null, title, d.dueDate(), d.day(), user);
         return repo.saveItem(itemId, entryId, itemId == 0 ? positiveOrNull(d.parentId()) : null, title, d.dueDate(), d.day(), user,

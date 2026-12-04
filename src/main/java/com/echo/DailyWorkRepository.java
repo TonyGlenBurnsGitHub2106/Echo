@@ -81,6 +81,10 @@ public interface DailyWorkRepository {
     int saveItem(int id, int entryId, Integer parentId, String title, LocalDate dueDate, LocalDate day, String user,
                  String detail, Integer priority, Integer assigneeId);
 
+    /** Story 6949: a NEW item that goes first among its siblings (the page's remembered arrow). */
+    int addItemAtTop(int entryId, Integer parentId, String title, LocalDate dueDate, LocalDate day, String user,
+                     String detail, Integer priority, Integer assigneeId);
+
     /** Story 6949: set one check; false when the item is gone. */
     boolean setItemCheck(int id, String check, String result, String user);
 

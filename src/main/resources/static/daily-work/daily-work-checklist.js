@@ -36,6 +36,11 @@
     }
     function setFolded(list) { try { if (VS()) VS().set(KEY_FOLDED, list.slice(-MAX_FOLDED).join(',')); } catch (e) { /* next time */ } }
 
+    /** Story 6949: the story's add arrow (daily-work-items.js keeps it): true = new items go first. */
+    function addTopFor(entryId) {
+        try { return !!(window.PicassoViewState && window.PicassoViewState.get('echo.dw.items.addTop.' + entryId) === '1'); } catch (e) { return false; }
+    }
+
     /** Story 6949: an item is closed when it is done or skipped; Not started, In progress and Blocked are open. */
     function isClosedItem(i) { return i.status === 'done' || i.status === 'skipped'; }
 
@@ -165,7 +170,8 @@
                 var title = sh.querySelector('#dwItTitle').value.trim();
                 if (!title) { warn('Give the item a title.'); sh.querySelector('#dwItTitle').focus(); return false; }
                 var r = await window.LWAuth.apiPost('/api/daily-work/entries/' + entryId + '/items',
-                    { parentId: parentId || null, title: title, dueDate: sh.querySelector('#dwItDue').value || null, day: H.today() }, 'POST');
+                    { parentId: parentId || null, title: title, dueDate: sh.querySelector('#dwItDue').value || null, day: H.today(),
+                      atTop: addTopFor(entryId) }, 'POST');   // Story 6949: the story's arrow (set on its To Do band)
                 if (!r || !r.ok) { warn(H.fail(r, 'The item was not added.')); return false; }
                 if (parentId) setFolded(folded().filter(function (k) { return k !== String(parentId); }));   // show where it went
                 await H.reload(entryId, '.dw-cl[data-entry="' + entryId + '"]');

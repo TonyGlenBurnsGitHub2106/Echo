@@ -51,6 +51,17 @@
 
     var M = null;   // the mounted instance's state
 
+    // Story 6949 (Tony: "Have a remembered arrow for newly added items on lists and sub items that will dictate whether
+    // they are added at the top of the list or the bottom of the list, kind of like what checklists have ... It should
+    // be in the rolled up header."): one arrow per story, on its header bar, remembered in Echo's database. Down
+    // (the default) = new items and sub-items go last; up = first. The Stories / Days cards read the same choice.
+    var ADD_TOP_KEY = 'echo.dw.items.addTop.';
+    function addTop(entryId) { return vsGet(ADD_TOP_KEY + entryId) === '1'; }
+    function addDirTitle(entryId) {
+        return addTop(entryId) ? 'New items go to the TOP of their list (tap to add them at the bottom instead)'
+                               : 'New items go to the bottom of their list (tap to add them at the top instead)';
+    }
+
     // ---- helpers ----------------------------------------------------------------------------
     function SL() { return window.SolutionsCommon; }
     function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -199,6 +210,8 @@
                 '<button type="button" class="dw-hact resolve' + (ready ? ' ready' : '') + '" data-dwi="resolve" data-entry="' + e.id + '" title="Resolve the story" data-testid="dw-todo-resolve">&#10003;<span>Resolve</span></button>' +
             '</span>' : '') +
             (items.length ? '<button type="button" class="dwi-iconbtn" data-dwi="tick-story" data-entry="' + e.id + '" title="Check or uncheck every item" data-testid="dwi-tick-story">&#10003;&#10003;</button>' : '') +
+            '<button type="button" class="dwi-iconbtn dwi-add-dir' + (addTop(e.id) ? ' top' : '') + '" data-dwi="add-dir" data-entry="' + e.id +
+                '" title="' + addDirTitle(e.id) + '" aria-label="' + addDirTitle(e.id) + '" data-testid="dwi-add-dir">' + (addTop(e.id) ? '&#8593;' : '&#8595;') + '</button>' +
             '<button type="button" class="dw-btn primary dwi-add" data-dwi="add" data-entry="' + e.id + '" data-testid="dw-checklist-add">+ Item</button>' +
         '</div>';
         var body = kidsOf(e.id, null).filter(shows).map(function (i, idx, arr) { return rowHtml(e.id, i, 0, openSet); }).join('');
@@ -407,14 +420,15 @@
         var parent = parentId ? byId(parentId) : null, e = storyById(entryId);
         window.DWSheet.open({
             badge: 'Item',
-            title: parent ? 'Add a sub-item under: ' + parent.title : 'Add an item to: W-' + entryId + (e ? ' ' + titleOf(e) : ''),
+            title: (parent ? 'Add a sub-item under: ' + parent.title : 'Add an item to: W-' + entryId + (e ? ' ' + titleOf(e) : '')) +
+                (addTop(entryId) ? ' (at the top)' : ''),
             html: formHtml(null, true),
             onOpen: function (sh) { wirePerson(sh); sh.querySelector('#dwiTitle').focus(); },
             onSave: async function (sh, warn) {
                 var f = readForm(sh);
                 if (!f.title) { warn('Give the item a title.'); return false; }
                 var r = await window.LWAuth.apiPost('/api/daily-work/entries/' + entryId + '/items', { parentId: parentId || null, title: f.title, dueDate: f.dueDate,
-                    day: today(), detail: f.detail, priority: f.priority, assigneeId: f.assigneeId }, 'POST');
+                    day: today(), detail: f.detail, priority: f.priority, assigneeId: f.assigneeId, atTop: addTop(entryId) }, 'POST');
                 if (!r || !r.ok || !r.data) { warn(fail(r, 'The item was not added.')); return false; }
                 if (f.status !== 'open') {
                     var rs = await window.LWAuth.apiPost('/api/daily-work/items/' + r.data.id + '/status', { status: f.status, day: today(), withSubItems: false }, 'PUT');
@@ -576,6 +590,7 @@
             else if (what === 'delete') remove(id, false);
             else if (what === 'add') add(entry, null);
             else if (what === 'tick-story') tickStory(entry);
+            else if (what === 'add-dir') { vsSet(ADD_TOP_KEY + entry, addTop(entry) ? '0' : '1'); draw(); }   // Story 6949
             else if (what === 'resolve') { if (M.opts.resolve) M.opts.resolve(entry); }
             else if (what === 'edit-story') { if (M.opts.edit) M.opts.edit(entry); }
             else if (what === 'log') { if (M.opts.logWork) M.opts.logWork(); }

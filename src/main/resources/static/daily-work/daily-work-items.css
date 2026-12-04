@@ -132,3 +132,6 @@ a.dw-title:hover { text-decoration: underline; }
 .dw-note-tool[data-note-delete]:hover { background: #FEE2E2; border-color: #FCA5A5; color: #991B1B; }
 .dw-note-main .dw-note-text { width: 100%; box-sizing: border-box; }
 .st-note { padding: 3px 0; }
+/* Story 6949: the story's add arrow (new items at the top or the bottom), on its header bar */
+.dwi-add-dir { font-size: 15px; font-weight: 700; }
+.dwi-add-dir.top { background: #EFF6FF; border-color: #2563EB; color: #1D4ED8; }

@@ -14,7 +14,8 @@ CREATE PROCEDURE dbo.stp_DailyWorkItem_Save
     @prmUser         NVARCHAR(100) = NULL,
     @prmDetail       NVARCHAR(MAX) = NULL,   -- Story 6949: NULL = leave it alone, '' = clear it
     @prmPriority     INT           = NULL,   -- 1 highest .. 5 lowest; NULL = leave it (a new item: 3)
-    @prmAssigneeContactID INT      = NULL    -- a person; NULL = leave it, 0 = nobody
+    @prmAssigneeContactID INT      = NULL,   -- a person; NULL = leave it, 0 = nobody
+    @prmAtTop        BIT           = 0       -- Story 6949: a new item goes first among its siblings (else last)
 AS
 
 /*
@@ -36,6 +37,7 @@ Date        Developer    Description
 ----------  -----------  ------------------------------------------------------------
 2026-12-04  Felix        New (Story 6936).
 2026-12-04  Felix        Story 6949: @prmDetail, @prmPriority, @prmAssigneeContactID (NULL = leave alone).
+2026-12-04  Felix        Story 6949: @prmAtTop (Tony: "a remembered arrow ... added at the top of the list or the bottom").
 
 */
 
@@ -101,7 +103,7 @@ BEGIN TRAN
         INSERT INTO dbo.DailyWorkItem (DailyWorkEntryID, ParentItemID, ItemTitle, DueDate, SortOrder, CreatedBy,
                                        ItemDetail, Priority, AssigneeContactID)
         SELECT @prmEntryID, @prmParentItemID, @title, @prmDueDate,
-               ISNULL(MAX(SortOrder), 0) + 10, @prmUser,
+               CASE WHEN @prmAtTop = 1 THEN ISNULL(MIN(SortOrder), 10) - 10 ELSE ISNULL(MAX(SortOrder), 0) + 10 END, @prmUser,
                @detail, ISNULL(@prmPriority, 3), NULLIF(@prmAssigneeContactID, 0)
         FROM   dbo.DailyWorkItem
         WHERE  DailyWorkEntryID = @prmEntryID AND ISNULL(ParentItemID, 0) = ISNULL(@prmParentItemID, 0)

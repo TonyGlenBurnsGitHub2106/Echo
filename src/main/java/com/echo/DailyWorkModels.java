@@ -159,14 +159,20 @@ public final class DailyWorkModels {
 
     /** Story 6936: an item as the page sends it. parentId is read only for a new item; day = the page's today. */
     public record ItemDraft(Integer parentId, String title, LocalDate dueDate, LocalDate day,
-                            String detail, Integer priority, Integer assigneeId) {
+                            String detail, Integer priority, Integer assigneeId, Boolean atTop) {
+
+        /** Story 6949: atTop true = a new item goes first among its siblings; the draft before that choice. */
+        public ItemDraft(Integer parentId, String title, LocalDate dueDate, LocalDate day,
+                         String detail, Integer priority, Integer assigneeId) {
+            this(parentId, title, dueDate, day, detail, priority, assigneeId, null);
+        }
 
         /**
          * Story 6949: detail / priority / assigneeId null = leave them as they are (a new item: none, 3, nobody);
          * detail "" clears it, assigneeId 0 = nobody. This constructor is the draft before 6949.
          */
         public ItemDraft(Integer parentId, String title, LocalDate dueDate, LocalDate day) {
-            this(parentId, title, dueDate, day, null, null, null);
+            this(parentId, title, dueDate, day, null, null, null, null);
         }
     }
 
