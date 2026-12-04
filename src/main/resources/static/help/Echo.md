@@ -499,7 +499,7 @@ whole story: it starts the moment you save. Everything else is optional:
 
 **Cancel** (or the x, or Escape) asks first when you have typed or changed something.
 
-**Add to a story later.** On a story in the list, tap **+ Note**: the Note window opens, dated today,
+**Add to a story later.** On a story in the list, tap **Note**: the Note window opens, dated today,
 with the story's title on it. Type and **Save**: the note is on the story at once (the story itself
 never opens). The same note twice on the same day is refused, so a double tap cannot post it twice. **Edit** opens the whole story; **Delete** is there too (it asks,
 and takes the story's notes and links with it).
@@ -508,7 +508,7 @@ and takes the story's notes and links with it).
 solution: a story holds its own list of items, and an item can hold sub-items, as a Solutions project
 does.
 
-- **+ Item** on a story adds an item; the **+** at the end of an item's row adds a sub-item under it.
+- **Item** on a story adds an item; the **+** at the end of an item's row adds a sub-item under it.
   Each opens a small window with the item and, if you like, the day it is due.
 - **Tick** an item's circle when it is done. Echo writes **Done: <the item>** on the story for today, so
   the Days view shows it as work done that day. Untick it and that line goes again.
@@ -550,6 +550,8 @@ to see the rest. Echo remembers which ones you rolled down. **Fold all** steps t
 the Days view, from all folded, **Open days** opens the days with the stories rolled up, **Open all**
 opens everything, **Fold all** folds it all again.
 
+- Under each story is its toolbar: **Note**, **Item** and **Follow up** on the left, **View**, **Edit** and
+  **Resolve** on the right (Resolve turns solid green when every checklist item is done).
 - **Follow up** on a story flags it (an amber edge); tap it again when it is dealt with.
 - **View** shows the whole story, every note and link, with **Edit** and **Print**.
 - **Print** prints exactly what the filters show: a day prints that day, a week that week. The Days view

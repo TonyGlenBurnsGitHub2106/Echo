@@ -884,16 +884,23 @@
             '</div>' +
             '<div class="dw-entry-body">' +
                 '<div class="dw-main">' + body + '</div>' +
-                '<div class="dw-acts">' +
-                    '<button type="button" class="dw-flag' + (e.followUp ? ' on' : '') + '" data-flag="' + e.id + '" data-testid="dw-entry-flag"' +
-                        ' title="' + (e.followUp ? 'Needs a follow-up. Tap when it is dealt with.' : 'Tap to mark it as needing a follow-up.') + '">' +
-                        (e.followUp ? '&#9873; Follow up' : '&#9872; Follow up') + '</button>' +
-                    '<a data-note="' + e.id + '" data-testid="dw-entry-add-note">+ Note</a>' +
-                    '<a data-cl="add-item" data-entry="' + e.id + '" data-testid="dw-entry-add-item">+ Item</a>' +
-                    (isResolved(e) ? '<a data-reopen="' + e.id + '" data-testid="dw-entry-reopen">Reopen</a>'
-                                   : '<a data-resolve="' + e.id + '" data-testid="dw-entry-resolve"' + (isReady(e) ? ' class="ready"' : '') + '>Resolve</a>') +
-                    '<a data-view-entry="' + e.id + '" data-testid="dw-entry-view">View</a>' +
-                    '<a data-edit="' + e.id + '" data-testid="dw-entry-edit">Edit</a>' +
+                // Story 6936 (Tony, 2026-12-04: "the buttons ... are all scrunched up on the right"): a toolbar
+                // under the story -- adding on the left, the story's own actions on the right.
+                '<div class="dw-acts" data-testid="dw-entry-actions">' +
+                    '<div class="dw-acts-add">' +
+                        '<button type="button" class="dw-act" data-note="' + e.id + '" data-testid="dw-entry-add-note"><span class="dw-act-ico">&#128221;</span>Note</button>' +
+                        '<button type="button" class="dw-act" data-cl="add-item" data-entry="' + e.id + '" data-testid="dw-entry-add-item"><span class="dw-act-ico">&#9745;</span>Item</button>' +
+                        '<button type="button" class="dw-act dw-flag' + (e.followUp ? ' on' : '') + '" data-flag="' + e.id + '" data-testid="dw-entry-flag"' +
+                            ' title="' + (e.followUp ? 'Needs a follow-up. Tap when it is dealt with.' : 'Tap to mark it as needing a follow-up.') + '">' +
+                            '<span class="dw-act-ico">' + (e.followUp ? '&#9873;' : '&#9872;') + '</span>Follow up</button>' +
+                    '</div>' +
+                    '<div class="dw-acts-own">' +
+                        '<button type="button" class="dw-act" data-view-entry="' + e.id + '" data-testid="dw-entry-view"><span class="dw-act-ico">&#128065;</span>View</button>' +
+                        '<button type="button" class="dw-act" data-edit="' + e.id + '" data-testid="dw-entry-edit"><span class="dw-act-ico">&#9998;</span>Edit</button>' +
+                        (isResolved(e)
+                            ? '<button type="button" class="dw-act" data-reopen="' + e.id + '" data-testid="dw-entry-reopen"><span class="dw-act-ico">&#8634;</span>Reopen</button>'
+                            : '<button type="button" class="dw-act resolve' + (isReady(e) ? ' ready' : '') + '" data-resolve="' + e.id + '" data-testid="dw-entry-resolve"><span class="dw-act-ico">&#10003;</span>Resolve</button>') +
+                    '</div>' +
                 '</div>' +
             '</div>' +
         '</div>';
