@@ -7,6 +7,7 @@ import com.echo.DailyWorkModels.TodoOrder;
 import com.echo.DailyWorkModels.ItemOrder;
 import com.echo.DailyWorkModels.ItemStatus;
 import com.echo.DailyWorkModels.ItemDraft;
+import com.echo.DailyWorkModels.ItemCheck;
 import com.echo.DailyWorkModels.Filter;
 
 import org.springframework.format.annotation.DateTimeFormat;
@@ -54,6 +55,8 @@ import java.util.function.Supplier;
  *   PUT    /api/daily-work/items/{itemId}/status {status, day?}                -> {entryId}
  *   DELETE /api/daily-work/items/{itemId}?day
  *   Story 6947: PUT /api/daily-work/entries/todo-order {entryIds}; GET /entries?sort=todo
+ *   Story 6949: GET /api/daily-work/items/{itemId}; PUT /api/daily-work/items/{itemId}/check {check, result};
+ *               items take detail, priority, assigneeId; status takes inprogress / blocked and withSubItems
  *
  * 400 = bad input (the message says what), 404 = no such entry, 409 = the proc refused
  * (a double tap, a contact that is gone ...; nothing was saved).
@@ -144,6 +147,34 @@ public class DailyWorkController {
         return answer(() -> Map.of("id", service.addNote(id, draft, user())));
     }
 
+    /** Story 6949: change one note, body {noteDate, text}. */
+    @PutMapping("/notes/{noteId}")
+    public ResponseEntity<?> updateNote(@PathVariable int noteId, @RequestBody(required = false) NoteDraft draft) {
+        try {
+            if (!service.updateNote(noteId, draft, user()))
+                return ResponseEntity.status(404).body(Map.of("error", "That note is no longer in Echo."));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
+        } catch (SaveRefusedException ex) {
+            return ResponseEntity.status(409).body(Map.of("error", ex.getMessage()));
+        }
+        return ResponseEntity.ok(Map.of("ok", true));
+    }
+
+    /** Story 6949: delete one note (the page asks first). */
+    @DeleteMapping("/notes/{noteId}")
+    public ResponseEntity<?> deleteNote(@PathVariable int noteId) {
+        try {
+            if (!service.deleteNote(noteId, user()))
+                return ResponseEntity.status(404).body(Map.of("error", "That note is no longer in Echo."));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
+        } catch (SaveRefusedException ex) {
+            return ResponseEntity.status(409).body(Map.of("error", ex.getMessage()));
+        }
+        return ResponseEntity.ok(Map.of("ok", true));
+    }
+
     // ---- Story 6936: resolve, and the story's checklist ----------------------------------------
 
     /** Resolve a story (body {resolved: true, resolution: "optional line"}) or reopen it ({resolved: false}). */
@@ -192,6 +223,27 @@ public class DailyWorkController {
     @PutMapping("/entries/{id}/items/order")
     public ResponseEntity<?> arrangeItems(@PathVariable int id, @RequestBody(required = false) ItemOrder order) {
         return answer(() -> Map.of("arranged", service.arrangeItems(id, order, user())));
+    }
+
+    /** Story 6949: one checklist item, whole (its full detail). */
+    @GetMapping("/items/{itemId}")
+    public ResponseEntity<?> item(@PathVariable int itemId) {
+        return service.getItem(itemId).<ResponseEntity<?>>map(ResponseEntity::ok)
+            .orElseGet(() -> ResponseEntity.status(404).body(Map.of("error", "That checklist item is not in Echo.")));
+    }
+
+    /** Story 6949: set one check (body {check: reviewed | qa | automated, result: pass | fail | done | wontdo | null}). */
+    @PutMapping("/items/{itemId}/check")
+    public ResponseEntity<?> itemCheck(@PathVariable int itemId, @RequestBody(required = false) ItemCheck check) {
+        try {
+            if (!service.setItemCheck(itemId, check, user()))
+                return ResponseEntity.status(404).body(Map.of("error", "That checklist item is not in Echo."));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
+        } catch (SaveRefusedException ex) {
+            return ResponseEntity.status(409).body(Map.of("error", ex.getMessage()));
+        }
+        return ResponseEntity.ok(Map.of("ok", true));
     }
 
     /** Tick, untick or skip a checklist item (body {status: done | open | skipped, day?}). */

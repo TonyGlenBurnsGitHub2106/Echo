@@ -798,3 +798,40 @@ GO
 IF COL_LENGTH('dbo.DailyWorkEntry_LOG', 'TodoRank') IS NULL
     ALTER TABLE dbo.DailyWorkEntry_LOG ADD TodoRank INT NULL;
 GO
+-- ---- Story 6949 (2026-12-04): Daily Work items get what a Solutions item has, on Daily Work's own tables ----
+-- Tony: "I want these features all in echo ... For each you can have notes, view modal, copy, etc." and, on
+-- sharing Solutions' schema, "projects and stories are not the same thing and I do not want those to share
+-- schema." So DailyWorkItem grows its own columns: a Markdown detail, a priority (1 highest .. 5 lowest, 3 normal),
+-- an assignee (a person = a ContactID, house rule), the Reviewed / QA / Automated checks, and the two working
+-- statuses Solutions has (In progress, Blocked). 'open' stays the code for Not started.
+IF COL_LENGTH('dbo.DailyWorkItem', 'ItemDetail') IS NULL
+    ALTER TABLE dbo.DailyWorkItem ADD ItemDetail NVARCHAR(MAX) NULL;
+GO
+IF COL_LENGTH('dbo.DailyWorkItem', 'Priority') IS NULL
+    ALTER TABLE dbo.DailyWorkItem ADD Priority INT NOT NULL CONSTRAINT DF_DailyWorkItem_Priority DEFAULT (3)
+        CONSTRAINT CK_DailyWorkItem_Priority CHECK (Priority BETWEEN 1 AND 5);
+GO
+IF COL_LENGTH('dbo.DailyWorkItem', 'AssigneeContactID') IS NULL
+    ALTER TABLE dbo.DailyWorkItem ADD AssigneeContactID INT NULL CONSTRAINT FK_DailyWorkItem_Assignee REFERENCES dbo.Contact (ContactID);
+GO
+IF COL_LENGTH('dbo.DailyWorkItem', 'ReviewedCode') IS NULL
+    ALTER TABLE dbo.DailyWorkItem ADD ReviewedCode VARCHAR(10) NULL CONSTRAINT CK_DailyWorkItem_Reviewed CHECK (ReviewedCode IN ('pass', 'fail'));
+GO
+IF COL_LENGTH('dbo.DailyWorkItem', 'QaCode') IS NULL
+    ALTER TABLE dbo.DailyWorkItem ADD QaCode VARCHAR(10) NULL CONSTRAINT CK_DailyWorkItem_Qa CHECK (QaCode IN ('pass', 'fail'));
+GO
+IF COL_LENGTH('dbo.DailyWorkItem', 'AutomatedCode') IS NULL
+    ALTER TABLE dbo.DailyWorkItem ADD AutomatedCode VARCHAR(10) NULL CONSTRAINT CK_DailyWorkItem_Automated CHECK (AutomatedCode IN ('done', 'wontdo'));
+GO
+-- The status check widens to the five statuses (no row changes: every old code is still allowed).
+IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = 'CK_DailyWorkItem_Status'
+           AND definition NOT LIKE '%inprogress%')
+BEGIN
+    ALTER TABLE dbo.DailyWorkItem DROP CONSTRAINT CK_DailyWorkItem_Status;
+    ALTER TABLE dbo.DailyWorkItem ADD CONSTRAINT CK_DailyWorkItem_Status CHECK (StatusCode IN ('open', 'inprogress', 'blocked', 'done', 'skipped'));
+END;
+GO
+IF COL_LENGTH('dbo.DailyWorkItem_LOG', 'ItemDetail') IS NULL
+    ALTER TABLE dbo.DailyWorkItem_LOG ADD ItemDetail NVARCHAR(MAX) NULL, Priority INT NULL, AssigneeContactID INT NULL,
+        ReviewedCode VARCHAR(10) NULL, QaCode VARCHAR(10) NULL, AutomatedCode VARCHAR(10) NULL;
+GO

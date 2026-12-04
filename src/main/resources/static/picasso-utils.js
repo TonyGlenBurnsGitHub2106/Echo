@@ -1212,6 +1212,12 @@
                 showDestinationStep(m, mCurrentOpts);
                 return;
             }
+            if (dest === 'clipboard') {   // Story 6949: the report onto the clipboard, no PDF
+                const o = mCurrentOpts;
+                hidePicker(m);
+                copyReportToClipboard(o);
+                return;
+            }
             // Persisting destinations (save / nook): ask for a base filename
             // first so the file lands under the typed name. Modal pre-selects
             // its contents so typing replaces them on every browser. The
@@ -1258,6 +1264,9 @@
             // others -- the home printer, Notifications, the Reading Nook, email, a record -- are house ones.
             '<button class="pp-pick-btn blue" data-dest="print">Print on this device&hellip;</button>' +
             '<button class="pp-pick-btn blue" data-dest="display">Display</button>' +
+            // Story 6949 (Tony, 2026-12-04): "it does need a Clipboard option, which puts it on the
+            // clipboard instead of printing or displaying."
+            '<button class="pp-pick-btn blue" data-dest="clipboard" data-testid="pp-dest-clipboard">Clipboard</button>' +
             '<hr class="pp-pick-hr"/>' +
             '<button class="pp-pick-btn" data-dest="download">Download</button>' +
             '<button class="pp-pick-btn cancel" data-dest="">Cancel</button>' +
@@ -1892,6 +1901,50 @@
             }, 1200);
         }
         return true;
+    }
+
+    /**
+     * Story 6949 (Echo): put the report on the clipboard -- as formatted text where the browser allows
+     * (it pastes as a table into Word or Outlook) and always as plain text. The report is opts.html
+     * (a page's setPrintReport); a page with no report copies what its main area shows.
+     */
+    async function copyReportToClipboard(opts) {
+        var html = opts && opts.html;
+        if (!html) {
+            var main = document.querySelector('main') || document.body;
+            html = main.innerHTML;
+        }
+        var holder = document.createElement('div');
+        holder.innerHTML = html;
+        Array.prototype.forEach.call(holder.querySelectorAll('script, style, button, .no-print'), function (x) { x.remove(); });
+        holder.style.cssText = 'position:fixed;left:-10000px;top:0;white-space:pre-wrap';
+        document.body.appendChild(holder);
+        var text = (holder.innerText || holder.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
+        var clean = holder.innerHTML;
+        var ok = false;
+        try {
+            if (navigator.clipboard && window.ClipboardItem) {
+                await navigator.clipboard.write([new ClipboardItem({
+                    'text/html': new Blob([clean], { type: 'text/html' }),
+                    'text/plain': new Blob([text], { type: 'text/plain' })
+                })]);
+                ok = true;
+            }
+        } catch (e) { ok = false; }
+        if (!ok) {
+            try { if (navigator.clipboard) { await navigator.clipboard.writeText(text); ok = true; } } catch (e) { ok = false; }
+        }
+        if (!ok) {
+            try {
+                var range = document.createRange(); range.selectNodeContents(holder);
+                var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+                ok = document.execCommand('copy');
+                sel.removeAllRanges();
+            } catch (e) { ok = false; }
+        }
+        holder.remove();
+        if (ok) Picasso.toast('Copied to the clipboard');
+        else Picasso.error('The browser would not put it on the clipboard.', { title: 'Clipboard' });
     }
 
     async function dispatchPdf(modal, opts, dest, extra) {

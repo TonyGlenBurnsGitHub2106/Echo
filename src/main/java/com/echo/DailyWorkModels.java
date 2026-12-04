@@ -132,13 +132,44 @@ public final class DailyWorkModels {
      */
     public record Item(int id, int entryId, Integer parentId, String title, String status, LocalDate dueDate,
                        LocalDateTime completedDate, int sortOrder, int noteCount, String createdBy,
-                       LocalDateTime createdDate, String modifiedBy, LocalDateTime modifiedDate) { }
+                       LocalDateTime createdDate, String modifiedBy, LocalDateTime modifiedDate,
+                       String detail, boolean detailCut, int priority, Integer assigneeId, String assigneeName,
+                       String reviewedCode, String qaCode, String automatedCode) {
+
+        /** Story 6949: an item with no detail, normal priority, nobody assigned and no checks (as before 6949). */
+        public Item(int id, int entryId, Integer parentId, String title, String status, LocalDate dueDate,
+                    LocalDateTime completedDate, int sortOrder, int noteCount, String createdBy,
+                    LocalDateTime createdDate, String modifiedBy, LocalDateTime modifiedDate) {
+            this(id, entryId, parentId, title, status, dueDate, completedDate, sortOrder, noteCount, createdBy,
+                createdDate, modifiedBy, modifiedDate, null, false, 3, null, null, null, null, null);
+        }
+
+        /** Story 6949: done or skipped. */
+        public boolean closed() { return "done".equals(status) || "skipped".equals(status); }
+    }
 
     /** Story 6936: an item as the page sends it. parentId is read only for a new item; day = the page's today. */
-    public record ItemDraft(Integer parentId, String title, LocalDate dueDate, LocalDate day) { }
+    public record ItemDraft(Integer parentId, String title, LocalDate dueDate, LocalDate day,
+                            String detail, Integer priority, Integer assigneeId) {
+
+        /**
+         * Story 6949: detail / priority / assigneeId null = leave them as they are (a new item: none, 3, nobody);
+         * detail "" clears it, assigneeId 0 = nobody. This constructor is the draft before 6949.
+         */
+        public ItemDraft(Integer parentId, String title, LocalDate dueDate, LocalDate day) {
+            this(parentId, title, dueDate, day, null, null, null);
+        }
+    }
 
     /** Story 6936: tick, untick or skip. day = the page's today (the Done note's day); null = today here. */
-    public record ItemStatus(String status, LocalDate day) { }
+    public record ItemStatus(String status, LocalDate day, Boolean withSubItems) {
+
+        /** Story 6949: withSubItems null or true = the item and everything under it (a tick); false = the item alone. */
+        public ItemStatus(String status, LocalDate day) { this(status, day, null); }
+    }
+
+    /** Story 6949: one of an item's checks -- reviewed / qa (pass | fail | null), automated (done | wontdo | null). */
+    public record ItemCheck(String check, String result) { }
 
     /** Story 6936: one level of a checklist in its new order. */
     public record ItemOrder(Integer parentId, List<Integer> itemIds) { }

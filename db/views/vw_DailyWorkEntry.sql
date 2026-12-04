@@ -27,6 +27,7 @@ Date        Developer    Description
 2026-12-03  Felix        Story 6934: LinkNameList, NoteCount, LastNoteDate, LastActivity.
 2026-12-04  Felix        Story 6936: ResolvedDate, Resolution, ItemCount, ItemOpenCount (the checklist, any depth).
 2026-12-04  Felix        Story 6947: TodoRank (the To Do tab's standing order).
+2026-12-04  Felix        Story 6949: ItemOpenCount counts every item not done or skipped.
 
 */
 CREATE VIEW dbo.vw_DailyWorkEntry
@@ -77,7 +78,7 @@ SELECT e.DailyWorkEntryID,
 FROM   dbo.DailyWorkEntry e
 OUTER APPLY (SELECT COUNT(*) AS NoteCount, MAX(n.NoteDate) AS LastNoteDate
              FROM dbo.DailyWorkNote n WHERE n.DailyWorkEntryID = e.DailyWorkEntryID) ns
-OUTER APPLY (SELECT COUNT(*) AS ItemCount, SUM(CASE WHEN i.StatusCode = 'open' THEN 1 ELSE 0 END) AS ItemOpenCount
+OUTER APPLY (SELECT COUNT(*) AS ItemCount, SUM(CASE WHEN i.StatusCode NOT IN ('done', 'skipped') THEN 1 ELSE 0 END) AS ItemOpenCount
              FROM dbo.DailyWorkItem i WHERE i.DailyWorkEntryID = e.DailyWorkEntryID) isum
 LEFT JOIN dbo.Team t          ON t.TeamID = e.TeamID
 LEFT JOIN dbo.DailyWorkKind k ON k.DailyWorkKindID = e.DailyWorkKindID

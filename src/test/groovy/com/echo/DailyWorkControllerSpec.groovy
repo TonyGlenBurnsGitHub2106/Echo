@@ -742,6 +742,59 @@ class DailyWorkControllerSpec extends EchoWebSpec {
         'there is no body'        | null
     }
 
+    // ---- PUT / DELETE /notes/{noteId} (Story 6949) ---------------------------------------------
+
+    def "update note should pass the note id, the day, the text and the writer"() {
+
+        when:
+        mvc.perform(json(asUser(put('/api/daily-work/notes/41')), '{"noteDate":"2026-12-03","text":"Called Jill back"}'))
+            .andExpect(status().isOk())
+            .andExpect(content().json('{"ok":true}', true))
+
+        then:
+        1 * service.updateNote(41, { NoteDraft d -> d.noteDate() == LocalDate.of(2026, 12, 3) && d.text() == 'Called Jill back' }, 'tony') >> true
+    }
+
+    @Unroll
+    def "update note should answer #code when the service #scenario"() {
+
+        when:
+        mvc.perform(json(asUser(put('/api/daily-work/notes/41')), '{"noteDate":"2026-12-03","text":"N"}'))
+            .andExpect(status().is(code))
+            .andExpect(content().json('{"error":"' + message + '"}', true))
+
+        then:
+        1 * service.updateNote(41, _, 'tony') >> { answer instanceof Closure ? answer.call() : answer }
+
+        where:
+        scenario               | answer                                                                                                  || code | message
+        'does not find it'     | false                                                                                                   || 404  | 'That note is no longer in Echo.'
+        'refuses the input'    | { throw new IllegalArgumentException('Write the note first.') }                                         || 400  | 'Write the note first.'
+        'refuses a repeat'     | { throw new SaveRefusedException('That note is already on this story for that day. Nothing was saved.') } || 409  | 'That note is already on this story for that day. Nothing was saved.'
+    }
+
+    def "delete note should pass the note id and the writer"() {
+
+        when:
+        mvc.perform(asUser(delete('/api/daily-work/notes/41')))
+            .andExpect(status().isOk())
+            .andExpect(content().json('{"ok":true}', true))
+
+        then:
+        1 * service.deleteNote(41, 'tony') >> true
+    }
+
+    def "delete note should answer 404 when the note is not in Echo"() {
+
+        when:
+        mvc.perform(asUser(delete('/api/daily-work/notes/41')))
+            .andExpect(status().isNotFound())
+            .andExpect(content().json('{"error":"That note is no longer in Echo."}', true))
+
+        then:
+        1 * service.deleteNote(41, 'tony') >> false
+    }
+
     // ---- POST /entries/{id}/notes (Story 6935) --------------------------------------------------
 
     def "add note should pass the day, the text and the writer and answer the new id"() {
@@ -1024,7 +1077,9 @@ class DailyWorkControllerSpec extends EchoWebSpec {
             .andExpect(status().isOk())
             .andExpect(content().json('''[{"id":21,"entryId":3,"parentId":20,"title":"Call Jill","status":"done",
                 "dueDate":"2026-12-10","completedDate":"2026-12-04T10:15:00","sortOrder":1,"noteCount":2,
-                "createdBy":"tony","createdDate":"2026-12-01T09:00:00","modifiedBy":null,"modifiedDate":null}]''', true))
+                "createdBy":"tony","createdDate":"2026-12-01T09:00:00","modifiedBy":null,"modifiedDate":null,
+                "detail":null,"detailCut":false,"priority":3,"assigneeId":null,"assigneeName":null,
+                "reviewedCode":null,"qaCode":null,"automatedCode":null}]''', true))
 
         then:
         1 * service.listItems([3, 7]) >> [item]

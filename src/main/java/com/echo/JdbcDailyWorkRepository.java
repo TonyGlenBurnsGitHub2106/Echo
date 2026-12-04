@@ -182,6 +182,29 @@ public class JdbcDailyWorkRepository implements DailyWorkRepository {
         }
     }
 
+    @Override
+    public boolean updateNote(int noteId, LocalDate noteDate, String text, String user) {   // Story 6949
+        try {
+            Map<String, Object> r = jdbc.queryForMap(
+                "EXEC dbo.stp_DailyWorkNote_Save @prmDailyWorkNoteID=?, @prmNoteDate=?, @prmNoteText=?, @prmUser=?",
+                noteId, java.sql.Date.valueOf(noteDate), text, user);
+            return intVal(r.get("Changed")) > 0;
+        } catch (DataAccessException ex) {
+            throw SaveRefusedException.translate(ex);
+        }
+    }
+
+    @Override
+    public boolean deleteNote(int noteId, String user) {   // Story 6949
+        try {
+            Map<String, Object> r = jdbc.queryForMap(
+                "EXEC dbo.stp_DailyWorkNote_Delete @prmDailyWorkNoteID=?, @prmUser=?", noteId, user);
+            return intVal(r.get("Deleted")) > 0;
+        } catch (DataAccessException ex) {
+            throw SaveRefusedException.translate(ex);
+        }
+    }
+
     // ---- Story 6936: resolve, and the checklist ------------------------------------------------
 
     @Override
@@ -208,12 +231,18 @@ public class JdbcDailyWorkRepository implements DailyWorkRepository {
 
     @Override
     public int saveItem(int id, int entryId, Integer parentId, String title, LocalDate dueDate, LocalDate day, String user) {
+        return saveItem(id, entryId, parentId, title, dueDate, day, user, null, null, null);
+    }
+
+    @Override
+    public int saveItem(int id, int entryId, Integer parentId, String title, LocalDate dueDate, LocalDate day, String user,
+                        String detail, Integer priority, Integer assigneeId) {   // Story 6949
         try {
             Map<String, Object> r = jdbc.queryForMap(
                 "EXEC dbo.stp_DailyWorkItem_Save @prmItemID=?, @prmEntryID=?, @prmParentItemID=?, @prmTitle=?,"
-                    + " @prmDueDate=?, @prmDay=?, @prmUser=?",
+                    + " @prmDueDate=?, @prmDay=?, @prmUser=?, @prmDetail=?, @prmPriority=?, @prmAssigneeContactID=?",
                 id, entryId, parentId, title, dueDate == null ? null : Date.valueOf(dueDate),
-                day == null ? null : Date.valueOf(day), user);
+                day == null ? null : Date.valueOf(day), user, detail, priority, assigneeId);
             return intVal(r.get("DailyWorkItemID"));
         } catch (DataAccessException ex) {
             throw SaveRefusedException.translate(ex);
@@ -222,10 +251,32 @@ public class JdbcDailyWorkRepository implements DailyWorkRepository {
 
     @Override
     public int setItemStatus(int id, String status, LocalDate day, String user) {
+        return setItemStatus(id, status, day, user, true);
+    }
+
+    @Override
+    public java.util.Optional<Item> getItem(int id) {   // Story 6949
+        List<Map<String, Object>> rows = jdbc.queryForList("EXEC dbo.stp_DailyWorkItem_Get @prmItemID=?", id);
+        return rows.isEmpty() ? java.util.Optional.empty() : java.util.Optional.of(itemOf(rows.get(0)));
+    }
+
+    @Override
+    public boolean setItemCheck(int id, String check, String result, String user) {   // Story 6949
         try {
             Map<String, Object> r = jdbc.queryForMap(
-                "EXEC dbo.stp_DailyWorkItem_SetStatus @prmItemID=?, @prmStatusCode=?, @prmDay=?, @prmUser=?",
-                id, status, day == null ? null : Date.valueOf(day), user);
+                "EXEC dbo.stp_DailyWorkItem_SetCheck @prmItemID=?, @prmCheck=?, @prmResult=?, @prmUser=?", id, check, result, user);
+            return intVal(r.get("Updated")) > 0;
+        } catch (DataAccessException ex) {
+            throw SaveRefusedException.translate(ex);
+        }
+    }
+
+    @Override
+    public int setItemStatus(int id, String status, LocalDate day, String user, boolean withSubItems) {   // Story 6949
+        try {
+            Map<String, Object> r = jdbc.queryForMap(
+                "EXEC dbo.stp_DailyWorkItem_SetStatus @prmItemID=?, @prmStatusCode=?, @prmDay=?, @prmUser=?, @prmWithSubItems=?",
+                id, status, day == null ? null : Date.valueOf(day), user, withSubItems);
             return intVal(r.get("EntryID"));
         } catch (DataAccessException ex) {
             throw SaveRefusedException.translate(ex);
@@ -326,7 +377,11 @@ public class JdbcDailyWorkRepository implements DailyWorkRepository {
         return new Item(intVal(r.get("DailyWorkItemID")), intVal(r.get("DailyWorkEntryID")), intOrNull(r.get("ParentItemID")),
             str(r.get("ItemTitle")), str(r.get("StatusCode")), day(r.get("DueDate")), ts(r.get("CompletedDate")),
             intVal(r.get("SortOrder")), intVal(r.get("NoteCount")), strOrNull(r.get("CreatedBy")), ts(r.get("CreatedDate")),
-            strOrNull(r.get("ModifiedBy")), ts(r.get("ModifiedDate")));
+            strOrNull(r.get("ModifiedBy")), ts(r.get("ModifiedDate")),
+            strOrNull(r.get("DetailPreview")), bool(r.get("DetailCut")),                          // Story 6949
+            r.get("Priority") == null ? 3 : intVal(r.get("Priority")), intOrNull(r.get("AssigneeContactID")),
+            strOrNull(r.get("AssigneeName")), strOrNull(r.get("ReviewedCode")), strOrNull(r.get("QaCode")),
+            strOrNull(r.get("AutomatedCode")));
     }
 
     /**

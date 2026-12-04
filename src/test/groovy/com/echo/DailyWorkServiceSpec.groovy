@@ -1590,11 +1590,11 @@ class DailyWorkServiceSpec extends EchoSpockBaseSpec {
         seq | scenario                  | itemId | s                              || message
         1   | 'the item id is zero'     | 0      | new ItemStatus('done', null)   || 'invalid id'
         2   | 'the item id is negative' | -1     | new ItemStatus('done', null)   || 'invalid id'
-        3   | 'there is no body'        | 21     | null                           || 'status is open, done or skipped'
-        4   | 'the status is null'      | 21     | new ItemStatus(null, null)     || 'status is open, done or skipped'
-        5   | 'the status is empty'     | 21     | new ItemStatus('', null)       || 'status is open, done or skipped'
-        6   | 'the status is bogus'     | 21     | new ItemStatus('bogus', null)  || 'status is open, done or skipped'
-        7   | 'the status is resolved'  | 21     | new ItemStatus('resolved', null) || 'status is open, done or skipped'
+        3   | 'there is no body'        | 21     | null                           || 'status is open, inprogress, blocked, done or skipped'
+        4   | 'the status is null'      | 21     | new ItemStatus(null, null)     || 'status is open, inprogress, blocked, done or skipped'
+        5   | 'the status is empty'     | 21     | new ItemStatus('', null)       || 'status is open, inprogress, blocked, done or skipped'
+        6   | 'the status is bogus'     | 21     | new ItemStatus('bogus', null)  || 'status is open, inprogress, blocked, done or skipped'
+        7   | 'the status is resolved'  | 21     | new ItemStatus('resolved', null) || 'status is open, inprogress, blocked, done or skipped'
     }
 
     // ---- deleteItem (Story 6936) ---------------------------------------------------------------
@@ -1796,5 +1796,53 @@ class DailyWorkServiceSpec extends EchoSpockBaseSpec {
             case 'delete': return s.delete(id)
             default: throw new IllegalArgumentException(what)
         }
+    }
+
+    // ---- Story 6949: change or delete one note ----------------------------------------------------
+
+    def "updateNote should trim the text and pass the day to the repository"() {
+
+        when:
+        def changed = service.updateNote(41, new NoteDraft(null, LocalDate.of(2026, 12, 3), '  Called Jill  '), 'tony')
+
+        then:
+        1 * repo.updateNote(41, LocalDate.of(2026, 12, 3), 'Called Jill', 'tony') >> true
+        changed
+    }
+
+    @Unroll
+    def "updateNote should refuse '#message' and never reach the repository when #scenario"() {
+
+        when:
+        service.updateNote(id, draft, 'tony')
+
+        then:
+        def ex = thrown(IllegalArgumentException)
+        ex.message == message
+        0 * repo._
+
+        where:
+        scenario              | id | draft                                                      || message
+        'the id is zero'      | 0  | new NoteDraft(null, LocalDate.of(2026, 12, 3), 'N')        || 'invalid id'
+        'there is no body'    | 41 | null                                                       || 'Write the note first.'
+        'the text is blank'   | 41 | new NoteDraft(null, LocalDate.of(2026, 12, 3), '   ')      || 'Write the note first.'
+        'there is no day'     | 41 | new NoteDraft(null, null, 'N')                             || 'A note needs its day.'
+    }
+
+    def "deleteNote should pass the id to the repository and refuse a bad id"() {
+
+        when:
+        def gone = service.deleteNote(41, 'tony')
+
+        then:
+        1 * repo.deleteNote(41, 'tony') >> true
+        gone
+
+        when:
+        service.deleteNote(0, 'tony')
+
+        then:
+        thrown(IllegalArgumentException)
+        0 * repo._
     }
 }

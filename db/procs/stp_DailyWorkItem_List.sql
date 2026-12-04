@@ -24,6 +24,7 @@ VERSION HISTORY
 Date        Developer    Description
 ----------  -----------  ------------------------------------------------------------
 2026-12-04  Felix        New (Story 6936).
+2026-12-04  Felix        Story 6949: detail preview, priority, assignee, the three checks.
 
 */
 
@@ -39,9 +40,13 @@ SELECT i.DailyWorkItemID, i.DailyWorkEntryID, i.ParentItemID, i.ItemTitle, i.Sta
        i.CompletedDate, i.SortOrder,
        (SELECT COUNT(*) FROM dbo.DailyWorkNote n
         WHERE n.DailyWorkItemID = i.DailyWorkItemID AND n.DailyWorkNoteID <> ISNULL(i.DoneNoteID, 0)) AS NoteCount,
-       i.CreatedBy, i.CreatedDate, i.ModifiedBy, i.ModifiedDate
+       i.CreatedBy, i.CreatedDate, i.ModifiedBy, i.ModifiedDate,
+       CAST(LEFT(i.ItemDetail, 300) AS NVARCHAR(300)) AS DetailPreview,
+       CAST(CASE WHEN LEN(ISNULL(i.ItemDetail, N'')) > 300 THEN 1 ELSE 0 END AS BIT) AS DetailCut,
+       i.Priority, i.AssigneeContactID, c.ContactName AS AssigneeName, i.ReviewedCode, i.QaCode, i.AutomatedCode
 FROM   dbo.DailyWorkItem i
 JOIN   @ids x ON x.ID = i.DailyWorkEntryID
+LEFT JOIN dbo.Contact c ON c.ContactID = i.AssigneeContactID
 ORDER BY i.DailyWorkEntryID, i.SortOrder, i.DailyWorkItemID
 
 GO

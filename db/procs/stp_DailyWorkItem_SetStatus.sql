@@ -8,7 +8,8 @@ CREATE PROCEDURE dbo.stp_DailyWorkItem_SetStatus
     @prmItemID     INT,
     @prmStatusCode VARCHAR(10),          -- open | done | skipped
     @prmDay        DATE          = NULL, -- the day the work was done (the page's today); NULL = today here
-    @prmUser       NVARCHAR(100) = NULL
+    @prmUser       NVARCHAR(100) = NULL,
+    @prmWithSubItems BIT         = 1      -- Story 6949: 0 = only this item (the status pill)
 AS
 
 /*
@@ -30,15 +31,16 @@ VERSION HISTORY
 Date        Developer    Description
 ----------  -----------  ------------------------------------------------------------
 2026-12-04  Felix        New (Story 6936).
+2026-12-04  Felix        Story 6949: five statuses; @prmWithSubItems = 0 sets the item alone.
 
 */
 
 SET NOCOUNT ON
 SET XACT_ABORT ON
 
-IF ISNULL(@prmStatusCode, '') NOT IN ('open', 'done', 'skipped')
+IF ISNULL(@prmStatusCode, '') NOT IN ('open', 'inprogress', 'blocked', 'done', 'skipped')
 BEGIN
-    RAISERROR('A checklist item is open, done or skipped. Nothing was saved.', 16, 1)
+    RAISERROR('A checklist item is Not started, In progress, Blocked, Done or Skipped. Nothing was saved.', 16, 1)
     RETURN
 END
 DECLARE @entry INT, @parent INT
@@ -55,6 +57,7 @@ DECLARE @sub TABLE (ItemID INT PRIMARY KEY, Depth INT)
     SELECT DailyWorkItemID, 0 AS Depth FROM dbo.DailyWorkItem WHERE DailyWorkItemID = @prmItemID
     UNION ALL
     SELECT c.DailyWorkItemID, t.Depth + 1 FROM dbo.DailyWorkItem c JOIN t ON c.ParentItemID = t.DailyWorkItemID
+    WHERE  ISNULL(@prmWithSubItems, 1) = 1
 )
 INSERT INTO @sub (ItemID, Depth) SELECT DailyWorkItemID, Depth FROM t OPTION (MAXRECURSION 100)
 

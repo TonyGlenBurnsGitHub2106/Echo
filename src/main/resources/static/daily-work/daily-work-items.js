@@ -1,0 +1,616 @@
+/* Story 6949: Daily Work items, built the way the Solutions Items tab is -- on Daily Work's own tables.
+ *
+ * Tony (2026-12-04): "See how items and sub items are programmed in solutions. I want these features all in
+ * echo ... For each you can have notes, view modal, copy, etc." and "I would like the todo tab to look more
+ * like the items solutions tab where a story is kind of like a project almost." He also ruled that stories
+ * and projects never share schema ("I do not want those to share schema"), so this is Solutions' design, not
+ * its code or its tables: solutions/solution-items.js is the model, DailyWorkItem the data.
+ *
+ * Two places use it:
+ *   DWItems.mount(host, { mode: 'todo', ... })            the To Do tab: every open story, in the To Do order,
+ *                                                         as a band (a story is "kind of like a project")
+ *   DWItems.mount(host, { mode: 'story', entryId: N })    a story's own page: that story's checklist
+ * opts: logWork() (the To Do tab's + Log work), resolve(entryId), onChange() (after any change).
+ *
+ * An item row, as in Solutions: the round tick (not done -> done -> skipped -> not done; an item with
+ * sub-items follows them and its tick checks or unchecks them all), the status pill (Not started, In
+ * progress, Blocked, Done, Skipped -- a tap picks one), the title (a tap folds or opens the row), chips for
+ * sub-items and notes, a meta line (assignee, priority, due, closed), the detail in Markdown, the Reviewed /
+ * QA / Automated checks (shown by the Checks button), and the tools: + sub-item, check all sub-items, View,
+ * Edit, Copy, Delete. Ticking Done writes "Done: <item>" on the story for today, so the Days tab shows it.
+ * The tools row: status / person filters, Hide closed, Open all / Fold all, Checks, Arrange (drag stories
+ * and items by their grips). Folds, filters and the Checks choice are remembered in Echo's database.
+ *
+ * Needs solutions/solutions-common.js (SL: Markdown, dates, copy), daily-work-sheet.js (DWSheet) and
+ * contacts/entity-detail.js (LWED.showRecordView) on the page.
+ */
+(function () {
+    'use strict';
+    if (window.DWItems) return;
+
+    var STATUSES = [
+        { code: 'open',       name: 'Not started', color: '#6B7280', closed: false },
+        { code: 'inprogress', name: 'In progress', color: '#2563EB', closed: false },
+        { code: 'blocked',    name: 'Blocked',     color: '#DC2626', closed: false },
+        { code: 'done',       name: 'Done',        color: '#16A34A', closed: true },
+        { code: 'skipped',    name: 'Skipped',     color: '#9CA3AF', closed: true }
+    ];
+    var PRIORITY = { 1: 'P1 highest', 2: 'P2 high', 3: 'P3 normal', 4: 'P4 low', 5: 'P5 lowest' };
+    var CHECKS = [
+        { code: 'reviewed',  field: 'reviewedCode',  label: 'Reviewed',  short: 'Rev',  steps: ['', 'pass', 'fail'] },
+        { code: 'qa',        field: 'qaCode',        label: 'QA',        short: 'QA',   steps: ['', 'pass', 'fail'] },
+        { code: 'automated', field: 'automatedCode', label: 'Automated', short: 'Auto', steps: ['', 'done', 'wontdo'] }
+    ];
+    var CHECK_WORD = { '': 'not done', pass: 'passed', fail: 'failed', done: 'done', wontdo: "won't do" };
+    var K = {
+        open: 'echo.dw.items.open',            // item ids shown open (items start folded, as in Solutions)
+        bands: 'echo.dw.items.bandsFolded',    // story ids whose band is folded (bands start open)
+        checks: 'echo.dw.items.checks',        // '1' = the check boxes show
+        filter: 'echo.dw.items.filter'         // the filters, as JSON
+    };
+
+    var M = null;   // the mounted instance's state
+
+    // ---- helpers ----------------------------------------------------------------------------
+    function SL() { return window.SolutionsCommon; }
+    function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+    function pad(n) { return n < 10 ? '0' + n : '' + n; }
+    function today() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+    function usDate(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? m[2] + '/' + m[3] + '/' + m[1] : ''; }
+    function fail(r, f) { return window.LWAuth.errorText(r, f); }
+    function vsGet(k) { try { return window.PicassoViewState ? window.PicassoViewState.get(k) : null; } catch (e) { return null; } }
+    function vsSet(k, v) { try { if (window.PicassoViewState) window.PicassoViewState.set(k, v); } catch (e) { /* next time */ } }
+    function idSet(k) { var raw = vsGet(k) || ''; var s = {}; raw.split(',').forEach(function (x) { if (x) s[x] = true; }); return s; }
+    function saveSet(k, s) { vsSet(k, Object.keys(s).slice(-800).join(',')); }
+    function statusOf(code) { return STATUSES.filter(function (s) { return s.code === code; })[0] || STATUSES[0]; }
+    function isClosed(i) { return statusOf(i.status).closed; }
+    function titleOf(e) { return String(e.title || '').trim() || String(e.workDone || '').split(/\r?\n/)[0].trim() || '(no title)'; }
+    function md(text, cut) {
+        if (!text) return '';
+        if (SL() && SL().md) return SL().md(text, cut);
+        return '<p>' + esc(text).replace(/\n/g, '<br>') + '</p>';
+    }
+    function itemsOfStory(entryId) { return M.items.filter(function (i) { return i.entryId === entryId; }); }
+    function kidsOf(entryId, parentId) {
+        return itemsOfStory(entryId).filter(function (i) { return (i.parentId || null) === (parentId || null); })
+            .sort(function (a, b) { return a.sortOrder - b.sortOrder || a.id - b.id; });
+    }
+    function byId(id) { return M.items.filter(function (i) { return i.id === id; })[0] || null; }
+    function storyById(id) { return M.stories.filter(function (e) { return e.id === id; })[0] || null; }
+    function below(entryId, id) {   // every item under this one
+        var out = [];
+        kidsOf(entryId, id).forEach(function (k) { out.push(k); out = out.concat(below(entryId, k.id)); });
+        return out;
+    }
+
+    // ---- filters ----------------------------------------------------------------------------
+    function filter() {
+        var f = {}; try { f = JSON.parse(vsGet(K.filter) || '{}') || {}; } catch (e) { f = {}; }
+        return { status: f.status || '', person: f.person || '', hideClosed: !!f.hideClosed };
+    }
+    function setFilter(f) { vsSet(K.filter, JSON.stringify(f)); }
+    function filtering() { var f = filter(); return !!(f.status || f.person || f.hideClosed); }
+    function matches(i) {
+        var f = filter();
+        if (f.hideClosed && isClosed(i)) return false;
+        if (f.status === 'open' && isClosed(i)) return false;
+        if (f.status && f.status !== 'open' && i.status !== f.status) return false;
+        if (f.person === 'none' && i.assigneeId) return false;
+        if (f.person && f.person !== 'none' && String(i.assigneeId || '') !== f.person) return false;
+        return true;
+    }
+    /** An item shows when it matches, or something under it does (so a match never hides in a fold). */
+    function shows(i) {
+        if (!filtering()) return true;
+        return matches(i) || below(i.entryId, i.id).some(matches);
+    }
+
+    // ---- loading ----------------------------------------------------------------------------
+    async function load() {
+        var r;
+        if (M.mode === 'todo') {
+            r = await window.LWAuth.apiGet('/api/daily-work/entries?status=open&sort=todo&top=2000');
+            if (!r || !r.ok || !Array.isArray(r.data)) { M.host.innerHTML = '<div class="dw-empty">' + esc(fail(r, 'Could not load the To Do list.')) + '</div>'; return; }
+            M.stories = r.data;
+        } else {
+            r = await window.LWAuth.apiGet('/api/daily-work/entries/' + M.entryId);
+            if (!r || !r.ok || !r.data) { M.host.innerHTML = '<div class="dw-empty">' + esc(fail(r, 'Could not load the story.')) + '</div>'; return; }
+            M.stories = [r.data];
+        }
+        var ids = M.stories.filter(function (e) { return e.itemCount > 0; }).map(function (e) { return e.id; });
+        M.items = [];
+        if (ids.length) {
+            var ri = await window.LWAuth.apiGet('/api/daily-work/items?' + ids.map(function (id) { return 'entryIds=' + id; }).join('&'));
+            if (ri && ri.ok && Array.isArray(ri.data)) M.items = ri.data;
+        }
+        if (!M.people) {
+            var rl = await window.LWAuth.apiGet('/api/daily-work/lookups');
+            M.people = rl && rl.ok && rl.data ? (rl.data.contacts || []) : [];
+        }
+        draw();
+    }
+
+    /** Reload and keep the element named by anchorSel where it was on screen. */
+    async function reload(anchorSel) {
+        var scroller = M.scroller || document.getElementById('dwBody');
+        var el = anchorSel ? M.host.querySelector(anchorSel) : null;
+        var top = el ? el.getBoundingClientRect().top : null, scroll = scroller ? scroller.scrollTop : 0;
+        await load();
+        var after = anchorSel ? M.host.querySelector(anchorSel) : null;
+        if (scroller) {
+            if (after && top != null) scroller.scrollTop += after.getBoundingClientRect().top - top;
+            else scroller.scrollTop = scroll;
+        }
+        if (M.opts.onChange) M.opts.onChange();
+    }
+
+    // ---- drawing ----------------------------------------------------------------------------
+    function toolsHtml() {
+        var f = filter(), checks = vsGet(K.checks) === '1';
+        var people = (M.people || []).slice().sort(function (a, b) { return a.name.localeCompare(b.name); });
+        return '<div class="dwi-tools" data-testid="dwi-tools">' +
+            (M.mode === 'todo' ? '<button type="button" class="dw-btn primary" data-dwi="log" data-testid="dw-todo-log-work">+ Log work</button>' : '') +
+            '<select class="dwi-filter" data-dwi-filter="status" data-testid="dwi-filter-status" aria-label="Status">' +
+                '<option value="all"' + (!f.status ? ' selected' : '') + '>Every status</option><option value="open"' + (f.status === 'open' ? ' selected' : '') + '>Open (not done or skipped)</option>' +
+                STATUSES.map(function (s) { return '<option value="' + s.code + '"' + (f.status === s.code ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') +
+            '</select>' +
+            '<select class="dwi-filter" data-dwi-filter="person" data-testid="dwi-filter-person" aria-label="Person">' +
+                '<option value="all"' + (!f.person ? ' selected' : '') + '>Anyone</option><option value="none"' + (f.person === 'none' ? ' selected' : '') + '>Nobody</option>' +
+                people.map(function (p) { return '<option value="' + p.id + '"' + (f.person === String(p.id) ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') +
+            '</select>' +
+            '<label class="dwi-check"><input type="checkbox" data-dwi-filter="hideClosed" data-testid="dwi-hide-closed"' + (f.hideClosed ? ' checked' : '') + '> Hide closed</label>' +
+            '<span class="dwi-spacer"></span>' +
+            '<button type="button" class="dw-btn" data-dwi="open-all" data-testid="dwi-open-all" title="Open every item">Open all</button>' +
+            '<button type="button" class="dw-btn" data-dwi="fold-all" data-testid="dwi-fold-all" title="Fold every item to one line">Fold all</button>' +
+            '<button type="button" class="dw-btn' + (checks ? ' on' : '') + '" data-dwi="checks" data-testid="dwi-checks" aria-pressed="' + checks + '" title="Show the Reviewed, QA and Automated checks">Checks</button>' +
+            '<button type="button" class="dw-btn' + (M.arranging ? ' on' : '') + '" data-dwi="arrange" data-testid="dw-todo-arrange" aria-pressed="' + M.arranging + '" title="Drag stories and items into a new order">' +
+                (M.arranging ? '&#10003; Done arranging' : '&#8645; Arrange') + '</button>' +
+        '</div>';
+    }
+
+    function draw() {
+        var openSet = idSet(K.open), bandsFolded = idSet(K.bands);
+        var html = toolsHtml();
+        if (!M.stories.length) html += '<div class="dw-empty" data-testid="dw-todo-empty">Nothing open. + Log work starts a story.</div>';
+        html += M.stories.map(function (e, n) { return bandHtml(e, n, openSet, bandsFolded); }).join('');
+        M.host.innerHTML = html;
+        M.host.classList.toggle('dwi-arranging', M.arranging);
+        if (window.PicassoSelect) Array.prototype.forEach.call(M.host.querySelectorAll('select'), function (s) { window.PicassoSelect.refresh && window.PicassoSelect.refresh(s); });
+        var count = document.getElementById('dwTodoCount');
+        if (count && M.mode === 'todo') count.textContent = M.stories.length ? '(' + M.stories.length + (M.stories.length === 1 ? ' open story' : ' open stories') + ')' : '';
+    }
+
+    function bandHtml(e, n, openSet, bandsFolded) {
+        var items = itemsOfStory(e.id), closed = items.filter(isClosed).length;
+        var folded = !!bandsFolded[String(e.id)] && !filtering();
+        var ready = items.length && closed === items.length && !e.resolvedDate;
+        var head = '<div class="dwi-band-head" data-dwi-band="' + e.id + '" data-testid="dwi-band-head">' +
+            '<span class="dwi-grip dwi-band-grip" data-td-grip title="Drag to put the story in a new place" aria-hidden="true">&#8942;&#8942;</span>' +
+            '<span class="dwi-chev" aria-hidden="true">&#9660;</span>' +
+            (M.mode === 'todo' ? '<span class="dw-td-rank" data-testid="dw-todo-rank">' + (n + 1) + '</span>' : '') +
+            (M.mode === 'todo'
+                ? '<a class="dwi-band-name" href="/daily-work/story.html?id=' + e.id + '" data-testid="dw-todo-title" title="Open the story"><span class="dw-num">W-' + e.id + '</span> ' + esc(titleOf(e)) + '</a>'
+                : '<span class="dwi-band-name">Checklist</span>') +
+            (items.length ? '<span class="dwi-prog" title="Items closed">' + closed + '/' + items.length + '</span>' : '') +
+            // Tony: "I don't see a way to edit, resolve, etc. stories anymore" -- the story's own actions, always on its band.
+            (M.mode === 'todo' ? '<span class="dw-head-acts">' +
+                '<a class="dw-hact" href="/daily-work/story.html?id=' + e.id + '" title="Open the story on its own page" data-testid="dw-todo-open">&#128196;<span>Open</span></a>' +
+                '<button type="button" class="dw-hact" data-dwi="edit-story" data-entry="' + e.id + '" title="Edit the story" data-testid="dw-todo-edit">&#9998;<span>Edit</span></button>' +
+                '<button type="button" class="dw-hact resolve' + (ready ? ' ready' : '') + '" data-dwi="resolve" data-entry="' + e.id + '" title="Resolve the story" data-testid="dw-todo-resolve">&#10003;<span>Resolve</span></button>' +
+            '</span>' : '') +
+            (items.length ? '<button type="button" class="dwi-iconbtn" data-dwi="tick-story" data-entry="' + e.id + '" title="Check or uncheck every item" data-testid="dwi-tick-story">&#10003;&#10003;</button>' : '') +
+            '<button type="button" class="dw-btn primary dwi-add" data-dwi="add" data-entry="' + e.id + '" data-testid="dw-checklist-add">+ Item</button>' +
+        '</div>';
+        var body = kidsOf(e.id, null).filter(shows).map(function (i, idx, arr) { return rowHtml(e.id, i, 0, openSet); }).join('');
+        if (!items.length) body = '<div class="dwi-none">No items yet. + Item adds one.</div>';
+        else if (!body) body = '<div class="dwi-none">Nothing here matches the filters.</div>';
+        return '<div class="dwi-band' + (folded ? ' collapsed' : '') + (e.followUp ? ' follow' : '') + '" data-id="' + e.id + '" data-testid="dw-todo-story">' +
+            head + '<div class="dwi-band-body" data-parent="" data-entry="' + e.id + '">' + body + '</div></div>';
+    }
+
+    function tickState(i) { return i.status === 'skipped' ? 'skip' : (i.status === 'done' ? 'on' : ''); }
+
+    function checksHtml(i) {
+        if (vsGet(K.checks) !== '1') return '';
+        return '<div class="dwi-chks">' + CHECKS.map(function (c) {
+            var v = i[c.field] || '';
+            var cls = v === 'pass' || v === 'done' ? ' on' : (v === 'fail' ? ' dwi-chk-fail' : (v === 'wontdo' ? ' skip' : ''));
+            var sym = v === 'pass' || v === 'done' ? '&#10003;' : (v === 'fail' ? '&#10005;' : (v === 'wontdo' ? '&#8211;' : ''));
+            return '<span class="dwi-chk"><span class="dwi-chk-lbl">' + c.short + '</span><button type="button" class="dwi-tick' + cls + '" data-dwi="check" data-check="' + c.code +
+                '" data-item="' + i.id + '" title="' + c.label + ': ' + CHECK_WORD[v] + '. Tap to change" data-testid="dwi-check-' + c.code + '">' + sym + '</button></span>';
+        }).join('') + '</div>';
+    }
+
+    function rowHtml(entryId, i, depth, openSet) {
+        var kids = kidsOf(entryId, i.id), visibleKids = kids.filter(shows);
+        var all = below(entryId, i.id), openBelow = all.filter(function (k) { return !isClosed(k); }).length;
+        // Arrange shrinks every row to its one line (the house's Arrange), so a drag never has far to go.
+        var open = !M.arranging && (!!openSet[String(i.id)] || filtering());
+        var s = statusOf(i.status), t = tickState(i);
+        var tickTitle = kids.length ? 'Follows its sub-items. Tap to ' + (isClosed(i) ? 'uncheck' : 'check') + ' them all'
+            : ({ '': 'Not done. Tap to mark it done', on: 'Done. Tap to skip it', skip: 'Skipped. Tap to mark it not done' })[t];
+        var chips = (kids.length ? '<span class="dwi-chip' + (openBelow ? ' wait' : '') + '" data-testid="dwi-sub-count">' + kids.length + (kids.length === 1 ? ' sub-item' : ' sub-items') +
+                (all.length > kids.length ? ', ' + all.length + ' in all' : '') + (openBelow ? ', ' + openBelow + ' open' : ', all closed') + '</span>' : '') +
+            (i.noteCount ? '<span class="dwi-chip" title="Notes on it">&#128221; ' + i.noteCount + '</span>' : '');
+        var meta = [];
+        if (i.assigneeName) meta.push('<span class="dwi-chip person">' + esc(i.assigneeName) + '</span>');
+        if (i.priority && i.priority !== 3) meta.push('<span class="dwi-chip' + (i.priority < 3 ? ' warn' : '') + '">P' + i.priority + '</span>');
+        if (i.dueDate) meta.push('<span class="dwi-muted' + (!isClosed(i) && i.dueDate < today() ? ' late' : '') + '">Due ' + usDate(i.dueDate) + '</span>');
+        if (i.completedDate) meta.push('<span class="dwi-muted">Closed ' + usDate(i.completedDate) + '</span>');
+        var tools = '<div class="dwi-row-tools">' +
+            '<button type="button" class="dwi-iconbtn" data-dwi="sub" data-item="' + i.id + '" title="Add a sub-item" data-testid="dw-item-add-sub">+</button>' +
+            (kids.length ? '<button type="button" class="dwi-iconbtn" data-dwi="tick-subs" data-item="' + i.id + '" title="Check or uncheck every sub-item" data-testid="dwi-tick-subs">&#10003;&#10003;</button>' : '') +
+            '<button type="button" class="dwi-iconbtn" data-dwi="view" data-item="' + i.id + '" title="View" aria-label="View ' + esc(i.title) + '" data-testid="dwi-view">&#128065;</button>' +
+            '<button type="button" class="dwi-iconbtn" data-dwi="edit" data-item="' + i.id + '" title="Edit" data-testid="dwi-edit">&#9998;</button>' +
+            '<button type="button" class="dwi-iconbtn" data-dwi="copy" data-item="' + i.id + '" title="Copy the title" data-testid="dwi-copy">&#10697;</button>' +
+            '<button type="button" class="dwi-iconbtn" data-dwi="delete" data-item="' + i.id + '" title="Delete" data-testid="dwi-delete">&#10005;</button>' +
+        '</div>';
+        var row = '<div class="dwi-item' + (isClosed(i) ? ' closed' : '') + (i.status === 'skipped' ? ' skipped' : '') + (open ? '' : ' folded') + '" data-item="' + i.id +
+                '" style="padding-left:' + (6 + depth * 20) + 'px" data-testid="dw-item">' +
+            '<span class="dwi-grip" data-dwi-grip title="Drag to move it" aria-hidden="true">&#8942;&#8942;</span>' +
+            '<button type="button" class="dwi-tick' + (t ? ' ' + t : '') + '" data-dwi="tick" data-item="' + i.id + '" title="' + esc(tickTitle) + '" aria-label="' + esc(tickTitle + ': ' + i.title) +
+                '" data-testid="dw-item-tick">' + (t === 'on' ? '&#10003;' : (t === 'skip' ? '&#8211;' : '')) + '</button>' +
+            '<button type="button" class="dwi-pill" style="background:' + s.color + '" data-dwi="status" data-item="' + i.id + '" data-testid="dwi-status">' + esc(s.name) + '</button>' +
+            '<div class="dwi-main" data-dwi="fold" data-item="' + i.id + '" data-testid="dw-item-title">' +
+                '<div class="dwi-title"><span class="dwi-fold-chev" aria-hidden="true">&#9660;</span> ' + esc(i.title) + ' ' + chips + '</div>' +
+                (open && meta.length ? '<div class="dwi-meta">' + meta.join('') + '</div>' : '') +
+                (open && i.detail ? '<div class="dwi-preview" data-testid="dwi-detail">' + md(i.detail, i.detailCut) + '</div>' : '') +
+            '</div>' + checksHtml(i) + tools +
+        '</div>';
+        var sub = visibleKids.length && open ? '<div class="dwi-kids" data-parent="' + i.id + '" data-entry="' + entryId + '">' +
+            visibleKids.map(function (k) { return rowHtml(entryId, k, depth + 1, openSet); }).join('') + '</div>' : '';
+        return '<div class="dwi-node" data-node="' + i.id + '">' + row + sub + '</div>';
+    }
+
+    // ---- actions ----------------------------------------------------------------------------
+    async function setStatus(id, status, withSubItems) {
+        var i = byId(id);
+        var r = await window.LWAuth.apiPost('/api/daily-work/items/' + id + '/status', { status: status, day: today(), withSubItems: withSubItems }, 'PUT');
+        if (!r || !r.ok) { await window.Picasso.error(fail(r, 'The item was not changed.')); return; }
+        await reload('.dwi-item[data-item="' + id + '"]');
+    }
+
+    function tick(id) {
+        var i = byId(id); if (!i) return;
+        var kids = kidsOf(i.entryId, i.id);
+        if (kids.length) return setStatus(id, isClosed(i) ? 'open' : 'done', true);
+        var t = tickState(i);
+        return setStatus(id, t === '' ? 'done' : (t === 'on' ? 'skipped' : 'open'), true);
+    }
+
+    function tickSubs(id) {
+        var i = byId(id); if (!i) return;
+        var all = below(i.entryId, i.id);
+        return setStatus(id, all.every(isClosed) ? 'open' : 'done', true);
+    }
+
+    async function tickStory(entryId) {
+        var tops = kidsOf(entryId, null), all = itemsOfStory(entryId);
+        var to = all.every(isClosed) ? 'open' : 'done';
+        for (var n = 0; n < tops.length; n++) {
+            var r = await window.LWAuth.apiPost('/api/daily-work/items/' + tops[n].id + '/status', { status: to, day: today(), withSubItems: true }, 'PUT');
+            if (!r || !r.ok) { await window.Picasso.error(fail(r, 'The items were not changed.')); break; }
+        }
+        await reload('.dwi-band[data-id="' + entryId + '"]');
+    }
+
+    function pickStatus(id) {
+        var i = byId(id); if (!i) return;
+        window.DWSheet.open({
+            badge: 'Status',
+            title: i.title,
+            html: '<div class="dwi-status-pick">' + STATUSES.map(function (s) {
+                return '<button type="button" class="dwi-pill big' + (s.code === i.status ? ' current' : '') + '" style="background:' + s.color + '" data-status="' + s.code +
+                    '" data-testid="dwi-status-' + s.code + '">' + esc(s.name) + '</button>';
+            }).join('') + '</div><div class="dw-nm-hint">Done writes "Done: ' + esc(i.title) + '" on the story for today.</div>',
+            onOpen: function (sh) {
+                sh.querySelector('.dwi-status-pick').addEventListener('click', async function (e) {
+                    var b = e.target.closest('[data-status]'); if (!b) return;
+                    window.DWSheet.close();
+                    await setStatus(id, b.getAttribute('data-status'), false);
+                });
+            },
+            onSave: async function () { return true; }
+        });
+    }
+
+    async function tapCheck(id, code) {
+        var i = byId(id); if (!i) return;
+        var c = CHECKS.filter(function (x) { return x.code === code; })[0];
+        var now = i[c.field] || '';
+        var next = c.steps[(c.steps.indexOf(now) + 1) % c.steps.length];
+        var r = await window.LWAuth.apiPost('/api/daily-work/items/' + id + '/check', { check: code, result: next || null }, 'PUT');
+        if (!r || !r.ok) { await window.Picasso.error(fail(r, 'The check was not changed.')); return; }
+        await reload('.dwi-item[data-item="' + id + '"]');
+    }
+
+    async function storyNotes(entryId, itemId) {
+        var r = await window.LWAuth.apiGet('/api/daily-work/entries/' + entryId);
+        var notes = r && r.ok && r.data ? (r.data.noteItems || []) : [];
+        return notes.filter(function (n) { return n.itemId === itemId; }).sort(function (a, b) { return a.noteDate < b.noteDate ? 1 : -1; });
+    }
+
+    async function view(id) {
+        var r = await window.LWAuth.apiGet('/api/daily-work/items/' + id);
+        if (!r || !r.ok || !r.data) { await window.Picasso.error(fail(r, 'Could not open the item.')); return; }
+        var i = r.data, e = storyById(i.entryId), notes = await storyNotes(i.entryId, i.id);
+        var kids = kidsOf(i.entryId, i.id);
+        window.LWED.showRecordView({
+            badge: 'Item' + (e ? ' on W-' + e.id : ''),
+            title: i.title,
+            fields: [
+                { label: 'Story', value: e ? 'W-' + e.id + ' ' + titleOf(e) : 'W-' + i.entryId },
+                { label: 'Status', value: statusOf(i.status).name + (i.completedDate ? ', closed ' + usDate(i.completedDate) : '') },
+                { label: 'Assigned to', value: i.assigneeName || '' },
+                { label: 'Priority', value: PRIORITY[i.priority] || '' },
+                { label: 'Due', value: i.dueDate ? usDate(i.dueDate) : '' },
+                { label: 'Detail', type: 'html', html: i.detail ? '<div class="sl-md">' + md(i.detail) + '</div>' : '' },
+                { label: 'Sub-items', type: 'html', html: kids.map(function (k) { return (isClosed(k) ? '&#10003; ' : '&#9675; ') + esc(k.title); }).join('<br>') },
+                { label: 'Checks', value: CHECKS.map(function (c) { return c.label + ' ' + CHECK_WORD[i[c.field] || '']; }).join(', ') },
+                { label: 'Notes', type: 'html', html: notes.map(function (n) { return '<b>' + esc(usDate(n.noteDate)) + '</b> ' + esc(n.text).replace(/\n/g, '<br>'); }).join('<br><br>') }
+            ],
+            onEdit: function () { edit(id); }
+        });
+    }
+
+    function personOptions(sel) {
+        return '<option value="0">Nobody</option>' + (M.people || []).slice().sort(function (a, b) { return a.name.localeCompare(b.name); })
+            .map(function (p) { return '<option value="' + p.id + '"' + (String(p.id) === String(sel || '') ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('');
+    }
+
+    function formHtml(i, isNew) {
+        return '<label class="dw-nm-label" for="dwiTitle">Item</label>' +
+            '<input type="text" id="dwiTitle" class="dw-nm-input" maxlength="300" autocomplete="off" data-testid="dw-item-sheet-title" placeholder="What needs doing" value="' + esc(i ? i.title : '') + '">' +
+            '<label class="dw-nm-label" for="dwiDetail">Detail (optional, Markdown)</label>' +
+            '<textarea id="dwiDetail" class="dw-nm-text small" rows="5" data-testid="dwi-sheet-detail" placeholder="More about it: steps, links, what done looks like">' + esc(i && i.detail ? i.detail : '') + '</textarea>' +
+            '<div class="dwi-form-row">' +
+              '<div><label class="dw-nm-label" for="dwiStatus">Status</label><select id="dwiStatus" data-testid="dwi-sheet-status">' +
+                STATUSES.map(function (s) { return '<option value="' + s.code + '"' + ((i ? i.status : 'open') === s.code ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') + '</select></div>' +
+              '<div><label class="dw-nm-label" for="dwiPriority">Priority</label><select id="dwiPriority" data-testid="dwi-sheet-priority">' +
+                [1, 2, 3, 4, 5].map(function (p) { return '<option value="' + p + '"' + ((i ? i.priority : 3) === p ? ' selected' : '') + '>' + PRIORITY[p] + '</option>'; }).join('') + '</select></div>' +
+            '</div>' +
+            '<div class="dwi-form-row">' +
+              '<div><label class="dw-nm-label" for="dwiPerson">Assigned to</label><select id="dwiPerson" data-testid="dwi-sheet-person" data-ps-add="Add person">' + personOptions(i ? i.assigneeId : 0) + '</select></div>' +
+              '<div><label class="dw-nm-label" for="dwiDue">Due (optional)</label><input type="date" id="dwiDue" class="dw-nm-date" data-testid="dw-item-sheet-due" value="' + esc(i && i.dueDate ? i.dueDate : '') + '"></div>' +
+            '</div>' +
+            (isNew ? '' : '<label class="dw-nm-label" for="dwiNote">Add a note on it (optional)</label>' +
+                '<textarea id="dwiNote" class="dw-nm-text small" rows="3" data-testid="dw-item-sheet-note" placeholder="What happened with it today"></textarea>' +
+                '<div id="dwiNotes"></div>');
+    }
+
+    function wirePerson(sh) {
+        var sel = sh.querySelector('#dwiPerson');
+        if (window.PicassoSelect && window.PicassoSelect.refresh) Array.prototype.forEach.call(sh.querySelectorAll('select'), function (s) { window.PicassoSelect.refresh(s); });
+        sel.addEventListener('ps-add', async function (ev) {
+            var name = String((ev.detail && ev.detail.text) || '').trim();
+            if (!name) { window.DWSheet.warn('Type the name in the box, then + Add person.'); return; }
+            var r = await window.LWAuth.apiPost('/api/daily-work/contacts', { name: name }, 'POST');
+            if (!r || !r.ok || !r.data) { window.DWSheet.warn(fail(r, 'The person was not added.')); return; }
+            M.people.push(r.data);
+            window.PicassoSelect.addOption(sel, r.data.id, r.data.name);
+        });
+    }
+
+    function readForm(sh) {
+        return {
+            title: sh.querySelector('#dwiTitle').value.trim(),
+            detail: sh.querySelector('#dwiDetail').value,
+            status: sh.querySelector('#dwiStatus').value,
+            priority: +sh.querySelector('#dwiPriority').value,
+            assigneeId: +sh.querySelector('#dwiPerson').value || 0,
+            dueDate: sh.querySelector('#dwiDue').value || null,
+            note: sh.querySelector('#dwiNote') ? sh.querySelector('#dwiNote').value.trim() : ''
+        };
+    }
+
+    function add(entryId, parentId) {
+        var parent = parentId ? byId(parentId) : null, e = storyById(entryId);
+        window.DWSheet.open({
+            badge: 'Item',
+            title: parent ? 'Add a sub-item under: ' + parent.title : 'Add an item to: W-' + entryId + (e ? ' ' + titleOf(e) : ''),
+            html: formHtml(null, true),
+            onOpen: function (sh) { wirePerson(sh); sh.querySelector('#dwiTitle').focus(); },
+            onSave: async function (sh, warn) {
+                var f = readForm(sh);
+                if (!f.title) { warn('Give the item a title.'); return false; }
+                var r = await window.LWAuth.apiPost('/api/daily-work/entries/' + entryId + '/items', { parentId: parentId || null, title: f.title, dueDate: f.dueDate,
+                    day: today(), detail: f.detail, priority: f.priority, assigneeId: f.assigneeId }, 'POST');
+                if (!r || !r.ok || !r.data) { warn(fail(r, 'The item was not added.')); return false; }
+                if (f.status !== 'open') {
+                    var rs = await window.LWAuth.apiPost('/api/daily-work/items/' + r.data.id + '/status', { status: f.status, day: today(), withSubItems: false }, 'PUT');
+                    if (!rs || !rs.ok) { warn(fail(rs, 'The item was added, but its status was not set.')); }
+                }
+                var open = idSet(K.open);
+                if (parentId) open[String(parentId)] = true;
+                saveSet(K.open, open);
+                var bands = idSet(K.bands); delete bands[String(entryId)]; saveSet(K.bands, bands);
+                await reload('.dwi-band[data-id="' + entryId + '"]');
+                return true;
+            }
+        });
+    }
+
+    async function edit(id) {
+        var r = await window.LWAuth.apiGet('/api/daily-work/items/' + id);
+        if (!r || !r.ok || !r.data) { await window.Picasso.error(fail(r, 'Could not open the item.')); return; }
+        var i = r.data, kids = kidsOf(i.entryId, i.id), notes = await storyNotes(i.entryId, i.id);
+        window.DWSheet.open({
+            badge: 'Item',
+            title: i.title,
+            html: formHtml(i, false),
+            extraHtml: '<button type="button" class="dw-btn danger" data-act="delete" data-testid="dw-item-sheet-delete">Delete</button>',
+            onOpen: function (sh) {
+                wirePerson(sh);
+                sh.querySelector('#dwiNotes').innerHTML = notes.length ? '<div class="dw-nm-label">Notes on it</div><div class="dw-it-notes" data-testid="dw-item-sheet-notes">' +
+                    notes.map(function (n) { return '<div class="dw-it-note"><b>' + esc(usDate(n.noteDate)) + '</b> ' + esc(n.text) + '</div>'; }).join('') + '</div>' : '';
+                var t = sh.querySelector('#dwiTitle'); t.focus(); t.setSelectionRange(t.value.length, t.value.length);
+                window.DWSheet.settle();
+            },
+            onExtra: function (b) { if (b.getAttribute('data-act') === 'delete') remove(id, true); },
+            onSave: async function (sh, warn) {
+                var f = readForm(sh);
+                if (!f.title) { warn('Give the item a title.'); return false; }
+                var rs = await window.LWAuth.apiPost('/api/daily-work/entries/' + i.entryId + '/items/' + i.id,
+                    { title: f.title, dueDate: f.dueDate, detail: f.detail, priority: f.priority, assigneeId: f.assigneeId }, 'PUT');
+                if (!rs || !rs.ok) { warn(fail(rs, 'The item was not saved.')); return false; }
+                if (f.status !== i.status) {
+                    var rt = await window.LWAuth.apiPost('/api/daily-work/items/' + i.id + '/status', { status: f.status, day: today(), withSubItems: false }, 'PUT');
+                    if (!rt || !rt.ok) { warn(fail(rt, 'The item was saved, but its status was not changed.')); return false; }
+                }
+                if (f.note) {
+                    var rn = await window.LWAuth.apiPost('/api/daily-work/entries/' + i.entryId + '/notes', { noteDate: today(), text: f.note, itemId: i.id }, 'POST');
+                    if (!rn || !rn.ok) { warn(fail(rn, 'The note was not saved.')); return false; }
+                }
+                await reload('.dwi-item[data-item="' + i.id + '"]');
+                return true;
+            }
+        });
+    }
+
+    async function copy(id) {
+        var i = byId(id); if (!i) return;
+        var ok = SL() && SL().copyText ? await SL().copyText(i.title) : false;
+        if (!ok) await window.Picasso.error('The browser would not copy it.', { title: 'Copy' });
+    }
+
+    async function remove(id, fromSheet) {
+        var i = byId(id); if (!i) return;
+        var kids = below(i.entryId, i.id).length;
+        var ok = await window.Picasso.confirmDelete('Delete item: ' + i.title + '?\n\n' +
+            (kids ? 'Its ' + kids + (kids === 1 ? ' sub-item goes' : ' sub-items go') + ' with it, and so do their Done notes. ' : 'Its Done note goes with it. ') +
+            'Notes written on it stay on the story. This cannot be undone.');
+        if (!ok) return;
+        var r = await window.LWAuth.apiPost('/api/daily-work/items/' + id + '?day=' + today(), null, 'DELETE');
+        if (!r || !r.ok) { await window.Picasso.error(fail(r, 'The item was not deleted.')); return; }
+        if (fromSheet) window.DWSheet.close();
+        await reload('.dwi-band[data-id="' + i.entryId + '"]');
+    }
+
+    function toggleFold(id) {
+        var s = idSet(K.open);
+        if (s[String(id)]) delete s[String(id)]; else s[String(id)] = true;
+        saveSet(K.open, s);
+        draw();
+    }
+
+    function toggleBand(entryId) {
+        var s = idSet(K.bands);
+        if (s[String(entryId)]) delete s[String(entryId)]; else s[String(entryId)] = true;
+        saveSet(K.bands, s);
+        draw();
+    }
+
+    // ---- Arrange: drag a story band (To Do) or an item among its neighbors ---------------------
+    function startDrag(grip, down) {
+        var isBand = grip.classList.contains('dwi-band-grip');
+        var moving = isBand ? grip.closest('.dwi-band') : grip.closest('.dwi-node');
+        var host = moving ? moving.parentNode : null;
+        if (!moving || !host) return;
+        down.preventDefault(); down.stopPropagation();
+        moving.classList.add('dragging');
+        var sel = isBand ? '.dwi-band' : '.dwi-node';
+        function order() {
+            return Array.prototype.filter.call(host.children, function (c) { return c.matches(sel); })
+                .map(function (c) { return +(isBand ? c.getAttribute('data-id') : c.getAttribute('data-node')); });
+        }
+        var before = order().join(',');
+        var scroller = M.scroller || document.getElementById('dwBody');
+        function onMove(ev) {
+            var b = scroller.getBoundingClientRect();
+            if (ev.clientY < b.top + 40) scroller.scrollTop -= 14;
+            if (ev.clientY > b.bottom - 40) scroller.scrollTop += 14;
+            var under = document.elementFromPoint(ev.clientX, ev.clientY);
+            var over = under && under.closest ? under.closest(sel) : null;
+            while (over && over.parentNode !== host) over = over.parentNode && over.parentNode.closest ? over.parentNode.closest(sel) : null;
+            if (!over || over === moving) return;
+            var rr = over.getBoundingClientRect();
+            var ref = ev.clientY > rr.top + rr.height / 2 ? over.nextSibling : over;
+            if (ref === moving || moving.nextSibling === ref) return;
+            host.insertBefore(moving, ref);
+        }
+        async function onUp() {
+            document.removeEventListener('pointermove', onMove);
+            document.removeEventListener('pointerup', onUp);
+            document.removeEventListener('pointercancel', onUp);
+            moving.classList.remove('dragging');
+            var ids = order();
+            if (ids.join(',') === before) return;
+            var r;
+            if (isBand) r = await window.LWAuth.apiPost('/api/daily-work/entries/todo-order', { entryIds: ids }, 'PUT');
+            else {
+                var entryId = +host.getAttribute('data-entry'), parent = host.getAttribute('data-parent');
+                r = await window.LWAuth.apiPost('/api/daily-work/entries/' + entryId + '/items/order', { parentId: parent ? +parent : null, itemIds: ids }, 'PUT');
+            }
+            if (!r || !r.ok) await window.Picasso.error(fail(r, 'The new order was not saved.'));
+            await reload(null);
+        }
+        document.addEventListener('pointermove', onMove);
+        document.addEventListener('pointerup', onUp);
+        document.addEventListener('pointercancel', onUp);
+    }
+
+    // ---- wiring (once per host) ---------------------------------------------------------------
+    function wire(host) {
+        host.addEventListener('click', function (e) {
+            var t = e.target.closest('[data-dwi]');
+            if (!t) {
+                var head = e.target.closest('.dwi-band-head');
+                if (head && !e.target.closest('a, button, [data-td-grip]')) toggleBand(+head.getAttribute('data-dwi-band'));
+                return;
+            }
+            var what = t.getAttribute('data-dwi'), id = +t.getAttribute('data-item'), entry = +t.getAttribute('data-entry');
+            if (window.SolutionsCommon && window.SolutionsCommon.guard && (what === 'tick' || what === 'tick-subs' || what === 'check')) {
+                return window.SolutionsCommon.guard(t, function () {
+                    return what === 'tick' ? tick(id) : (what === 'tick-subs' ? tickSubs(id) : tapCheck(id, t.getAttribute('data-check')));
+                });
+            }
+            if (what === 'tick') tick(id);
+            else if (what === 'tick-subs') tickSubs(id);
+            else if (what === 'check') tapCheck(id, t.getAttribute('data-check'));
+            else if (what === 'status') pickStatus(id);
+            else if (what === 'fold') toggleFold(id);
+            else if (what === 'sub') { var it = byId(id); if (it) add(it.entryId, id); }
+            else if (what === 'view') view(id);
+            else if (what === 'edit') edit(id);
+            else if (what === 'copy') copy(id);
+            else if (what === 'delete') remove(id, false);
+            else if (what === 'add') add(entry, null);
+            else if (what === 'tick-story') tickStory(entry);
+            else if (what === 'resolve') { if (M.opts.resolve) M.opts.resolve(entry); }
+            else if (what === 'edit-story') { if (M.opts.edit) M.opts.edit(entry); }
+            else if (what === 'log') { if (M.opts.logWork) M.opts.logWork(); }
+            else if (what === 'open-all') { var s = {}; M.items.forEach(function (i) { s[String(i.id)] = true; }); saveSet(K.open, s); saveSet(K.bands, {}); draw(); }
+            else if (what === 'fold-all') { saveSet(K.open, {}); draw(); }
+            else if (what === 'checks') { vsSet(K.checks, vsGet(K.checks) === '1' ? '0' : '1'); draw(); }
+            else if (what === 'arrange') { M.arranging = !M.arranging; draw(); }
+        });
+        host.addEventListener('change', function (e) {
+            var f = e.target.getAttribute && e.target.getAttribute('data-dwi-filter');
+            if (!f) return;
+            var cur = filter();
+            if (f === 'hideClosed') cur.hideClosed = e.target.checked; else cur[f] = e.target.value === 'all' ? '' : e.target.value;
+            setFilter(cur);
+            draw();
+        });
+        host.addEventListener('pointerdown', function (e) {
+            if (!M.arranging) return;
+            var g = e.target.closest && e.target.closest('[data-td-grip], [data-dwi-grip]');
+            if (g) startDrag(g, e);
+        });
+    }
+
+    async function mount(host, opts) {
+        var first = !M || M.host !== host;
+        M = { host: host, opts: opts || {}, mode: (opts && opts.mode) || 'todo', entryId: opts && opts.entryId,
+              stories: [], items: [], people: M && M.host === host ? M.people : null, arranging: M && M.host === host ? M.arranging : false,
+              scroller: opts && opts.scroller };
+        if (first && !host.getAttribute('data-dwi-wired')) { host.setAttribute('data-dwi-wired', '1'); wire(host); }
+        await load();
+    }
+
+    window.DWItems = {
+        STATUSES: STATUSES,
+        mount: mount,
+        reload: function () { return M ? reload(null) : Promise.resolve(); }
+    };
+})();

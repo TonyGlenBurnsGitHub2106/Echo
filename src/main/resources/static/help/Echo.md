@@ -206,6 +206,12 @@ are a different shape, so these are named apart and the drift tool never pairs t
 Story 6947: `DailyWorkEntry.TodoRank` (the To Do order; `stp_DailyWorkEntry_ArrangeTodo`, `PUT /api/daily-work/entries/todo-order`,
 `GET /api/daily-work/entries?sort=todo`); page tabs; `daily-work/story.html` + `story.js` / `story.css` (a story's own page);
 `daily-work-todo.js`, `daily-work-reports.js` (every report is built in the page from the API).
+Story 6949: `DailyWorkItem` gains `ItemDetail`, `Priority` (1-5, default 3), `AssigneeContactID`, `ReviewedCode` / `QaCode`
+(pass / fail) and `AutomatedCode` (done / wontdo); `StatusCode` adds inprogress and blocked. Procs `stp_DailyWorkItem_Get`,
+`_SetCheck`, `stp_DailyWorkNote_Save` / `_Delete`; `_SetStatus` takes `@prmWithSubItems`. API: `GET /api/daily-work/items/{itemId}`,
+`PUT /api/daily-work/items/{itemId}/check`, `PUT|DELETE /api/daily-work/notes/{noteId}`. Pages: `daily-work-items.js` / `.css` (the items
+view, Solutions' design on Daily Work's tables, no shared schema), `daily-work-notes.js` (a note's Edit / Delete); `picasso-utils.js`
+gains the Print menu's Clipboard. The To Do tab no longer uses `daily-work-todo.js`.
 Story 6936: `DailyWorkItem` (the checklist; `ParentItemID` nests it, `StatusCode` open / done / skipped,
 `DoneNoteID` the note a tick wrote), `DailyWorkEntry.ResolvedDate` / `Resolution`, `DailyWorkNote.DailyWorkItemID`
 (a note on an item); procs `stp_DailyWorkItem_List` / `_Save` / `_SetStatus` / `_Delete` / `_Arrange`, the helpers
@@ -487,19 +493,22 @@ finished you **resolve** it. (Stories 6852, 6933, 6934 and 6936.)
 **The tabs** (since 12/04/2026, Story 6947): **To Do**, **Stories**, **Days** and **Reports**. Only the
 tab you chose is on the page; Echo remembers it.
 
-- **To Do** is your to do list: every open story in the order you will do it, numbered, with only what is
-  still open on its checklist underneath. Tick items right there. **Arrange** puts the stories in a new
-  order: tap it, drag a story by its grip, tap **Done arranging**. The order stays from day to day until you
-  change it; a new story joins at the bottom. The items inside a story keep their checklist's order (use the
-  checklist's own **Arrange**). A story with nothing left on its checklist offers **Resolve**.
+- **To Do** is your to do list, laid out like a solution's Items tab with each story as a project: every
+  open story in the order you will do it, numbered, as a band with its items and sub-items underneath (see
+  *Items* below). Each band has **Open**, **Edit** and **Resolve** (solid green when every item is closed),
+  a double tick that checks or unchecks every item, and **+ Item**. Tap a band's grey bar to roll it up.
+  **Arrange** puts the stories and the items in a new order: tap it (every row shrinks to one line), drag a
+  story or an item by its grip, tap **Done arranging**. The order stays from day to day until you change it;
+  a new story joins at the bottom.
 - **Stories** and **Days** are the lists below, with their filters under **Filters** in the header.
 - **Reports**: see *Daily Work reports* below.
 
-**A story's own page.** Every story opens on a page of its own: **Open** on its toolbar, **Open** on its
-View sheet, **Open in its own page** on the story form, or its title on the To Do tab. The way back is over
-the title (Echo > Daily Work). The page has the story's status and **Edit**, **Follow up** and **Resolve**,
-then a tab for each kind of thing: **Checklist** (with **+ Add item**, and **+ Sub-item** on each item),
-**Notes** (newest first, **+ Add note**), **Links** and **Details**. Edit opens the same story form and
+**A story's own page.** Every story opens on a page of its own: tap its **title** on the To Do, Stories or
+Days tab (since 12/04/2026, Story 6949), **Open** on its title line, **Open** on its View sheet, or **Open in
+its own page** on the story form. The way back is over the title (Echo > Daily Work). The page has the
+story's status and **Edit**, **Follow up** and **Resolve**, then a tab for each kind of thing: **Checklist**
+(the story's items, laid out as on the To Do tab), **Notes** (newest first, **+ Add note**, and each note's
+own Edit and Delete), **Links** and **Details**. Edit opens the same story form and
 comes back to the page when you Save or Cancel. **Print** prints the whole story.
 
 **Log work.** The quickest way in: tap **+ Log work**, pick the story (type a few letters or its number
@@ -524,18 +533,43 @@ whole story: it starts the moment you save. Everything else is optional:
   name, or the page name taken from a Confluence address.
 - **More** is open whenever the form is (fold it if you like): the **Jira key or link** (ABC-123, or
   its link), **Kind of work** (with **+ Add kind**), when the story **Started** (change it to log
-  something from earlier), **Minutes spent**, and **Needs a follow-up**. Folded, More says what it holds.
+  something from earlier), and **Needs a follow-up**. Folded, More says what it holds. (**Minutes spent**
+  is hidden for now, Story 6949: a story that already has minutes keeps them.)
 
 **Cancel** (or the x, or Escape) asks first when you have typed or changed something.
 
 **Add to a story later.** On a story in the list, tap **Note**: the Note window opens, dated today,
 with the story's title on it. Type and **Save**: the note is on the story at once (the story itself
-never opens). The same note twice on the same day is refused, so a double tap cannot post it twice. **Edit** opens the whole story; **Delete** is there too (it asks,
+never opens). The same note twice on the same day is refused, so a double tap cannot post it twice.
+
+**Change or delete a note** (since 12/04/2026, Story 6949). Every note shows a pencil and an x on its
+right, in the Stories and Days views and on the story's Notes tab. The pencil opens the note in its own
+window: change the day or the words and **Save**, or **Delete** it. The x deletes it straight away, after
+asking (the question names the note). **Edit** opens the whole story; **Delete** is there too (it asks,
 and takes the story's notes and links with it).
 
-**A story's checklist** (since 12/04/2026, Story 6936). For the smaller jobs that do not need a whole
-solution: a story holds its own list of items, and an item can hold sub-items, as a Solutions project
-does.
+**Items** (since 12/04/2026, Story 6949). On the To Do tab and a story's Checklist tab, the items look and
+work like a solution's Items tab, on Daily Work's own records:
+
+- Each row: the round **tick**, the **status** (Not started, In progress, Blocked, Done, Skipped: tap it to
+  pick another), the title, chips for sub-items and notes, and its tools: **+** a sub-item, a double tick
+  (check or uncheck every sub-item), **View**, **Edit**, **Copy** (the title) and **Delete**.
+- Tap the title to open the row: it shows who it is assigned to, its priority (when not normal), its due
+  day (red when late), when it closed, and its **detail** (written in Markdown: bold, lists, links).
+- **Edit** (and **+ Item**) opens the item's window: the item, its detail, status, priority (P1 highest to
+  P5 lowest), who it is **Assigned to** (pick a person, or type a new name and **+ Add person**), the due
+  day, and, when editing, a note on it and the notes it already has.
+- **View** shows the whole item: the story, status, person, priority, due day, detail, sub-items, checks
+  and notes, with **Edit**.
+- **Checks** in the tools row shows three boxes on each item, as Solutions has: **Reviewed** and **QA**
+  (tap: passed, failed, not done) and **Automated** (done, won't do, not done).
+- The tools row filters by **status** and **person**, **Hide closed** hides what is done or skipped, and
+  **Open all** / **Fold all** opens or folds every item. Echo remembers all of these.
+- Ticking an item Done writes **Done: <the item>** on the story for today, as before. An item with
+  sub-items follows them: it closes when they all close, and goes back to In progress when one opens again.
+
+**A story's checklist on the Stories and Days tabs** (since 12/04/2026, Story 6936) is the short form of
+the same items:
 
 - **Item** on a story (or **+ Add item** on its checklist) adds an item; **+ Sub-item** at the end of an
   item's row adds a sub-item under it. The checklist shows in the Stories and Days views alike.
@@ -558,8 +592,8 @@ does.
 leaves the Open list and shows a green tick and the line. **Reopen** puts it back.
 
 **Daily Work reports** (the Reports tab, Story 6947). Pick a report, fill in what it asks, and tap **Show it
-here** to read it in the tab, or **Print or display** for the Print menu (print it, display it as a PDF, or
-download it). The reports:
+here** to read it in the tab, or **Print** for the Print menu (print it, display it as a PDF, put it on
+the clipboard, or download it). The reports:
 
 - **A day: what I did** and **A week: what I did** (Monday to Sunday of the week the date falls in), and
   **Any dates: what I did**: day by day, each story with that day's notes and ticks.
@@ -570,7 +604,7 @@ download it). The reports:
 - **One story**: everything on it.
 - **Items with a due day**: open checklist items with a due day, soonest and late first.
 - **Resolved between dates**: what got finished.
-- **Follow-ups**, and **Time spent** (the minutes on stories started between the dates, by day, with a total).
+- **Follow-ups**. (**Time spent** is hidden for now, with the minutes field, Story 6949.)
 
 Echo remembers the last report you chose. On the To Do tab, the header's **Print** prints the To Do list.
 
@@ -599,6 +633,9 @@ to see the rest. Echo remembers which ones you rolled down. **Fold all** steps t
 the Days view, from all folded, **Open days** opens the days with the stories rolled up, **Open all**
 opens everything, **Fold all** folds it all again.
 
+- Every story's title line has **Open**, **Edit** and **Resolve** (or **Reopen**), rolled up or not (since
+  12/04/2026, Story 6949); on a phone they sit on their own line under the title. Tap the title itself to
+  open the story's own page.
 - Under each story is its toolbar: **Note**, **Item** and **Follow up** on the left, **View**, **Edit** and
   **Resolve** on the right (Resolve turns solid green when every checklist item is done).
 - **Follow up** on a story flags it (an amber edge); tap it again when it is dealt with.
@@ -611,7 +648,8 @@ opens everything, **Fold all** folds it all again.
 ### The Print menu
 
 Tap **Print** on any page. Echo's Print menu offers **Print on this device**, **Display** (opens the
-PDF), **Download**, and **Cancel**. (Leonardo's other destinations -- the home printer, the Reading
+PDF), **Clipboard** (puts the report on the clipboard, formatted, so it pastes into an email or a
+document; since 12/04/2026, Story 6949), **Download**, and **Cancel**. (Leonardo's other destinations -- the home printer, the Reading
 Nook, email, a record -- belong to Leonardo.)
 
 ### Page themes

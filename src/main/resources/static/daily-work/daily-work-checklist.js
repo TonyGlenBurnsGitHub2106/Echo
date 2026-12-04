@@ -36,6 +36,9 @@
     }
     function setFolded(list) { try { if (VS()) VS().set(KEY_FOLDED, list.slice(-MAX_FOLDED).join(',')); } catch (e) { /* next time */ } }
 
+    /** Story 6949: an item is closed when it is done or skipped; Not started, In progress and Blocked are open. */
+    function isClosedItem(i) { return i.status === 'done' || i.status === 'skipped'; }
+
     function itemsOf(entryId) { return mItemsByEntry[entryId] || []; }
     function itemById(id) {
         var all = Object.keys(mItemsByEntry).reduce(function (a, k) { return a.concat(mItemsByEntry[k]); }, []);
@@ -53,24 +56,24 @@
 
     function counts(entryId) {
         var all = itemsOf(entryId);
-        return { total: all.length, closed: all.filter(function (i) { return i.status !== 'open'; }).length };
+        return { total: all.length, closed: all.filter(function (i) { return isClosedItem(i); }).length };
     }
 
     function tickHtml(i, hasKids) {
         var sym = i.status === 'done' ? '&#10003;' : (i.status === 'skipped' ? '&#8211;' : '');
-        var tip = hasKids ? 'Follows its sub-items. Tap to ' + (i.status === 'open' ? 'tick them all' : 'open them all again')
-                          : (i.status === 'open' ? 'Tick it: logs it as done today' : 'Open it again');
+        var tip = hasKids ? 'Follows its sub-items. Tap to ' + (!isClosedItem(i) ? 'tick them all' : 'open them all again')
+                          : (!isClosedItem(i) ? 'Tick it: logs it as done today' : 'Open it again');
         return '<button type="button" class="dw-tick ' + i.status + '" data-cl="tick" data-item="' + i.id + '"' +
             ' data-testid="dw-item-tick" title="' + H.esc(tip) + '" aria-label="' + H.esc(tip) + '">' + sym + '</button>';
     }
 
     function rowHtml(entryId, i, foldedIds, onlyOpen) {
-        var kids = kidsOf(entryId, i.id).filter(function (k) { return !onlyOpen || k.status === 'open'; });
+        var kids = kidsOf(entryId, i.id).filter(function (k) { return !onlyOpen || !isClosedItem(k); });
         var isFolded = kids.length && foldedIds.indexOf(String(i.id)) >= 0;
-        var due = i.dueDate ? '<span class="dw-ci-due' + (i.status === 'open' && i.dueDate < H.today() ? ' late' : '') +
+        var due = i.dueDate ? '<span class="dw-ci-due' + (!isClosedItem(i) && i.dueDate < H.today() ? ' late' : '') +
             '" title="Due">' + H.esc(H.shortDay(i.dueDate)) + '</span>' : '';
         var notes = i.noteCount ? '<span class="dw-ci-notes" title="Notes on it">&#128221; ' + i.noteCount + '</span>' : '';
-        var doneKids = kids.filter(function (k) { return k.status !== 'open'; }).length;
+        var doneKids = kids.filter(function (k) { return isClosedItem(k); }).length;
         return '<div class="dw-ci ' + i.status + (kids.length ? ' has-kids' : '') + (isFolded ? ' is-folded' : '') +
                 '" data-item="' + i.id + '" data-testid="dw-item">' +
             '<div class="dw-ci-row">' +
@@ -103,7 +106,7 @@
         var c = counts(entry.id);
         var f = folded();
         var arranging = !!mArranging[entry.id];
-        var shown = kidsOf(entry.id, null).filter(function (i) { return !o.onlyOpen || i.status === 'open'; });
+        var shown = kidsOf(entry.id, null).filter(function (i) { return !o.onlyOpen || !isClosedItem(i); });
         return '<div class="dw-cl' + (arranging ? ' arranging' : '') + '" data-entry="' + entry.id + '" data-testid="dw-checklist">' +
             '<div class="dw-cl-head">' +
                 '<span class="dw-cl-name">' + H.esc(o.title || 'Checklist') + '</span>' +
@@ -125,7 +128,7 @@
     async function tick(id) {
         var i = itemById(id);
         if (!i) return;
-        var next = i.status === 'open' ? 'done' : 'open';
+        var next = !isClosedItem(i) ? 'done' : 'open';   // Story 6949: any open status ticks to done
         var r = await window.LWAuth.apiPost('/api/daily-work/items/' + id + '/status', { status: next, day: H.today() }, 'PUT');
         if (!r || !r.ok) { await window.Picasso.error(H.fail(r, 'The item was not changed.')); return; }
         await H.reload(i.entryId, '.dw-ci[data-item="' + id + '"]');
@@ -323,9 +326,9 @@
                 var mark = i.status === 'done' ? '<span style="color:#1E7B34;font-weight:700">&#10003;</span>'
                          : (i.status === 'skipped' ? '<span style="color:#777">&#8211;</span>' : '<span style="color:#999">&#9675;</span>');
                 return '<div style="margin-left:' + (depth * 16) + 'px">' + mark + ' ' +
-                    '<span style="' + (i.status === 'open' ? '' : 'color:#555') + '">' + esc(i.title) + '</span>' +
+                    '<span style="' + (!isClosedItem(i) ? '' : 'color:#555') + '">' + esc(i.title) + '</span>' +
                     (i.status === 'skipped' ? ' <i style="color:#777">(skipped)</i>' : '') +
-                    (i.dueDate && i.status === 'open' ? ' <span style="color:#555">(due ' + esc(H.shortDay(i.dueDate)) + ')</span>' : '') +
+                    (i.dueDate && !isClosedItem(i) ? ' <span style="color:#555">(due ' + esc(H.shortDay(i.dueDate)) + ')</span>' : '') +
                     '</div>' + level(i.id, depth + 1);
             }).join('');
         }

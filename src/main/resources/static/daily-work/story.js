@@ -16,6 +16,7 @@
     var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     var mId = +(new URLSearchParams(window.location.search).get('id') || 0);
     var mStory = null;
+    var mItemsMounted = false;   // Story 6949: the Checklist tab is the Solutions-style items view (daily-work-items.js)
 
     function $(id) { return document.getElementById(id); }
     function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -89,8 +90,12 @@
         flag.classList.toggle('on', !!e.followUp);
         flag.innerHTML = '<span class="dw-act-ico">' + (e.followUp ? '&#9873;' : '&#9872;') + '</span>Follow up';
 
-        // Checklist
-        $('stChecklist').innerHTML = window.DWChecklist.html(e, { always: true });
+        // Checklist -- Story 6949: the items view, mounted once; it reloads itself after a change
+        if (!mItemsMounted) {
+            mItemsMounted = true;
+            window.DWItems.mount($('stChecklist'), { mode: 'story', entryId: mId, scroller: $('dwBody'),
+                onChange: function () { load(null); } });
+        }
         var tabBtn = document.querySelector('[data-tab="checklist"]');
         tabBtn.textContent = 'Checklist' + (e.itemCount ? ' (' + (e.itemCount - e.itemOpenCount) + '/' + e.itemCount + ')' : '');
 
@@ -102,7 +107,8 @@
             var done = n.itemId && /^Done: /.test(n.text || '');
             return '<div class="st-note' + (done ? ' done' : '') + '" data-testid="story-note">' +
                 '<div class="st-note-day">' + esc(shortDay(n.noteDate)) + (n.itemId && !done ? ' <span class="st-note-on">on ' + esc(n.itemTitle || 'an item') + '</span>' : '') + '</div>' +
-                '<div class="st-note-text">' + (done ? '&#10003; ' : '') + esc(n.text) + '</div></div>';
+                '<div class="st-note-text">' + (done ? '&#10003; ' : '') + esc(n.text) + '</div>' +
+                window.DWNotes.toolsHtml(n) + '</div>';   // Story 6949: edit or delete it here
         }).join('') : '<div class="dw-empty">No notes yet.</div>';
 
         // Links
@@ -124,7 +130,6 @@
             ['Team', e.teamName || ''],
             ['Kind of work', e.kindName || ''],
             ['Jira', e.storyRef || ''],
-            ['Minutes spent', e.minutesSpent == null ? '' : String(e.minutesSpent)],
             ['Needs a follow-up', e.followUp ? 'Yes' : 'No'],
             ['Resolved', e.resolvedDate ? shortDay(e.resolvedDate) + (e.resolution ? ': ' + e.resolution : '') : 'Not yet']
         ];
@@ -153,6 +158,7 @@
                 var r = await window.LWAuth.apiPost('/api/daily-work/entries/' + mId + '/notes', { noteDate: day, text: text }, 'POST');
                 if (!r || !r.ok) { warn(fail(r, 'The note was not saved.')); return false; }
                 await load(null);
+                if (window.DWItems) window.DWItems.reload();
                 return true;
             }
         });
@@ -219,12 +225,18 @@
         });
         var saved = vsGet(KEY_TAB);
         setTab(saved === 'notes' || saved === 'links' || saved === 'details' ? saved : 'checklist');
-        $('stChecklist').addEventListener('click', function (e) { window.DWChecklist.handleClick(e); });
-        window.DWChecklist.wire($('stChecklist'));
         $('btnStEdit').addEventListener('click', edit);
         $('btnStEdit2').addEventListener('click', edit);
         $('btnStLinks').addEventListener('click', edit);
         $('btnStNote').addEventListener('click', addNote);
+        $('stNotes').addEventListener('click', function (ev) {   // Story 6949: a note's Edit / Delete
+            var b = ev.target.closest('[data-note-edit], [data-note-delete]'); if (!b) return;
+            var id = +(b.getAttribute('data-note-edit') || b.getAttribute('data-note-delete'));
+            var n = (mStory.noteItems || []).filter(function (x) { return x.id === id; })[0]; if (!n) return;
+            var after = async function () { await load(null); if (window.DWItems) window.DWItems.reload(); };
+            if (b.hasAttribute('data-note-delete')) window.DWNotes.remove(n, { onDone: after });
+            else window.DWNotes.edit(n, { storyLabel: 'W-' + mId + ' ' + titleOf(mStory), onDone: after });
+        });
         $('btnStResolve').addEventListener('click', resolve);
         $('btnStFlag').addEventListener('click', toggleFlag);
         $('btnPrint').addEventListener('click', function (e) { e.preventDefault(); print(); });

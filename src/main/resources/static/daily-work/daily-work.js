@@ -475,7 +475,6 @@
         var bits = [];
         if ($('fldStory').value.trim()) bits.push('Jira');
         if ($('fldKind').value) bits.push('kind');
-        if ($('fldMinutes').value) bits.push($('fldMinutes').value + ' min');
         if ($('fldFollowUp').checked) bits.push('follow-up');
         if (mWhenTouched || mEditId) bits.push($('fldDate').value ? usDate(parseLocal($('fldDate').value)) : '');
         bits = bits.filter(Boolean);
@@ -767,7 +766,11 @@
 
     async function loadList(flashId) {
         // Story 6947: the To Do and Reports tabs draw themselves.
-        if (view() === 'todo') { $('statusBar').textContent = 'Echo | Daily Work | To Do'; return window.DWTodo.load(todoHost); }
+        if (view() === 'todo') {   // Story 6949: the To Do tab is built like Solutions' Items tab (daily-work-items.js)
+            $('statusBar').textContent = 'Echo | Daily Work | To Do';
+            return window.DWItems.mount($('dwTodo'), { mode: 'todo', logWork: function () { logWork(); }, scroller: $('dwBody'),
+                resolve: function (id) { resolveEntry(id); }, edit: function (id) { startEdit(id); } });
+        }
         if (view() === 'reports') { $('statusBar').textContent = 'Echo | Daily Work | Reports'; return window.DWReports.mount($('dwReports')); }
         paintFilters();
         var f = filterNow();
@@ -867,7 +870,7 @@
         if (e.teamName) meta.push('<span class="dw-chip team">' + esc(e.teamName) + '</span>');
         if (e.kindName) meta.push('<span class="dw-chip kind">' + esc(e.kindName) + '</span>');
         if (e.storyRef) meta.push('<span>Jira ' + storyHtml(e.storyRef) + '</span>');
-        if (e.minutesSpent) meta.push('<span>' + esc(minutesText(e.minutesSpent)) + '</span>');
+        // Story 6949: minutes spent are hidden for now (Tony: "I am not going to fill those out at this time").
         return meta.length ? '<div class="dw-meta">' + meta.join('') + '</div>' : '';
     }
 
@@ -892,6 +895,7 @@
                     (isDoneNote(n) ? '&#10003; ' : '') +
                     (n.itemId && !isDoneNote(n) ? '<span class="dw-ton">' + esc(n.itemTitle || 'An item') + ':</span> ' : '') +
                     esc(n.text) + (n.cut ? '... <span class="dw-sub">(View shows all of it)</span>' : '') + '</div>' +
+                window.DWNotes.toolsHtml(n) +   // Story 6949: every note can be edited or deleted where it shows
             '</div>';
         }).join('') + '</div>';
     }
@@ -916,11 +920,21 @@
                 '<span class="dw-time">' + side + '</span>' +
                 '<span class="dw-num" data-testid="dw-entry-number">' + numberOf(e) + '</span>' +
                 (isResolved(e) ? '<span class="dw-resolved-mark" title="Resolved" data-testid="dw-entry-resolved">&#10003;</span>' : '') +
-                '<span class="dw-title' + (t.untitled ? ' untitled' : '') + '" data-testid="dw-entry-title">' + esc(t.text) + '</span>' +
+                // Story 6949 (Tony: "I also need a quick way to go into a story"): the title opens its own page.
+                '<a class="dw-title' + (t.untitled ? ' untitled' : '') + '" href="/daily-work/story.html?id=' + e.id + '" title="Open the story" data-testid="dw-entry-title">' + esc(t.text) + '</a>' +
                 (isReady(e) ? '<span class="dw-ready" data-testid="dw-entry-ready" title="Every checklist item is done: resolve it when you are ready">All done</span>' : '') +
                 (progress && !isReady(e) ? '<span class="dw-progress" data-testid="dw-entry-progress" title="Checklist items done">' + progress + '</span>' : '') +
                 (badge ? '<span class="dw-badge" data-testid="dw-entry-badge">' + esc(badge) + '</span>' : '') +
                 (e.followUp ? '<span class="dw-mark" title="Needs a follow-up">&#9873;</span>' : '') +
+                // Story 6949 (Tony: "I don't see a way to edit, resolve, etc. stories anymore"): the story's own actions
+                // are on its title line, so a rolled-up story still has them.
+                '<span class="dw-head-acts">' +
+                    '<a class="dw-hact" href="/daily-work/story.html?id=' + e.id + '" title="Open the story on its own page" data-testid="dw-head-open">&#128196;<span>Open</span></a>' +
+                    '<button type="button" class="dw-hact" data-edit="' + e.id + '" title="Edit the story" data-testid="dw-head-edit">&#9998;<span>Edit</span></button>' +
+                    (isResolved(e)
+                        ? '<button type="button" class="dw-hact" data-reopen="' + e.id + '" title="Reopen the story" data-testid="dw-head-reopen">&#8634;<span>Reopen</span></button>'
+                        : '<button type="button" class="dw-hact resolve' + (isReady(e) ? ' ready' : '') + '" data-resolve="' + e.id + '" title="Resolve the story" data-testid="dw-head-resolve">&#10003;<span>Resolve</span></button>') +
+                '</span>' +
             '</div>' +
             '<div class="dw-entry-body">' +
                 '<div class="dw-main">' + body + '</div>' +
@@ -1109,6 +1123,18 @@
         $('dwBody').scrollTop = top;   // a tap in place never moves the page
     }
 
+    /** Story 6949: a note's Edit or Delete on a card. The card's note may be cut short, so the full note is read first. */
+    async function noteToolFromList(btn) {
+        var card = btn.closest('.dw-entry'), entryId = card ? +card.getAttribute('data-id') : 0;
+        var noteId = +(btn.getAttribute('data-note-edit') || btn.getAttribute('data-note-delete'));
+        var r = await window.LWAuth.apiGet('/api/daily-work/entries/' + entryId);
+        var n = r && r.ok && r.data ? (r.data.noteItems || []).filter(function (x) { return x.id === noteId; })[0] : null;
+        if (!n) { await window.Picasso.error(fail(r, 'That note is no longer in Echo.')); await loadList(); return; }
+        var after = async function () { var top = $('dwBody').scrollTop; await loadList(); $('dwBody').scrollTop = top; };
+        if (btn.hasAttribute('data-note-delete')) window.DWNotes.remove(n, { onDone: after });
+        else window.DWNotes.edit(n, { storyLabel: numberOf(r.data) + ' ' + titleOf(r.data).text, onDone: after });
+    }
+
     async function viewEntry(id) {
         var r = await window.LWAuth.apiGet('/api/daily-work/entries/' + id);
         if (!r || !r.ok || !r.data) { await window.Picasso.error(fail(r, 'Could not open that story.')); return; }
@@ -1135,7 +1161,6 @@
                 { label: 'Team', value: e.teamName || '' },
                 { label: 'Kind of work', value: e.kindName || '' },
                 { label: 'Jira', type: 'html', html: storyHtml(e.storyRef) },
-                { label: 'Minutes spent', value: e.minutesSpent == null ? '' : String(e.minutesSpent) },
                 { label: 'Needs a follow-up', type: 'checkbox', value: !!e.followUp }
             ],
             onEdit: function () { startEdit(e.id); },
@@ -1491,6 +1516,8 @@
             if (reo) { reopenEntry(+reo.getAttribute('data-reopen')); return; }
             var flag = t.closest('[data-flag]');
             if (flag) { toggleFollowUp(+flag.getAttribute('data-flag')); return; }
+            var ne = t.closest('[data-note-edit], [data-note-delete]');   // Story 6949: edit or delete one note
+            if (ne) { noteToolFromList(ne); return; }
             var note = t.closest('[data-note]');
             if (note) { addNoteFromList(+note.getAttribute('data-note')); return; }   // Story 6935: the Note modal
             var v = t.closest('[data-view-entry]');

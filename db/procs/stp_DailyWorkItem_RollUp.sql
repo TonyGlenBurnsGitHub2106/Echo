@@ -28,6 +28,8 @@ VERSION HISTORY
 Date        Developer    Description
 ----------  -----------  ------------------------------------------------------------
 2026-12-04  Felix        New (Story 6936).
+2026-12-04  Felix        Story 6949: closed = done or skipped; a closed parent whose sub-item opens goes to
+                         In progress (as Solutions does); an open parent keeps its own status.
 
 */
 
@@ -39,13 +41,15 @@ WHILE @id IS NOT NULL AND @guard < 100
 BEGIN
     SET @guard = @guard + 1
     SELECT @total = COUNT(*),
-           @open = SUM(CASE WHEN StatusCode = 'open' THEN 1 ELSE 0 END),
+           @open = SUM(CASE WHEN StatusCode NOT IN ('done', 'skipped') THEN 1 ELSE 0 END),
            @skipped = SUM(CASE WHEN StatusCode = 'skipped' THEN 1 ELSE 0 END)
     FROM   dbo.DailyWorkItem WHERE ParentItemID = @id
 
     IF @total > 0
     BEGIN
-        SET @target = CASE WHEN @open > 0 THEN 'open' WHEN @skipped = @total THEN 'skipped' ELSE 'done' END
+        DECLARE @now VARCHAR(10) = (SELECT StatusCode FROM dbo.DailyWorkItem WHERE DailyWorkItemID = @id)
+        SET @target = CASE WHEN @open > 0 THEN CASE WHEN @now IN ('done', 'skipped') THEN 'inprogress' ELSE @now END
+                           WHEN @skipped = @total THEN 'skipped' ELSE 'done' END
         EXEC dbo.stp_DailyWorkItem_ApplyStatus @prmItemID = @id, @prmStatusCode = @target, @prmDay = @prmDay, @prmUser = @prmUser
     END
 

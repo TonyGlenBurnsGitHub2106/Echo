@@ -109,7 +109,6 @@
         if (e.teamName) bits.push('team ' + e.teamName);
         if (e.kindName) bits.push(e.kindName);
         if (e.storyRef) bits.push('Jira ' + e.storyRef);
-        if (e.minutesSpent) bits.push(e.minutesSpent + ' min');
         if (e.followUp) bits.push('needs a follow-up');
         if (e.itemCount) bits.push((e.itemCount - e.itemOpenCount) + ' of ' + e.itemCount + ' items done');
         return esc(bits.join(' | '));
@@ -299,7 +298,8 @@
         { key: 'due',        title: 'Items with a due day',                       run: dueReport,     help: 'Open checklist items with a due day, soonest (and late) first.' },
         { key: 'resolved',   title: 'Resolved between dates',      span: 'range', run: resolvedReport, help: 'What got finished: the stories resolved between the dates.' },
         { key: 'followups',  title: 'Follow-ups',                                 run: followReport,  help: 'Open stories flagged for a follow-up.' },
-        { key: 'time',       title: 'Time spent',                  span: 'range', run: timeReport,    help: 'Minutes spent on stories started between the dates, by day, with a total.' }
+        // Story 6949: Time spent is hidden for now, with the minutes fields (Tony, 2026-12-04).
+        { key: 'time', hidden: true, title: 'Time spent',                  span: 'range', run: timeReport,    help: 'Minutes spent on stories started between the dates, by day, with a total.' }
     ];
 
     // ---- the tab ------------------------------------------------------------------------------
@@ -346,7 +346,7 @@
             '<div class="dw-rp" data-testid="dw-reports">' +
               '<div class="dw-rp-form">' +
                 '<div class="dw-fld"><label for="dwRpKind">Report</label><select id="dwRpKind" data-testid="dw-report-kind">' +
-                    KINDS.map(function (k) { return '<option value="' + k.key + '">' + esc(k.title) + '</option>'; }).join('') + '</select></div>' +
+                    KINDS.filter(function (k) { return !k.hidden; }).map(function (k) { return '<option value="' + k.key + '">' + esc(k.title) + '</option>'; }).join('') + '</select></div>' +
                 '<div class="dw-fld" data-rp="day"><label for="dwRpDay">The day</label><input type="date" id="dwRpDay" data-testid="dw-report-day"></div>' +
                 '<div class="dw-fld dw-rp-range" data-rp="range"><label>Dates</label><div class="dw-rp-two">' +
                     '<input type="date" id="dwRpFrom" data-testid="dw-report-from" aria-label="From"><span>to</span>' +
@@ -359,10 +359,10 @@
                 '<div class="dw-rp-help" id="dwRpHelp"></div>' +
                 '<div class="dw-rp-btns">' +
                     '<button type="button" class="dw-btn" id="dwRpShow" data-testid="dw-report-show">Show it here</button>' +
-                    '<button type="button" class="dw-btn primary" id="dwRpPrint" data-testid="dw-report-print">Print or display</button>' +
+                    '<button type="button" class="dw-btn primary" id="dwRpPrint" data-testid="dw-report-print">Print</button>' +
                 '</div>' +
               '</div>' +
-              '<div class="dw-rp-out" id="dwRpOut" data-testid="dw-report-out"><div class="dw-empty">Pick a report and tap Show it here, or Print or display.</div></div>' +
+              '<div class="dw-rp-out" id="dwRpOut" data-testid="dw-report-out"><div class="dw-empty">Pick a report and tap Show it here, or Print.</div></div>' +
             '</div>';
         var kind = host.querySelector('#dwRpKind');
         kind.value = last.kind && kindOf(last.kind).key === last.kind ? last.kind : 'week-done';

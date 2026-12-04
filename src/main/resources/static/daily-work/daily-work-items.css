@@ -1,0 +1,111 @@
+/* Story 6949: Daily Work items, styled after the Solutions Items tab (solutions/solutions.css, "the item
+   tree") -- the same look, Daily Work's own classes (dwi-*). Tony: "they are pretty in echo solutions also". */
+
+.dwi-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }
+.dwi-tools .dw-btn { padding: 6px 12px; font-size: 13px; }
+.dwi-tools .dw-btn.on { background: #EFF6FF; border-color: #2563EB; color: #1D4ED8; }
+.dwi-filter { min-width: 150px; }
+.dwi-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #374151; cursor: pointer; }
+.dwi-spacer { flex: 1 1 auto; }
+
+/* a story is a band, as a project is in Solutions */
+.dwi-band { background: #fff; border: 1px solid #DDE1E8; border-radius: 8px; margin-bottom: 8px; overflow: hidden; }
+.dwi-band.follow { border-left: 3px solid #D97706; }
+.dwi-band.dragging { box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+.dwi-band-head { display: flex; align-items: center; gap: 8px; padding: 7px 10px; background: #F3F4F6; cursor: pointer; user-select: none; flex-wrap: wrap; }
+.dwi-band-name { font-weight: 700; font-size: 14px; color: #111827; flex: 1 1 auto; min-width: 0; text-decoration: none; overflow-wrap: anywhere; }
+a.dwi-band-name:hover { text-decoration: underline; }
+.dwi-chev { color: #6B7280; font-size: 11px; transition: transform .15s; }
+.dwi-band.collapsed .dwi-chev { transform: rotate(-90deg); }
+.dwi-band.collapsed .dwi-band-body { display: none; }
+.dwi-prog { font-size: 11px; font-weight: 600; color: #374151; background: #E5E7EB; border-radius: 9px; padding: 1px 8px; }
+.dwi-add { padding: 4px 10px; font-size: 12.5px; }
+.dwi-none { padding: 10px 14px; color: #6B7280; font-size: 13px; }
+
+/* an item row */
+.dwi-item { display: flex; align-items: flex-start; gap: 6px; padding: 5px 6px; border-top: 1px solid #EEF0F3; }
+.dwi-tick { flex: 0 0 auto; width: 24px; height: 24px; margin-top: 1px; padding: 0; border: 2px solid #9CA3AF; border-radius: 50%; background: #fff;
+            color: #fff; font-size: 14px; font-weight: 700; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.dwi-tick:hover { border-color: #16A34A; background: #DCFCE7; }
+.dwi-tick.on { background: #16A34A; border-color: #16A34A; }
+.dwi-tick.skip { background: #E5E7EB; border-color: #9CA3AF; color: #6B7280; }
+.dwi-tick.dwi-chk-fail { background: #DC2626; border-color: #DC2626; }
+.dwi-pill { flex: 0 0 auto; display: inline-block; padding: 2px 9px; border-radius: 10px; font-size: 11px; font-weight: 700; color: #fff; border: none;
+            cursor: pointer; white-space: nowrap; font-family: inherit; margin-top: 3px; }
+.dwi-pill.big { font-size: 14px; padding: 8px 14px; border-radius: 16px; margin: 0 6px 8px 0; }
+.dwi-pill.current { box-shadow: 0 0 0 3px rgba(17,24,39,.35); }
+.dwi-status-pick { display: flex; flex-wrap: wrap; margin-bottom: 6px; }
+.dwi-main { flex: 1 1 auto; min-width: 0; cursor: pointer; }
+.dwi-title { font-size: 13.5px; color: #111827; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.dwi-fold-chev { color: #6B7280; font-size: 10px; display: inline-block; transition: transform .15s; }
+.dwi-item.folded .dwi-fold-chev { transform: rotate(-90deg); }
+/* A closed item is shown by COLOR, never a strike-through: a green wash and edge, a quieter title. */
+.dwi-item.closed { background: #F0FDF4; box-shadow: inset 3px 0 0 #4ADE80; }
+.dwi-item.closed .dwi-title { color: #4B5563; font-weight: 500; }
+.dwi-item.closed.skipped { background: #F3F4F6; box-shadow: inset 3px 0 0 #9CA3AF; }
+.dwi-item.closed.skipped .dwi-title { color: #6B7280; }
+.dwi-meta { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin-top: 3px; }
+.dwi-preview { font-size: 12.5px; color: #4B5563; margin-top: 3px; overflow-wrap: anywhere; }
+.dwi-chip { display: inline-block; padding: 1px 8px; border-radius: 9px; font-size: 11px; font-weight: 600; background: #E5E7EB; color: #374151; white-space: nowrap; }
+.dwi-chip.wait { background: #FEF3C7; color: #92400E; }
+.dwi-chip.warn { background: #FEE2E2; color: #991B1B; }
+.dwi-chip.person { background: #E0E7FF; color: #3730A3; }
+.dwi-muted { color: #6B7280; font-size: 12px; }
+.dwi-muted.late { color: #B42318; font-weight: 700; }
+.dwi-row-tools { display: flex; gap: 3px; flex: 0 0 auto; flex-wrap: nowrap; justify-content: flex-end; }
+.dwi-iconbtn { background: transparent; border: 1px solid #D1D5DB; border-radius: 4px; color: #374151; min-width: 24px; width: 24px; height: 24px; padding: 0;
+               font-size: 11px; line-height: 1; cursor: pointer; }
+.dwi-iconbtn:hover { background: #F3F4F6; }
+.dwi-band-head .dwi-iconbtn { width: 30px; height: 26px; }
+.dwi-chks { display: flex; gap: 6px; flex: 0 0 auto; align-items: flex-start; }
+.dwi-chk { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; }
+.dwi-chk-lbl { font-size: 9.5px; line-height: 1; color: #6B7280; font-weight: 600; }
+.dwi-chk .dwi-tick { width: 22px; height: 22px; font-size: 13px; margin-top: 0; }
+.dwi-node.dragging > .dwi-item { background: #E0E7FF; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+
+/* Arrange: grips show only while arranging */
+.dwi-grip { display: none; color: #9CA3AF; cursor: grab; letter-spacing: -3px; padding: 2px 4px; touch-action: none; user-select: none; font-size: 14px; }
+.dwi-arranging .dwi-grip { display: inline-block; }
+.dwi-arranging .dwi-row-tools, .dwi-arranging .dwi-tick, .dwi-arranging .dwi-pill { pointer-events: none; opacity: .45; }
+
+/* the form */
+.dwi-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.dwi-form-row select { width: 100%; }
+.dwi-form-row .ps-select { margin-bottom: 12px; }
+
+/* the story's own actions on its title line (Stories, Days and the To Do bands) */
+.dw-head-acts { display: inline-flex; gap: 4px; flex: 0 0 auto; }
+.dw-hact { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 9px; border: 1px solid #D7DCE3; border-radius: 13px; background: #fff;
+           color: #1F2937; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: none; white-space: nowrap; }
+.dw-hact:hover { background: #F3F6FA; }
+.dw-hact.resolve { color: #1E7B34; border-color: #A7D7B4; }
+.dw-hact.resolve.ready { background: #1E7B34; border-color: #1E7B34; color: #fff; }
+a.dw-title { color: inherit; text-decoration: none; }
+a.dw-title:hover { text-decoration: underline; }
+
+@media (max-width: 620px) {
+    .dwi-item { flex-wrap: wrap; }
+    .dwi-main { flex-basis: calc(100% - 120px); }
+    .dwi-row-tools { width: 100%; justify-content: flex-start; padding-left: 30px; }
+    .dwi-form-row { grid-template-columns: 1fr; }
+    .dw-hact span { display: none; }
+    .dw-hact { padding: 0 8px; }
+    .dwi-filter { min-width: 0; flex: 1 1 40%; }
+}
+.dwi-tools .ps-select { width: auto; min-width: 180px; flex: 0 1 220px; }
+@media (max-width: 620px) { .dwi-tools .ps-select { flex: 1 1 45%; min-width: 0; } }
+/* On a phone the story's actions take their own line under the title, so the title keeps its room. */
+@media (max-width: 620px) {
+    .dw-entry-head { flex-wrap: wrap; row-gap: 6px; }
+    .dw-entry-head .dw-title { flex: 1 1 55%; min-width: 0; white-space: normal; }
+    .dw-entry-head .dw-head-acts { order: 20; width: 100%; justify-content: flex-end; }
+    .dwi-band-head .dw-head-acts { order: 20; }
+}
+
+/* Story 6949: every note has its own Edit and Delete, on the right of the note */
+.dw-tnote, .st-note { position: relative; padding-right: 64px; }
+.dw-note-tools { position: absolute; top: 4px; right: 0; display: inline-flex; gap: 4px; }
+.dw-note-tool { width: 26px; height: 24px; padding: 0; border: 1px solid #D1D5DB; border-radius: 4px; background: #fff; color: #374151;
+                font-size: 12px; line-height: 1; cursor: pointer; }
+.dw-note-tool:hover { background: #F3F4F6; }
+.dw-note-tool[data-note-delete]:hover { background: #FEE2E2; border-color: #FCA5A5; color: #991B1B; }

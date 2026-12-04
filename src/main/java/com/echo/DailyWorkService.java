@@ -9,6 +9,7 @@ import com.echo.DailyWorkModels.ItemOrder;
 import com.echo.DailyWorkModels.ItemStatus;
 import com.echo.DailyWorkModels.ItemDraft;
 import com.echo.DailyWorkModels.Item;
+import com.echo.DailyWorkModels.ItemCheck;
 import com.echo.DailyWorkModels.Kind;
 import com.echo.DailyWorkModels.Lookups;
 import com.echo.DailyWorkModels.Note;
@@ -43,7 +44,8 @@ public class DailyWorkService {
     static final int MAX_NOTES     = 500;     // Story 6934
     static final int MAX_ITEM_TITLE = 300;    // Story 6936
     static final int MAX_RESOLUTION = 400;    // Story 6936
-    static final java.util.Set<String> ITEM_STATUSES = java.util.Set.of("open", "done", "skipped");   // Story 6936
+    static final java.util.Set<String> ITEM_STATUSES = java.util.Set.of("open", "inprogress", "blocked", "done", "skipped");   // Story 6936 / 6949
+    static final int MAX_ITEM_DETAIL = 20000;   // Story 6949
 
     private final DailyWorkRepository repo;
 
@@ -189,6 +191,21 @@ public class DailyWorkService {
         return repo.addNote(entryId, day, draft.text().trim(), user, positiveOrNull(draft.itemId()));
     }
 
+    /** Story 6949: change one note (its day and text); false when it is not in Echo. */
+    public boolean updateNote(int noteId, NoteDraft draft, String user) {
+        if (noteId <= 0) throw new IllegalArgumentException("invalid id");
+        if (draft == null || draft.text() == null || draft.text().isBlank())
+            throw new IllegalArgumentException("Write the note first.");
+        if (draft.noteDate() == null) throw new IllegalArgumentException("A note needs its day.");
+        return repo.updateNote(noteId, draft.noteDate(), draft.text().trim(), user);
+    }
+
+    /** Story 6949: delete one note; false when it is not in Echo. */
+    public boolean deleteNote(int noteId, String user) {
+        if (noteId <= 0) throw new IllegalArgumentException("invalid id");
+        return repo.deleteNote(noteId, user);
+    }
+
     // ---- Story 6936: resolve, and the story's checklist ----------------------------------------
 
     /** Resolve with an optional line, or reopen. False when the story is gone. */
@@ -215,15 +232,44 @@ public class DailyWorkService {
         String title = d.title().replace('\r', ' ').replace('\n', ' ').trim();
         if (title.length() > MAX_ITEM_TITLE)
             throw new IllegalArgumentException("Keep an item to " + MAX_ITEM_TITLE + " characters. Put the rest in a note on it.");
-        return repo.saveItem(itemId, entryId, itemId == 0 ? positiveOrNull(d.parentId()) : null, title, d.dueDate(), d.day(), user);
+        // Story 6949: detail, priority and assignee; null = leave alone.
+        if (d.detail() != null && d.detail().length() > MAX_ITEM_DETAIL)
+            throw new IllegalArgumentException("Keep an item's detail to " + MAX_ITEM_DETAIL + " characters. Put the rest in a note on it.");
+        if (d.priority() != null && (d.priority() < 1 || d.priority() > 5))
+            throw new IllegalArgumentException("Priority is 1 (highest) to 5 (lowest).");
+        if (d.assigneeId() != null && d.assigneeId() < 0) throw new IllegalArgumentException("invalid assignee");
+        if (d.detail() == null && d.priority() == null && d.assigneeId() == null)
+            return repo.saveItem(itemId, entryId, itemId == 0 ? positiveOrNull(d.parentId()) : null, title, d.dueDate(), d.day(), user);
+        return repo.saveItem(itemId, entryId, itemId == 0 ? positiveOrNull(d.parentId()) : null, title, d.dueDate(), d.day(), user,
+            d.detail(), d.priority(), d.assigneeId());
     }
 
     /** Tick (done), untick (open) or skip an item. Returns the story's id. */
     public int setItemStatus(int itemId, ItemStatus s, String user) {
         if (itemId <= 0) throw new IllegalArgumentException("invalid id");
         String status = s == null || s.status() == null ? null : s.status().trim().toLowerCase(java.util.Locale.ROOT);
-        if (status == null || !ITEM_STATUSES.contains(status)) throw new IllegalArgumentException("status is open, done or skipped");
+        if (status == null || !ITEM_STATUSES.contains(status))
+            throw new IllegalArgumentException("status is open, inprogress, blocked, done or skipped");
+        if (s.withSubItems() != null && !s.withSubItems()) return repo.setItemStatus(itemId, status, s.day(), user, false);   // Story 6949
         return repo.setItemStatus(itemId, status, s.day(), user);
+    }
+
+    /** Story 6949: one item, whole. */
+    public Optional<Item> getItem(int itemId) {
+        return itemId <= 0 ? Optional.empty() : repo.getItem(itemId);
+    }
+
+    /** Story 6949: set Reviewed / QA (pass | fail | none) or Automated (done | wontdo | none). False when the item is gone. */
+    public boolean setItemCheck(int itemId, ItemCheck c, String user) {
+        if (itemId <= 0) throw new IllegalArgumentException("invalid id");
+        String check = c == null || c.check() == null ? "" : c.check().trim().toLowerCase(java.util.Locale.ROOT);
+        String result = c == null || c.result() == null || c.result().isBlank() ? null : c.result().trim().toLowerCase(java.util.Locale.ROOT);
+        if (!java.util.Set.of("reviewed", "qa", "automated").contains(check))
+            throw new IllegalArgumentException("check is reviewed, qa or automated");
+        java.util.Set<String> allowed = "automated".equals(check) ? java.util.Set.of("done", "wontdo") : java.util.Set.of("pass", "fail");
+        if (result != null && !allowed.contains(result))
+            throw new IllegalArgumentException("automated is done or wontdo; reviewed and qa are pass or fail");
+        return repo.setItemCheck(itemId, check, result, user);
     }
 
     /** Delete an item and its sub-items. False when it was already gone. */

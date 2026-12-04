@@ -11,7 +11,10 @@ CREATE PROCEDURE dbo.stp_DailyWorkItem_Save
     @prmTitle        NVARCHAR(300),
     @prmDueDate      DATE          = NULL,
     @prmDay          DATE          = NULL,   -- the page's today, for a parent that reopens
-    @prmUser         NVARCHAR(100) = NULL
+    @prmUser         NVARCHAR(100) = NULL,
+    @prmDetail       NVARCHAR(MAX) = NULL,   -- Story 6949: NULL = leave it alone, '' = clear it
+    @prmPriority     INT           = NULL,   -- 1 highest .. 5 lowest; NULL = leave it (a new item: 3)
+    @prmAssigneeContactID INT      = NULL    -- a person; NULL = leave it, 0 = nobody
 AS
 
 /*
@@ -32,6 +35,7 @@ VERSION HISTORY
 Date        Developer    Description
 ----------  -----------  ------------------------------------------------------------
 2026-12-04  Felix        New (Story 6936).
+2026-12-04  Felix        Story 6949: @prmDetail, @prmPriority, @prmAssigneeContactID (NULL = leave alone).
 
 */
 
@@ -77,14 +81,28 @@ BEGIN
     RETURN
 END
 
+IF @prmPriority IS NOT NULL AND @prmPriority NOT BETWEEN 1 AND 5
+BEGIN
+    RAISERROR('Priority is 1 (highest) to 5 (lowest). Nothing was saved.', 16, 1)
+    RETURN
+END
+IF ISNULL(@prmAssigneeContactID, 0) > 0 AND NOT EXISTS (SELECT 1 FROM dbo.Contact WHERE ContactID = @prmAssigneeContactID)
+BEGIN
+    RAISERROR('That person is no longer in Echo. Nothing was saved.', 16, 1)
+    RETURN
+END
+DECLARE @detail NVARCHAR(MAX) = CASE WHEN @prmDetail IS NULL THEN NULL ELSE NULLIF(LTRIM(RTRIM(@prmDetail)), N'') END
+
 DECLARE @day DATE = ISNULL(@prmDay, CAST(GETDATE() AS DATE))
 
 BEGIN TRAN
     IF @id = 0
     BEGIN
-        INSERT INTO dbo.DailyWorkItem (DailyWorkEntryID, ParentItemID, ItemTitle, DueDate, SortOrder, CreatedBy)
+        INSERT INTO dbo.DailyWorkItem (DailyWorkEntryID, ParentItemID, ItemTitle, DueDate, SortOrder, CreatedBy,
+                                       ItemDetail, Priority, AssigneeContactID)
         SELECT @prmEntryID, @prmParentItemID, @title, @prmDueDate,
-               ISNULL(MAX(SortOrder), 0) + 10, @prmUser
+               ISNULL(MAX(SortOrder), 0) + 10, @prmUser,
+               @detail, ISNULL(@prmPriority, 3), NULLIF(@prmAssigneeContactID, 0)
         FROM   dbo.DailyWorkItem
         WHERE  DailyWorkEntryID = @prmEntryID AND ISNULL(ParentItemID, 0) = ISNULL(@prmParentItemID, 0)
         SET @id = SCOPE_IDENTITY()
@@ -92,10 +110,12 @@ BEGIN TRAN
     END
     ELSE
         UPDATE dbo.DailyWorkItem
-        SET    ItemTitle = @title, DueDate = @prmDueDate, ModifiedBy = @prmUser, ModifiedDate = GETDATE()
+        SET    ItemTitle = @title, DueDate = @prmDueDate,
+               ItemDetail = CASE WHEN @prmDetail IS NULL THEN ItemDetail ELSE @detail END,
+               Priority = ISNULL(@prmPriority, Priority),
+               AssigneeContactID = CASE WHEN @prmAssigneeContactID IS NULL THEN AssigneeContactID ELSE NULLIF(@prmAssigneeContactID, 0) END,
+               ModifiedBy = @prmUser, ModifiedDate = GETDATE()
         WHERE  DailyWorkItemID = @id
-          AND  (ItemTitle COLLATE Latin1_General_BIN2 <> @title COLLATE Latin1_General_BIN2
-                OR ISNULL(DueDate, '19000101') <> ISNULL(@prmDueDate, '19000101'))
 
     UPDATE dbo.DailyWorkEntry SET ModifiedBy = @prmUser, ModifiedDate = GETDATE() WHERE DailyWorkEntryID = @prmEntryID
 COMMIT

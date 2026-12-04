@@ -51,6 +51,12 @@ public interface DailyWorkRepository {
     /** Story 6935: add one dated note to a story; returns the new note's id. Story 6936: itemId = on a checklist item. */
     int addNote(int entryId, LocalDate noteDate, String text, String user, Integer itemId);
 
+    /** Story 6949: change one note's day and text; false when it is not in Echo. */
+    boolean updateNote(int noteId, LocalDate noteDate, String text, String user);
+
+    /** Story 6949: delete one note; false when it is not in Echo. */
+    boolean deleteNote(int noteId, String user);
+
     // ---- Story 6936: resolve, and the story's checklist ----------------------------------------
 
     /** Resolve (with an optional line) or reopen. False when the story is gone. */
@@ -64,6 +70,19 @@ public interface DailyWorkRepository {
 
     /** Tick, untick or skip an item and everything under it; parents follow. Returns the story's id. */
     int setItemStatus(int id, String status, LocalDate day, String user);
+
+    /** Story 6949: a status for this item alone (withSubItems false) or with everything under it. */
+    int setItemStatus(int id, String status, LocalDate day, String user, boolean withSubItems);
+
+    /** Story 6949: one item, whole. */
+    java.util.Optional<Item> getItem(int id);
+
+    /** Story 6949: add or change an item with all its fields (null = leave alone). */
+    int saveItem(int id, int entryId, Integer parentId, String title, LocalDate dueDate, LocalDate day, String user,
+                 String detail, Integer priority, Integer assigneeId);
+
+    /** Story 6949: set one check; false when the item is gone. */
+    boolean setItemCheck(int id, String check, String result, String user);
 
     /** Delete an item and its sub-items; returns how many went (0 = already gone). */
     int deleteItem(int id, LocalDate day, String user);

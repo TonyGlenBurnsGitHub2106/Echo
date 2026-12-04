@@ -33,6 +33,8 @@ VERSION HISTORY
 Date        Developer    Description
 ----------  -----------  ------------------------------------------------------------
 2026-12-04  Felix        New (Story 6936).
+2026-12-04  Felix        Story 6949: five statuses (open, inprogress, blocked, done, skipped);
+                         CompletedDate only for the two closed ones.
 
 */
 
@@ -61,7 +63,7 @@ END
 UPDATE dbo.DailyWorkItem
 SET    StatusCode    = @prmStatusCode,
        DoneNoteID    = @note,
-       CompletedDate = CASE WHEN @prmStatusCode = 'open' THEN NULL ELSE GETDATE() END,
+       CompletedDate = CASE WHEN @prmStatusCode IN ('done', 'skipped') THEN GETDATE() ELSE NULL END,
        ModifiedBy    = @prmUser,
        ModifiedDate  = GETDATE()
 WHERE  DailyWorkItemID = @prmItemID
