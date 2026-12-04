@@ -640,7 +640,8 @@ Main menu -> Echo -> Settings:
 - **Change your password.** Type the current one and the new one twice. Every other browser you are
   signed in to is signed out; this one stays signed in.
 - **Sign out everywhere.** Ends every Echo session in every browser, this one included.
-- **Update Echo.** Also on the main menu: Echo -> Update Echo (12/04/2026, Story 6935). Either way
+- **Update Echo.** Also on the main menu: Echo -> Update Echo (12/04/2026, Story 6935), and as an **Update Echo** tile on
+  Quick Launch (the update adds it once; remove it and it stays removed). Either way
   it opens the **Update Echo** window: the version and release Echo is running, how the last update
   went, **Update now**, **Refresh**, and the update log. **Update now** gets the newest Echo, backs up the
   database, updates it and restarts. Echo is away for a minute or so; the window waits, shows the

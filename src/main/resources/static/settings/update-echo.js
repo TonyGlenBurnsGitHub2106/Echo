@@ -183,10 +183,15 @@
         loadStatus: loadStatus
     };
 
-    // Any link marked data-echo-update opens the sheet in place instead of navigating.
+    // Any link marked data-echo-update opens the sheet in place instead of navigating. So does a Quick
+    // Launch tile pointing at it (Story 6935 follow-up, Tony: "an option on the quick launch that is
+    // Update Echo, that launches that modal") -- on a page that has the sheet; elsewhere the tile goes
+    // to Settings, which opens it from ?update=1.
     document.addEventListener('click', function (e) {
-        var a = e.target && e.target.closest ? e.target.closest('[data-echo-update]') : null;
+        if (e.defaultPrevented) return;   // Quick Launch's Arrange takes its own taps
+        var a = e.target && e.target.closest ? e.target.closest('[data-echo-update], a.ql-tile') : null;
         if (!a) return;
+        if (!a.hasAttribute('data-echo-update') && !/\/settings\/settings\.html\?update=1(&|$)/.test(a.getAttribute('href') || '')) return;
         e.preventDefault();
         open();
     });

@@ -388,3 +388,23 @@ BEGIN
     END CATCH
 END
 GO
+
+-- ---- Story 6935 follow-up (2026-12-04): an Update Echo tile on Quick Launch ----
+-- Tony: "I also need an option on the quick launch that is Update Echo, that launches that modal, so I don't have
+-- to go to settings every time." The tile goes to Settings with ?update=1, which opens the Update Echo window; on the
+-- dashboard the window opens in place (update-echo.js). One time only, like the Daily Work tile: a tile Tony removes
+-- is never put back, and a tile he already made for it is kept.
+IF NOT EXISTS (SELECT 1 FROM sys.extended_properties WHERE class = 0 AND name = N'Seed_QuickLaunch_UpdateEcho')
+BEGIN
+    DECLARE @updateIcon NVARCHAR(8) = NCHAR(0xD83D) + NCHAR(0xDD04)   -- the arrows-in-a-circle emoji, as a surrogate pair
+    IF NOT EXISTS (SELECT 1 FROM dbo.QuickLaunch WHERE URL LIKE N'/settings/settings.html?update=1%')
+        EXEC dbo.stp_QuickLaunch_Save @prmQuickLaunchID = 0, @prmLabel = N'Update Echo',
+             @prmURL = N'/settings/settings.html?update=1', @prmIconKey = @updateIcon
+    BEGIN TRY
+        EXEC sys.sp_addextendedproperty @name = N'Seed_QuickLaunch_UpdateEcho', @value = N'Story 6935, 2026-12-04'
+    END TRY
+    BEGIN CATCH
+        PRINT 'Could not mark the Update Echo Quick Launch seed as done: ' + ERROR_MESSAGE()
+    END CATCH
+END
+GO
