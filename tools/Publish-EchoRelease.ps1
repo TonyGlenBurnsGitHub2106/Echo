@@ -115,7 +115,7 @@ $body = @{
 Write-Host "== release $tag"
 $rel = Invoke-RestMethod -Method Post -Uri "https://api.github.com/repos/$repo/releases" -Headers $headers -Body $body -ContentType 'application/json'
 $upload = "https://uploads.github.com/repos/$repo/releases/$($rel.id)/assets?name=echo.jar"
-$asset = Invoke-RestMethod -Method Post -Uri $upload -Headers $headers -InFile $jar -ContentType 'application/java-archive' -TimeoutSec 900
+$asset = Invoke-RestMethod -Method Post -Uri $upload -Headers $headers -InFile $jar -ContentType 'application/java-archive' -TimeoutSec 3600   # 2026-12-04: a 40 KB/s upload took 913 s and hit the old 900
 Write-Host ("  attached echo.jar ({0:N1} MB)" -f ($asset.size / 1MB))
 $null = Invoke-RestMethod -Method Patch -Uri "https://api.github.com/repos/$repo/releases/$($rel.id)" -Headers $headers `
             -Body (@{ draft = $false; make_latest = 'true' } | ConvertTo-Json) -ContentType 'application/json'
