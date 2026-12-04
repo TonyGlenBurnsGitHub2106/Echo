@@ -620,6 +620,9 @@ the clipboard, or download it). The reports:
 
 - **A day: what I did** and **A week: what I did** (Monday to Sunday of the week the date falls in), and
   **Any dates: what I did**: day by day, each story with that day's notes and ticks.
+- **A day: stories worked on**, **A week: stories worked on**, **Any dates: stories worked on**: only
+  the stories you worked on, one line each with the number and title, and nothing else. Print gives the
+  usual menu, Clipboard included.
 - **A day: what is not done**, **A week: what is not done**, **Any dates: what is not done**: the open
   stories you worked on then, each with the checklist items still open.
 - **My To Do list**: the To Do tab on paper.
