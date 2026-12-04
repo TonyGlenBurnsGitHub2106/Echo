@@ -1,0 +1,23 @@
+/* PicassoCrumbs -- "Hansel - Breadcrumb Trail" (picasso-crumbs.js). The line of links over a
+   page's title back to every page above it, home first. Takes the color of what it sits on. */
+
+.pcr { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; font-size: 13px; line-height: 1.4;
+       color: var(--pcr-ink, inherit); }
+.pcr[hidden] { display: none; }
+/* body nav.pcr: a page's own header link and button styles (.ed-header a ...) must not reach in. */
+body nav.pcr a { color: inherit; opacity: .88; text-decoration: none; font-weight: 600; padding: 2px 0;
+         border: 0; border-radius: 0; background: none; }
+body nav.pcr a:hover, body nav.pcr a:focus { opacity: 1; color: var(--pcr-ink-hover, inherit); text-decoration: underline; background: none; }
+.pcr .pcr-sep { opacity: .65; }
+
+/* The hide button at the end of the trail, and the round back button that stands in for it. */
+body .pcr .pcr-hide { background: none; border: 0; color: inherit; opacity: .55; cursor: pointer; font: inherit;
+                 font-size: 15px; line-height: 1; padding: 2px 4px; margin-left: 2px; }
+body .pcr .pcr-hide:hover, body .pcr .pcr-hide:focus { opacity: 1; }
+body .pcr-stub { flex: 0 0 auto; margin: 0; box-sizing: border-box; min-width: 0; display: inline-flex; align-items: center; justify-content: center;
+            width: 26px; height: 26px; border-radius: 50%; padding: 0 0 2px; cursor: pointer;
+            background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.45); color: inherit;
+            font: inherit; font-size: 18px; font-weight: 700; line-height: 1; }
+body .pcr-stub:hover, body .pcr-stub:focus { background: rgba(255,255,255,.3); }
+/* On a light page the stub needs its own edge. */
+body .pcr-light .pcr-stub, body .pcr-stub.pcr-light { background: #fff; border-color: #CBD2DC; color: #334155; }

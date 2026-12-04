@@ -18,13 +18,18 @@
     <link rel="stylesheet" href="/picasso-base.css?v=6">
     <link rel="stylesheet" href="/picasso-select.css?v=5">
     <link rel="stylesheet" href="/contacts/entity-detail.css?v=23">
-    <link rel="stylesheet" href="daily-work.css?v=4">
+    <link rel="stylesheet" href="/picasso-crumbs.css?v=2">
+    <link rel="stylesheet" href="daily-work.css?v=6">
 </head>
 <body>
 <div class="dw-shell" data-testid="daily-work-page">
 
     <div class="ct-header" data-testid="daily-work-header">
-        <h1 data-testid="page-title">Daily Work</h1>
+        <!-- Story 6935: the Hansel (breadcrumb trail): the way back to Echo, and to the list while a story is open -->
+        <div class="dw-titles">
+            <nav class="pcr" id="dwCrumbs" data-testid="dw-crumbs"></nav>
+            <h1 id="dwTitle" data-testid="page-title">Daily Work</h1>
+        </div>
         <button type="button" class="dw-tools-toggle" id="btnTools" data-testid="dw-tools-toggle" aria-expanded="true"
                 title="Show or hide the filters">
             <span class="ef-caret" aria-hidden="true">&#9662;</span> Filters
@@ -77,14 +82,20 @@
     <div class="dw-body" id="dwBody" data-testid="daily-work-body">
         <div class="dw-wrap">
 
-            <!-- The form shows only in edit mode (+ Add new, or Edit / + Note on a story), and then the
-                 list is hidden until it is saved or canceled. A title or "What did you do?" is enough. -->
-            <section class="dw-card" id="dwFormCard" data-testid="dw-form-card" hidden>
-                <h2 data-testid="dw-form-head">
+            <!-- Story 6935: the story form is a sepia modal over the list (+ Add new, or Edit on a story).
+                 Tony (2026-12-04): "Make edits in daily work be a modal in general." It closes only by
+                 Save, Cancel, its X or Escape; Cancel asks first when anything was typed. A title or
+                 "What did you do?" is enough. -->
+            <div class="dw-fm-bg" id="dwFormModal" data-testid="dw-form-modal">
+            <section class="dw-fm" id="dwFormCard" data-testid="dw-form-card" role="dialog" aria-modal="true" aria-labelledby="dwFormTitle">
+                <h2 class="dw-fm-head" data-testid="dw-form-head">
+                    <span class="dw-nm-badge">Story</span>
                     <span id="dwFormTitle">New story</span>
                     <span class="dw-sub" id="dwFormSub"></span>
+                    <span class="dw-spacer"></span>
+                    <button type="button" class="dw-nm-x" id="btnFormX" data-testid="dw-form-x" title="Cancel" aria-label="Cancel">&times;</button>
                 </h2>
-                <div class="dw-fold-body">
+                <div class="dw-fm-scroll">
                     <div class="dw-warn" id="dwWarn" data-testid="dw-warn" role="alert"></div>
                     <div class="dw-fld">
                         <label for="fldTitle">Title</label>
@@ -167,14 +178,15 @@
                         </div>
                     </div>
 
-                    <div class="dw-foot">
-                        <button type="button" class="dw-btn danger" id="btnDelete" data-testid="dw-delete" hidden>Delete</button>
-                        <span class="dw-spacer"></span>
-                        <button type="button" class="dw-btn" id="btnClear" data-testid="dw-clear">Cancel</button>
-                        <button type="button" class="dw-btn primary" id="btnSave" data-testid="dw-save">Save</button>
-                    </div>
+                </div>
+                <div class="dw-foot dw-fm-actions">
+                    <button type="button" class="dw-btn danger" id="btnDelete" data-testid="dw-delete" hidden>Delete</button>
+                    <span class="dw-spacer"></span>
+                    <button type="button" class="dw-btn" id="btnClear" data-testid="dw-clear">Cancel</button>
+                    <button type="button" class="dw-btn primary" id="btnSave" data-testid="dw-save">Save</button>
                 </div>
             </section>
+            </div>
 
             <!-- The list: Stories (one card per story) or Days (what I did each day). -->
             <section class="dw-card" id="dwListCard" data-testid="dw-list-card">
@@ -199,11 +211,12 @@
 <div id="dwReport" hidden data-testid="dw-report"></div>
 
 <script src="/picasso-utils.js?v=63"></script>
-<script src="/auth.js?v=36"></script>
+<script src="/auth.js?v=37"></script>
 <script src="/picasso-view-state.js?v=4"></script>
 <script src="/picasso-select.js?v=5"></script>
 <script src="/contacts/entity-detail.js?v=126"></script>
 <script src="/contacts/entity-detail-echo.js?v=2"></script>
-<script src="daily-work.js?v=3"></script>
+<script src="/picasso-crumbs.js?v=1"></script>
+<script src="daily-work.js?v=5"></script>
 </body>
 </html>

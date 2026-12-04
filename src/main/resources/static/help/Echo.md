@@ -203,7 +203,8 @@ files it had written to `EchoFiles\trash`.
 are a different shape, so these are named apart and the drift tool never pairs them. The view
 `vw_DailyWorkEntry` folds contacts and links into one column each. Procedures: `stp_Team_List` /
 `_Save`, `stp_Contact_List` / `_Save`, `stp_DailyWorkKind_List` / `_Save` (find or create by name),
-`stp_DailyWorkEntry_Save` (one transaction; refuses a blank entry, a link that is not http(s), a
+`stp_DailyWorkNote_Add` (Story 6935: one note from the Note window, `POST /api/daily-work/entries/{id}/notes`;
+refuses blank text, a story that is gone, and the same text on the same day), `stp_DailyWorkEntry_Save` (one transaction; refuses a blank entry, a link that is not http(s), a
 missing team / kind / contact, and the same words saved twice within two minutes), `_Search` (never
 returns or searches the notes), `_Get`, `_SetFollowUp`, `_Delete`. API `/api/daily-work/**`
 (`DailyWorkController`), signed-in users only: an agent cannot reach it.
@@ -248,7 +249,7 @@ Every page has the icon band across the top, exactly as in LeonardoWeb:
 | Logout (right) | Sign out |
 
 The main menu has the **Quick Launch** row, a **Solutions** section, a **Work** section (Daily Work),
-and an **Echo** section for housekeeping (Manage Quick Launch, API Clients, Settings, Help). Tap a section's heading to fold or
+and an **Echo** section for housekeeping (Manage Quick Launch, API Clients, Update Echo, Settings, Help). Tap a section's heading to fold or
 open it; **Fold all** / **Open all** works them all at once. Echo remembers which sections you
 folded, in its database, so every browser you use sees the same menu.
 
@@ -463,7 +464,8 @@ Each thing you log is a **story** of your own: a review, an issue, a piece of wo
 many days. It has a title, the notes you add as it goes (each with its own day), the people, and its web
 links. A story is never resolved; it simply stops getting notes. (Stories 6852, 6933 and 6934.)
 
-**Start a story.** Tap **+ Add new**. Give it a **Title** (a few words, the line the list shows) or say
+**Start a story.** Tap **+ Add new**. The story opens in its own window over the list (since 12/04/2026,
+Story 6935); it closes only by **Save**, **Cancel** or its **x** (a tap outside does nothing). Give it a **Title** (a few words, the line the list shows) or say
 what you did in **What did you do?**, and tap **Save**. Either box alone is a
 whole story: it starts the moment you save. Everything else is optional:
 
@@ -471,20 +473,22 @@ whole story: it starts the moment you save. Everything else is optional:
   Someone new? Type the name in the dropdown's box and tap **+ Add contact**.
 - **Team**: fills itself from the first contact you pick who has a team, unless you already chose one.
   Pick a team once with a contact and Echo remembers that contact's team. **+ Add team** makes a new one.
-- **Notes**: **+ Add note** starts a note dated today. Change its day if it belongs to another one.
-  Add as many as the story needs; the x takes one off (it asks when the note has words, and the note
-  goes when you save).
+- **Notes**: **+ Add note** opens the Note window: the **Day** (today, change it if the note belongs to
+  another one) and the note. **Save** adds it; **Cancel** asks first if you typed something. On a story
+  that is already saved the note is kept at once; on a new one it is kept when you save the story.
+  The notes on the form can still be changed in place; the x takes one off (it asks when the note has
+  words, and the note goes when you save).
 - **Web links**: **+ Add link** gives a row for a name (optional) and the address. The list shows the
   name, or the page name taken from a Confluence address.
 - **More** is open whenever the form is (fold it if you like): the **Jira key or link** (ABC-123, or
   its link), **Kind of work** (with **+ Add kind**), when the story **Started** (change it to log
   something from earlier), **Minutes spent**, and **Needs a follow-up**. Folded, More says what it holds.
 
-While the form is up, the list, the filters and Print are out of sight; **Save** or **Cancel** brings
-them back. **Cancel** asks first when you have typed or changed something.
+**Cancel** (or the x, or Escape) asks first when you have typed or changed something.
 
-**Add to a story later.** On a story in the list, tap **+ Note**: it opens with a new note dated today
-and the cursor in it. Type and Save. **Edit** opens the whole story; **Delete** is there too (it asks,
+**Add to a story later.** On a story in the list, tap **+ Note**: the Note window opens, dated today,
+with the story's title on it. Type and **Save**: the note is on the story at once (the story itself
+never opens). The same note twice on the same day is refused, so a double tap cannot post it twice. **Edit** opens the whole story; **Delete** is there too (it asks,
 and takes the story's notes and links with it).
 
 **The filters** are in the header's roll-up: tap **Filters** to show or hide them. Rolled up, the
@@ -525,9 +529,11 @@ Main menu -> Echo -> Settings:
 - **Change your password.** Type the current one and the new one twice. Every other browser you are
   signed in to is signed out; this one stays signed in.
 - **Sign out everywhere.** Ends every Echo session in every browser, this one included.
-- **Update Echo.** One button brings Echo up to date: it gets the newest Echo, backs up the
-  database, updates it and restarts. Echo is away for a minute or so; the page waits, then says how
-  it went (**Show the log** has the details). If Echo was already up to date it says so and changes
+- **Update Echo.** Also on the main menu: Echo -> Update Echo (12/04/2026, Story 6935). Either way
+  it opens the **Update Echo** window: the version and release Echo is running, how the last update
+  went, **Update now**, **Refresh**, and the update log. **Update now** gets the newest Echo, backs up the
+  database, updates it and restarts. Echo is away for a minute or so; the window waits, shows the
+  log as it goes, then says how it went. Close the window any time; the update carries on. If Echo was already up to date it says so and changes
   nothing. If the new Echo will not start, the one you had is put back and started.
   Every update is signed by the person who published it, and Echo checks that signature before it
   changes anything. An update that is not signed, is signed by anyone else, or is not newer than the

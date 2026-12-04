@@ -911,6 +911,7 @@
             for (var i = 0; i < els.length; i++) {
                 var el = els[i];
                 if (el.closest('#lwIconBand')) continue;
+                if (el.closest('.pcr')) continue;   // Story 6935 (Echo): a Hansel's way back is never a stray home link
                 var txt     = (el.textContent || '').replace(/\s+/g, ' ').trim();
                 var href    = el.getAttribute('href') || '';
                 var letters = txt.replace(/[^a-z]/gi, '').toLowerCase();

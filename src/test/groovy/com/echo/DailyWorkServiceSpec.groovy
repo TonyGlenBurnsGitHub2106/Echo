@@ -1140,6 +1140,47 @@ class DailyWorkServiceSpec extends EchoSpockBaseSpec {
         'gone'      | false
     }
 
+    // ---- addNote (Story 6935) ----------------------------------------------------------------------
+
+    def "addNote should trim the text and pass the day and the writer to the repository"() {
+
+        when:
+        int got = service.addNote(6, new NoteDraft(null, LocalDate.of(2026, 12, 1), '  Called Jill  '), 'tony')
+
+        then:
+        1 * repo.addNote(6, LocalDate.of(2026, 12, 1), 'Called Jill', 'tony') >> 41
+        got == 41
+    }
+
+    def "addNote should use today when the note has no day"() {
+
+        when:
+        service.addNote(6, new NoteDraft(null, null, 'N'), 'tony')
+
+        then:
+        1 * repo.addNote(6, LocalDate.now(), 'N', 'tony') >> 1
+    }
+
+    @Unroll
+    def "addNote should refuse #scenario and never call the repository"() {
+
+        when:
+        service.addNote(id, draft, 'tony')
+
+        then:
+        IllegalArgumentException ex = thrown()
+        ex.message == message
+        0 * repo._
+
+        where:
+        scenario            | id | draft                                || message
+        'a zero id'         | 0  | new NoteDraft(null, null, 'N')       || 'invalid id'
+        'a negative id'     | -3 | new NoteDraft(null, null, 'N')       || 'invalid id'
+        'no body'           | 6  | null                                 || 'Write the note first.'
+        'no text'           | 6  | new NoteDraft(null, null, null)      || 'Write the note first.'
+        'blank text'        | 6  | new NoteDraft(null, null, '   ')     || 'Write the note first.'
+    }
+
     @Unroll
     def "delete should answer #answer when the repository answers #answer"() {
 

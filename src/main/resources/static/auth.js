@@ -592,7 +592,7 @@
         if (document.body && document.body.classList.contains('ql-no-pin')) return;
         var s = document.createElement('script');
         s.id  = 'lwQuickLaunchScript';
-        s.src = '/quick-launch/quick-launch.js?v=46';
+        s.src = '/quick-launch/quick-launch.js?v=47';
         s.defer = true;
         document.head.appendChild(s);
     }

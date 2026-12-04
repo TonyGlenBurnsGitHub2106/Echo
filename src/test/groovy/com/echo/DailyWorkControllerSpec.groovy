@@ -3,6 +3,7 @@ package com.echo
 // Story 6852: /api/daily-work -- lookups, find-or-create teams / contacts / kinds, and the entries.
 // Story 6934: ?activity on the search, GET /notes, named links and dated notes in the bodies.
 
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 import org.spockframework.spring.SpringBean
@@ -66,6 +67,7 @@ class DailyWorkControllerSpec extends EchoWebSpec {
         8   | 'update'      | 'PUT'    | '/api/daily-work/entries/3'          | '{"workDone":"W"}'
         9   | 'follow-up'   | 'PUT'    | '/api/daily-work/entries/3/follow-up'| '{"followUp":true}'
         10  | 'delete'      | 'DELETE' | '/api/daily-work/entries/3'          | null
+        11  | 'add note'    | 'POST'   | '/api/daily-work/entries/3/notes'    | '{"text":"N"}'
     }
 
     @Unroll
@@ -93,6 +95,7 @@ class DailyWorkControllerSpec extends EchoWebSpec {
         8   | 'update'      | 'PUT'    | '/api/daily-work/entries/3'          | '{"workDone":"W"}'
         9   | 'follow-up'   | 'PUT'    | '/api/daily-work/entries/3/follow-up'| '{"followUp":true}'
         10  | 'delete'      | 'DELETE' | '/api/daily-work/entries/3'          | null
+        11  | 'add note'    | 'POST'   | '/api/daily-work/entries/3/notes'    | '{"text":"N"}'
     }
 
     def "create should record the writer as service when the house key calls it"() {
@@ -715,6 +718,47 @@ class DailyWorkControllerSpec extends EchoWebSpec {
         'the body is empty'       | '{}'
         'followUp is null'        | '{"followUp":null}'
         'there is no body'        | null
+    }
+
+    // ---- POST /entries/{id}/notes (Story 6935) --------------------------------------------------
+
+    def "add note should pass the day, the text and the writer and answer the new id"() {
+
+        when:
+        mvc.perform(json(asUser(post('/api/daily-work/entries/9/notes')), '{"noteDate":"2026-12-04","text":"Called Jill"}'))
+            .andExpect(status().isOk())
+            .andExpect(content().json('{"id":41}', true))
+
+        then:
+        1 * service.addNote(9, { NoteDraft d -> d.noteDate() == LocalDate.of(2026, 12, 4) && d.text() == 'Called Jill' }, 'tony') >> 41
+    }
+
+    @Unroll
+    def "add note should answer #code when the service #scenario"() {
+
+        when:
+        mvc.perform(json(asUser(post('/api/daily-work/entries/9/notes')), '{"text":"N"}'))
+            .andExpect(status().is(code))
+            .andExpect(content().json('{"error":"' + message + '"}', true))
+
+        then:
+        1 * service.addNote(9, _, 'tony') >> { throw thrown }
+
+        where:
+        scenario               | thrown                                                                                          || code | message
+        'refuses the input'    | new IllegalArgumentException('Write the note first.')                                             || 400  | 'Write the note first.'
+        'refuses a repeat'     | new SaveRefusedException('That note is already on this story for that day. Nothing was saved.')  || 409  | 'That note is already on this story for that day. Nothing was saved.'
+    }
+
+    def "add note should answer 400 invalid id and not call the service when the id is not positive"() {
+
+        when:
+        mvc.perform(json(asUser(post('/api/daily-work/entries/0/notes')), '{"text":"N"}'))
+            .andExpect(status().isBadRequest())
+            .andExpect(content().json('{"error":"invalid id"}', true))
+
+        then:
+        0 * service._
     }
 
     // ---- DELETE /entries/{id} ------------------------------------------------------------------

@@ -168,6 +168,18 @@ public class JdbcDailyWorkRepository implements DailyWorkRepository {
     }
 
     @Override
+    public int addNote(int entryId, LocalDate noteDate, String text, String user) {   // Story 6935
+        try {
+            Map<String, Object> r = jdbc.queryForMap(
+                "EXEC dbo.stp_DailyWorkNote_Add @prmDailyWorkEntryID=?, @prmNoteDate=?, @prmNoteText=?, @prmUser=?",
+                entryId, java.sql.Date.valueOf(noteDate), text, user);
+            return intVal(r.get("DailyWorkNoteID"));
+        } catch (DataAccessException ex) {
+            throw SaveRefusedException.translate(ex);
+        }
+    }
+
+    @Override
     public boolean delete(int id) {
         Map<String, Object> r = jdbc.queryForMap("EXEC dbo.stp_DailyWorkEntry_Delete @prmDailyWorkEntryID=?", id);
         return intVal(r.get("Deleted")) > 0;

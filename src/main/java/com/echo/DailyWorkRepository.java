@@ -47,6 +47,9 @@ public interface DailyWorkRepository {
     /** Returns false when the entry was already gone. */
     boolean setFollowUp(int id, boolean followUp, String user);
 
+    /** Story 6935: add one dated note to a story; returns the new note's id. */
+    int addNote(int entryId, LocalDate noteDate, String text, String user);
+
     /** Returns false when the entry was already gone. */
     boolean delete(int id);
 }

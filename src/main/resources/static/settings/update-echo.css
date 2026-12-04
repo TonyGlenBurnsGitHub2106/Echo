@@ -1,0 +1,45 @@
+/* Story 6935: the Update Echo modal (update-echo.js). One sheet holds everything about updating
+   Echo -- what is running, how the last update went, the Update now button and the update log --
+   so it is one tap from the menu instead of buried in Settings. Self-contained: the dashboard does
+   not load solutions.css, so the buttons are styled here. Sits under Picasso Dialog (z 100000) so
+   its questions and messages show on top of it. */
+
+.eu-overlay { position: fixed; inset: 0; z-index: 90000; display: none; align-items: center; justify-content: center;
+              padding: 16px; background: rgba(17, 24, 39, 0.55); }
+.eu-overlay.show { display: flex; }
+
+.eu-sheet { position: relative; width: 100%; max-width: 760px; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px);
+            display: flex; flex-direction: column; overflow: hidden; background: #FBF7EF; color: #2B2118;
+            border: 1px solid #D9CBB0; border-radius: 10px; box-shadow: 0 24px 60px rgba(15, 23, 42, 0.35);
+            font: 14px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif; }
+
+.eu-head { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid #E6DAC4; }
+.eu-head h2 { margin: 0; font-size: 16px; font-weight: 700; flex: 1 1 auto; }
+.eu-x { flex: 0 0 auto; width: 34px; height: 34px; border: none; border-radius: 6px; background: #EFE5D2; color: #2B2118;
+        font-size: 20px; line-height: 1; cursor: pointer; }
+
+.eu-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 12px 14px; }
+.eu-facts { border-collapse: collapse; margin: 0 0 10px; }
+.eu-facts td { padding: 2px 14px 2px 0; vertical-align: top; }
+.eu-facts td:first-child { color: #6B5B45; white-space: nowrap; }
+.eu-state { margin: 0 0 12px; padding: 8px 10px; border-radius: 6px; background: #F3ECDD; }
+.eu-state.ok { background: #E6F4EA; color: #1E7B34; }
+.eu-state.bad { background: #FDE8E8; color: #B42318; }
+.eu-state.busy { background: #E0F2FE; color: #075985; }
+.eu-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.eu-log-title { margin: 0 0 4px; font-size: 12px; font-weight: 700; color: #6B5B45; text-transform: uppercase; letter-spacing: .04em; }
+.eu-log { margin: 0; min-height: 120px; max-height: 46vh; overflow: auto; background: #1F2937; color: #E5E7EB;
+          border-radius: 6px; padding: 8px 10px; font: 12px/1.4 Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+
+.eu-foot { flex: 0 0 auto; display: flex; justify-content: flex-end; gap: 8px; padding: 10px 14px; border-top: 1px solid #E6DAC4; }
+
+.eu-btn { background: #E5E7EB; color: #111827; border: none; border-radius: 5px; padding: 8px 14px; font: inherit;
+          font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.eu-btn.primary { background: #2563EB; color: #FFFFFF; }
+.eu-btn:disabled { opacity: .5; cursor: default; }
+
+@media (max-width: 600px) {
+    .eu-overlay { padding: 0; align-items: stretch; }
+    .eu-sheet { max-width: none; max-height: none; height: 100%; border-radius: 0; }
+    .eu-log { max-height: none; }
+}

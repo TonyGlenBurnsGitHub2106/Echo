@@ -274,7 +274,7 @@
                 '</div>' +
                 '<textarea class="dw-note-text" rows="2" data-testid="dw-note-text" placeholder="What happened on this day">' + esc(n.text) + '</textarea>' +
             '</div>';
-        }).join('') : '<div class="dw-empty small" data-testid="dw-notes-empty">No notes yet. + Add note starts one dated today.</div>';
+        }).join('') : '<div class="dw-empty small" data-testid="dw-notes-empty">No notes yet. + Add note writes one.</div>';
         $('dwNotesCount').textContent = mNotes.length ? '(' + mNotes.length + ')' : '';
     }
 
@@ -287,17 +287,6 @@
             '</div>';
         }).join('') : '<div class="dw-empty small">No links yet.</div>';
         $('dwLinksCount').textContent = mLinks.length ? '(' + mLinks.length + ')' : '';
-    }
-
-    function addNoteRow(focus) {
-        readRows();
-        mNotes.push({ id: null, date: isoDay(new Date()), text: '' });
-        paintNotes();
-        if (focus) {
-            var rows = document.querySelectorAll('#dwNotes .dw-note-text');
-            var last = rows[rows.length - 1];
-            if (last) { last.focus(); last.scrollIntoView({ block: 'nearest' }); }
-        }
     }
 
     function addLinkRow() {
@@ -327,12 +316,146 @@
         paintLinks();
     }
 
+    // ---- the Note modal (Story 6935) ---------------------------------------------------------
+    // Tony (2026-12-04): "make add note popup a note modal that has save and cancel, and only
+    // dismisses when one of those is clicked, not if I click outside the modal. Make it a sepia
+    // modal." A sepia sheet with the day and the note; Save and Cancel at the bottom, an X at the
+    // top. A tap outside does nothing. Escape is Cancel, and Cancel asks first when anything was
+    // typed. opts = {storyTitle, onSave(date, text) -> Promise<boolean>}; the sheet closes only
+    // when onSave answers true.
+    var mNoteEl = null;
+    var mNoteOpts = null;
+    var mNoteSaving = false;
+
+    function buildNoteModal() {
+        if (mNoteEl) return mNoteEl;
+        mNoteEl = document.createElement('div');
+        mNoteEl.className = 'dw-nm-bg';
+        mNoteEl.setAttribute('data-testid', 'dw-note-modal');
+        mNoteEl.innerHTML =
+            '<div class="dw-nm" role="dialog" aria-modal="true" aria-labelledby="dwNmTitle">' +
+              '<div class="dw-nm-head">' +
+                '<div class="dw-nm-badge">Note</div>' +
+                '<button type="button" class="dw-nm-x" id="dwNmX" data-testid="dw-note-modal-x" title="Cancel" aria-label="Cancel">&times;</button>' +
+              '</div>' +
+              '<div class="dw-nm-scroll">' +
+                '<h2 class="dw-nm-title" id="dwNmTitle"></h2>' +
+                '<label class="dw-nm-label" for="dwNmDate">Day</label>' +
+                '<input type="date" id="dwNmDate" class="dw-nm-date" data-testid="dw-note-modal-date">' +
+                '<label class="dw-nm-label" for="dwNmText">Note</label>' +
+                '<textarea id="dwNmText" class="dw-nm-text" rows="8" data-testid="dw-note-modal-text" placeholder="What happened on this day"></textarea>' +
+                '<div class="dw-nm-warn" id="dwNmWarn" data-testid="dw-note-modal-warn"></div>' +
+              '</div>' +
+              '<div class="dw-nm-actions">' +
+                '<button type="button" class="dw-btn" id="dwNmCancel" data-testid="dw-note-modal-cancel">Cancel</button>' +
+                '<button type="button" class="dw-btn primary" id="dwNmSave" data-testid="dw-note-modal-save">Save</button>' +
+              '</div>' +
+            '</div>';
+        document.body.appendChild(mNoteEl);
+        $('dwNmX').addEventListener('click', cancelNote);
+        $('dwNmCancel').addEventListener('click', cancelNote);
+        $('dwNmSave').addEventListener('click', saveNote);
+        mNoteEl.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveNote(); }
+        });
+        // Escape = Cancel. Capture phase, so the story form's own Escape never sees it.
+        document.addEventListener('keydown', function (e) {
+            if (e.key !== 'Escape' || !mNoteEl.classList.contains('open')) return;
+            if (document.querySelector('.pdlg-backdrop')) return;
+            e.preventDefault();
+            e.stopPropagation();
+            cancelNote();
+        }, true);
+        return mNoteEl;
+    }
+
+    function openNoteModal(opts) {
+        buildNoteModal();
+        mNoteOpts = opts || {};
+        $('dwNmTitle').textContent = mNoteOpts.storyTitle ? 'Add a note to: ' + mNoteOpts.storyTitle : 'Add a note';
+        $('dwNmDate').value = isoDay(new Date());
+        $('dwNmText').value = '';
+        $('dwNmWarn').textContent = '';
+        $('dwNmSave').disabled = false;
+        mNoteEl.classList.add('open');
+        $('dwNmText').focus();
+    }
+
+    function closeNoteModal() {
+        if (mNoteEl) mNoteEl.classList.remove('open');
+        mNoteOpts = null;
+    }
+
+    async function cancelNote() {
+        if (mNoteSaving) return;
+        if ($('dwNmText').value.trim()) {
+            var ok = await window.Picasso.yesNo('Throw away this note?', { title: 'Note' });
+            if (!ok) return;
+        }
+        closeNoteModal();
+    }
+
+    async function saveNote() {
+        if (mNoteSaving || !mNoteOpts) return;
+        var day = $('dwNmDate').value;
+        var text = $('dwNmText').value.trim();
+        $('dwNmWarn').textContent = '';
+        if (!text) { $('dwNmWarn').textContent = 'Write the note first.'; $('dwNmText').focus(); return; }
+        if (!day) { $('dwNmWarn').textContent = 'A note needs its day.'; $('dwNmDate').focus(); return; }
+        mNoteSaving = true;
+        $('dwNmSave').disabled = true;
+        var done = false;
+        try { done = await mNoteOpts.onSave(day, text); }
+        catch (err) { $('dwNmWarn').textContent = (err && err.message) || 'The note was not saved.'; }
+        mNoteSaving = false;
+        $('dwNmSave').disabled = false;
+        if (done) closeNoteModal();
+    }
+
+    /** + Note on a story in the list: the note is saved at once, the story form never opens. */
+    function addNoteFromList(id) {
+        var e = mEntries.filter(function (x) { return x.id === id; })[0];
+        var title = e ? (e.title || e.workDone || '') : '';
+        if (title.length > 80) title = title.slice(0, 77) + '...';
+        openNoteModal({
+            storyTitle: title,
+            onSave: async function (day, text) {
+                var r = await window.LWAuth.apiPost('/api/daily-work/entries/' + id + '/notes', { noteDate: day, text: text }, 'POST');
+                if (!r || !r.ok) { $('dwNmWarn').textContent = fail(r, 'The note was not saved.'); return false; }
+                await loadList(id);   // opens the story's card and flashes it
+                return true;
+            }
+        });
+    }
+
+    /** + Add note on the story form. A story already saved gets the note at once (and the form
+     *  keeps it, so the story's own Save leaves it be); a new story keeps it until its Save. */
+    function addNoteFromForm() {
+        var title = $('fldTitle').value.trim() || $('fldWorkDone').value.trim();
+        if (title.length > 80) title = title.slice(0, 77) + '...';
+        openNoteModal({
+            storyTitle: title,
+            onSave: async function (day, text) {
+                readRows();
+                var id = null;
+                if (mEditId) {
+                    var r = await window.LWAuth.apiPost('/api/daily-work/entries/' + mEditId + '/notes', { noteDate: day, text: text }, 'POST');
+                    if (!r || !r.ok) { $('dwNmWarn').textContent = fail(r, 'The note was not saved.'); return false; }
+                    id = r.data && r.data.id ? r.data.id : null;
+                }
+                mNotes.push({ id: id, date: day, text: text });
+                paintNotes();
+                return true;
+            }
+        });
+    }
+
     // ---- the form -------------------------------------------------------------------------
 
     function warn(text) {
         $('dwWarn').textContent = text || '';
         $('dwWarn').classList.toggle('show', !!text);
-        if (text) $('dwBody').scrollTop = 0;
+        if (text) $('dwFormCard').querySelector('.dw-fm-scroll').scrollTop = 0;   // Story 6935: the form is a modal
     }
 
     function setWhen(d) {
@@ -367,17 +490,22 @@
     /** Edit mode shows the form and hides the list, the filters and Print; leaving it does the reverse. */
     function setEditing(on) {
         mEditing = on;
-        $('dwFormCard').hidden = !on;
-        $('dwListCard').hidden = on;
-        $('dwHeadTools').hidden = on;
-        $('btnTools').hidden = on;
-        $('btnPrint').hidden = on;
+        // Story 6935: the form is a modal over the list; the list, filters and Print stay where they are.
+        $('dwFormModal').classList.toggle('open', on);
         document.body.classList.toggle('dw-editing', on);
         if (on) {
             openFold('more');   // More is open whenever the form is (Tony, 2026-12-03)
             mBaseline = JSON.stringify(draft());
-            $('dwBody').scrollTop = 0;
+            $('dwFormCard').querySelector('.dw-fm-scroll').scrollTop = 0;
         }
+    }
+
+    // ---- the Hansel (Story 6935) -------------------------------------------------------------
+    // Over the title, the way back: Echo. (Editing is a modal over this page, so it adds no step.)
+    function paintCrumbs() {
+        if (!window.PicassoCrumbs || !$('dwCrumbs')) return;
+        window.PicassoCrumbs.render($('dwCrumbs'), [{ label: 'Echo', href: '/', testid: 'dw-crumb-echo' }],
+            { page: 'daily-work', stubBefore: '#dwTitle' });
     }
 
     function resetForm() {
@@ -412,7 +540,7 @@
         $('fldTitle').focus();
     }
 
-    /** Open a story in the form. opts.addNote = start a new note dated today, with the cursor in it. */
+    /** Open a story in the form. (Story 6935: + Note opens the Note modal now, not the form.) */
     async function startEdit(id, opts) {
         var r = await window.LWAuth.apiGet('/api/daily-work/entries/' + id);
         if (!r || !r.ok || !r.data) { await window.Picasso.error(fail(r, 'Could not open that story.')); return; }
@@ -442,8 +570,7 @@
         paintWhenHint();
         paintMoreSummary();
         setEditing(true);
-        if (opts && opts.addNote) addNoteRow(true);
-        else $('fldTitle').focus();
+        $('fldTitle').focus();
     }
 
     function draft() {
@@ -978,11 +1105,12 @@
             save().finally(function () { b.disabled = false; });
         });
         $('btnClear').addEventListener('click', cancelEdit);
+        $('btnFormX').addEventListener('click', cancelEdit);
         $('btnAddNew').addEventListener('click', function (e) { e.stopPropagation(); addNew(); });
         $('btnDelete').addEventListener('click', deleteEntry);
         $('btnPrint').addEventListener('click', function (e) { e.preventDefault(); printReport(); });
         $('btnFoldAll').addEventListener('click', function (e) { e.stopPropagation(); foldAll(); });
-        $('btnAddNote').addEventListener('click', function () { addNoteRow(true); });
+        $('btnAddNote').addEventListener('click', addNoteFromForm);   // Story 6935: the Note modal
         $('btnAddLink').addEventListener('click', addLinkRow);
         $('dwNotes').addEventListener('click', function (e) {
             var b = e.target.closest('[data-drop-note]');
@@ -1087,7 +1215,7 @@
             var flag = t.closest('[data-flag]');
             if (flag) { toggleFollowUp(+flag.getAttribute('data-flag')); return; }
             var note = t.closest('[data-note]');
-            if (note) { startEdit(+note.getAttribute('data-note'), { addNote: true }); return; }
+            if (note) { addNoteFromList(+note.getAttribute('data-note')); return; }   // Story 6935: the Note modal
             var v = t.closest('[data-view-entry]');
             if (v) { viewEntry(+v.getAttribute('data-view-entry')); return; }
             var edit = t.closest('[data-edit]');
@@ -1116,6 +1244,7 @@
         if (VS && VS.sync) { try { await VS.sync(PREFIX); } catch (e) { /* the cache will do */ } }
         wireFolds();
         wire();
+        paintCrumbs();
         await loadLookups();
         resetForm();
         setEditing(false);

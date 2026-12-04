@@ -166,6 +166,15 @@ public class DailyWorkService {
         return id > 0 && repo.setFollowUp(id, followUp, user);
     }
 
+    /** Story 6935: one note from the Note modal. A missing day means today; the text is required. */
+    public int addNote(int entryId, NoteDraft draft, String user) {
+        if (entryId <= 0) throw new IllegalArgumentException("invalid id");
+        if (draft == null || draft.text() == null || draft.text().isBlank())
+            throw new IllegalArgumentException("Write the note first.");
+        LocalDate day = draft.noteDate() == null ? LocalDate.now() : draft.noteDate();
+        return repo.addNote(entryId, day, draft.text().trim(), user);
+    }
+
     public boolean delete(int id) {
         return id > 0 && repo.delete(id);
     }

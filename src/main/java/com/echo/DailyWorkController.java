@@ -1,6 +1,7 @@
 package com.echo;
 
 import com.echo.DailyWorkModels.EntryDraft;
+import com.echo.DailyWorkModels.NoteDraft;
 import com.echo.DailyWorkModels.Filter;
 
 import org.springframework.format.annotation.DateTimeFormat;
@@ -117,6 +118,13 @@ public class DailyWorkController {
         if (!service.setFollowUp(id, req.followUp, user()))
             return ResponseEntity.status(404).body(Map.of("error", "That entry is not in Echo."));
         return ResponseEntity.ok(Map.of("ok", true));
+    }
+
+    /** Story 6935: add one dated note to a story (the Note modal), body {noteDate, text}. */
+    @PostMapping("/entries/{id}/notes")
+    public ResponseEntity<?> addNote(@PathVariable int id, @RequestBody(required = false) NoteDraft draft) {
+        if (id <= 0) return ResponseEntity.badRequest().body(Map.of("error", "invalid id"));
+        return answer(() -> Map.of("id", service.addNote(id, draft, user())));
     }
 
     @DeleteMapping("/entries/{id}")
