@@ -3,6 +3,7 @@ package com.echo;
 import com.echo.DailyWorkModels.EntryDraft;
 import com.echo.DailyWorkModels.NoteDraft;
 import com.echo.DailyWorkModels.Resolve;
+import com.echo.DailyWorkModels.TodoOrder;
 import com.echo.DailyWorkModels.ItemOrder;
 import com.echo.DailyWorkModels.ItemStatus;
 import com.echo.DailyWorkModels.ItemDraft;
@@ -52,6 +53,7 @@ import java.util.function.Supplier;
  *   PUT    /api/daily-work/entries/{id}/items/order {parentId?, itemIds}       -> {arranged}
  *   PUT    /api/daily-work/items/{itemId}/status {status, day?}                -> {entryId}
  *   DELETE /api/daily-work/items/{itemId}?day
+ *   Story 6947: PUT /api/daily-work/entries/todo-order {entryIds}; GET /entries?sort=todo
  *
  * 400 = bad input (the message says what), 404 = no such entry, 409 = the proc refused
  * (a double tap, a contact that is gone ...; nothing was saved).
@@ -94,8 +96,9 @@ public class DailyWorkController {
             @RequestParam(name = "followUp", defaultValue = "false") boolean followUp,
             @RequestParam(name = "top", defaultValue = "500") int top,
             @RequestParam(name = "activity", defaultValue = "false") boolean activity,
-            @RequestParam(name = "status", required = false) String status) {   // Story 6936: open | resolved | all
-        return answer(() -> service.search(new Filter(from, to, q, contactId, teamId, followUp, top, activity, status)));
+            @RequestParam(name = "status", required = false) String status,     // Story 6936: open | resolved | all
+            @RequestParam(name = "sort", required = false) String sort) {       // Story 6947: todo
+        return answer(() -> service.search(new Filter(from, to, q, contactId, teamId, followUp, top, activity, status, sort)));
     }
 
     /** Story 6934: the dated notes in a span of days and / or of the listed stories. */
@@ -157,6 +160,12 @@ public class DailyWorkController {
             return ResponseEntity.status(409).body(Map.of("error", ex.getMessage()));
         }
         return ResponseEntity.ok(Map.of("ok", true));
+    }
+
+    /** Story 6947: the To Do tab's standing order of stories (body {entryIds}). */
+    @PutMapping("/entries/todo-order")
+    public ResponseEntity<?> todoOrder(@RequestBody(required = false) TodoOrder order) {
+        return answer(() -> Map.of("arranged", service.arrangeTodo(order, user())));
     }
 
     /** The checklist items of the listed stories, in order; the page builds the tree from parentId. */

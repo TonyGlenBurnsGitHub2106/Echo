@@ -34,7 +34,7 @@ SET NOCOUNT ON
 SELECT v.DailyWorkEntryID, v.WorkDate, v.WorkDone, v.Title, v.StoryRef, v.TeamID, v.TeamName,
        v.DailyWorkKindID, v.KindName, v.MinutesSpent, v.IsFollowUp, v.Notes, v.NotesPreview, v.NotesCut,
        v.ContactList, v.LinkList, v.LinkNameList, v.NoteCount, v.LastNoteDate, v.LastActivity, v.CreatedBy, v.CreatedDate, v.ModifiedBy, v.ModifiedDate,
-       v.ResolvedDate, v.Resolution, v.ItemCount, v.ItemOpenCount
+       v.ResolvedDate, v.Resolution, v.ItemCount, v.ItemOpenCount, v.TodoRank
 FROM   dbo.vw_DailyWorkEntry v
 WHERE  v.DailyWorkEntryID = @prmDailyWorkEntryID
 

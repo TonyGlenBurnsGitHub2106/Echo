@@ -38,7 +38,22 @@ public final class DailyWorkModels {
                         LocalDateTime modifiedDate, String title, List<WebLink> webLinks,
                         List<Note> noteItems, int noteCount, LocalDateTime lastActivity,
                         LocalDateTime resolvedDate, String resolution, int itemCount, int itemOpenCount,
-                        List<Item> items) {
+                        List<Item> items, Integer todoRank) {
+
+        /** Story 6936: an entry with resolve state and checklist but no To Do rank (as before 6947). */
+        public Entry(int id, LocalDateTime workDate, String workDone, String storyRef,
+                     Integer teamId, String teamName, Integer kindId, String kindName,
+                     Integer minutesSpent, boolean followUp, String notes, String notesPreview,
+                     boolean notesCut, List<EntryContact> contacts, List<String> links,
+                     String createdBy, LocalDateTime createdDate, String modifiedBy,
+                     LocalDateTime modifiedDate, String title, List<WebLink> webLinks,
+                     List<Note> noteItems, int noteCount, LocalDateTime lastActivity,
+                     LocalDateTime resolvedDate, String resolution, int itemCount, int itemOpenCount,
+                     List<Item> items) {
+            this(id, workDate, workDone, storyRef, teamId, teamName, kindId, kindName, minutesSpent, followUp,
+                notes, notesPreview, notesCut, contacts, links, createdBy, createdDate, modifiedBy, modifiedDate, title,
+                webLinks, noteItems, noteCount, lastActivity, resolvedDate, resolution, itemCount, itemOpenCount, items, null);
+        }
 
         /** Story 6936: the story number Tony sees and searches by (W-142). */
         public String number() { return "W-" + id; }
@@ -131,6 +146,9 @@ public final class DailyWorkModels {
     /** Story 6936: resolve (with an optional line) or reopen. resolved is a Boolean so a missing one reads as a 400. */
     public record Resolve(Boolean resolved, String resolution) { }
 
+    /** Story 6947: the To Do tab's stories in their new standing order. */
+    public record TodoOrder(List<Integer> entryIds) { }
+
     /**
      * What the page sends to add or change an entry. A null workDate means "now". followUp is a
      * Boolean so a body that leaves it out still reads (Jackson 3 refuses a missing primitive);
@@ -165,7 +183,13 @@ public final class DailyWorkModels {
 
     /** The list's filters. Every field may be null (no filter); top is clamped by the proc. */
     public record Filter(LocalDate fromDate, LocalDate toDate, String text, Integer contactId,
-                         Integer teamId, boolean followUpOnly, int top, boolean activity, String status) {
+                         Integer teamId, boolean followUpOnly, int top, boolean activity, String status, String sort) {
+
+        /** Story 6947: sort null = newest first; "todo" = the To Do order. */
+        public Filter(LocalDate fromDate, LocalDate toDate, String text, Integer contactId,
+                      Integer teamId, boolean followUpOnly, int top, boolean activity, String status) {
+            this(fromDate, toDate, text, contactId, teamId, followUpOnly, top, activity, status, null);
+        }
 
         /** Story 6936: status null or "all" = open and resolved alike (as before 6936). */
         public Filter(LocalDate fromDate, LocalDate toDate, String text, Integer contactId,

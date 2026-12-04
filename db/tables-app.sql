@@ -787,3 +787,14 @@ GO
 IF COL_LENGTH('dbo.DailyWorkNote_LOG', 'DailyWorkItemID') IS NULL
     ALTER TABLE dbo.DailyWorkNote_LOG ADD DailyWorkItemID INT NULL;
 GO
+-- ---- Story 6947 (2026-12-04): the To Do tab's standing order of open stories ----
+-- Tony: "a tab ... that lets me sort stories and then tasks (items) within story ... so I can sequence
+-- the order in which I need to address things on a given day." One running order (his choice): TodoRank,
+-- lowest first; a story with no rank sorts after the ranked ones, newest first. Items keep their own
+-- SortOrder (the checklist's Arrange).
+IF COL_LENGTH('dbo.DailyWorkEntry', 'TodoRank') IS NULL
+    ALTER TABLE dbo.DailyWorkEntry ADD TodoRank INT NULL;
+GO
+IF COL_LENGTH('dbo.DailyWorkEntry_LOG', 'TodoRank') IS NULL
+    ALTER TABLE dbo.DailyWorkEntry_LOG ADD TodoRank INT NULL;
+GO

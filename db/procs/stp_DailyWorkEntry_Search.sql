@@ -14,7 +14,8 @@ CREATE PROCEDURE dbo.stp_DailyWorkEntry_Search
     @prmTop          INT           = 500,
     @prmActivity     BIT           = 0,      -- Story 6934: 1 = the dates match the entry's day OR a note's day,
                                             -- and the newest activity comes first
-    @prmStatus       VARCHAR(10)   = NULL    -- Story 6936: 'open' | 'resolved' | NULL or 'all' = both
+    @prmStatus       VARCHAR(10)   = NULL,   -- Story 6936: 'open' | 'resolved' | NULL or 'all' = both
+    @prmSort         VARCHAR(10)   = NULL    -- Story 6947: 'todo' = the To Do order (TodoRank, then newest)
 AS
 
 /*
@@ -40,6 +41,7 @@ Date        Developer    Description
 2026-12-03  Felix        Story 6934: @prmActivity (a note's day counts too), link names, note counts.
 2026-12-04  Felix        Story 6936: @prmStatus (open / resolved); the story number (W-142, or 142) is
                          searched too; resolved and checklist counts returned.
+2026-12-04  Felix        Story 6947: @prmSort = 'todo' (the To Do tab's standing order); TodoRank returned.
 
 */
 
@@ -73,7 +75,7 @@ SELECT TOP (@top)
        v.DailyWorkEntryID, v.WorkDate, v.WorkDone, v.Title, v.StoryRef, v.TeamID, v.TeamName,
        v.DailyWorkKindID, v.KindName, v.MinutesSpent, v.IsFollowUp, v.NotesPreview, v.NotesCut,
        v.ContactList, v.LinkList, v.LinkNameList, v.NoteCount, v.LastNoteDate, v.LastActivity, v.CreatedBy, v.CreatedDate, v.ModifiedBy, v.ModifiedDate,
-       v.ResolvedDate, v.Resolution, v.ItemCount, v.ItemOpenCount
+       v.ResolvedDate, v.Resolution, v.ItemCount, v.ItemOpenCount, v.TodoRank
 FROM   dbo.vw_DailyWorkEntry v
 WHERE  (@num IS NOT NULL AND v.DailyWorkEntryID = @num)   -- Story 6936: a story number finds that story, whatever the filters
    OR  ((   ((@prmFromDate IS NULL OR v.WorkDate >= CAST(@prmFromDate AS DATETIME)) AND (@to IS NULL OR v.WorkDate < @to))
@@ -98,6 +100,7 @@ WHERE  (@num IS NOT NULL AND v.DailyWorkEntryID = @num)   -- Story 6936: a story
                                      WHERE i.DailyWorkEntryID = v.DailyWorkEntryID
                                        AND i.ItemTitle LIKE N'%' + REPLACE(REPLACE(REPLACE(w.Word, N'[', N'[[]'), N'%', N'[%]'), N'_', N'[_]') + N'%')))
 ORDER BY CASE WHEN v.DailyWorkEntryID = @num THEN 0 ELSE 1 END,
+         CASE WHEN @prmSort = 'todo' THEN ISNULL(v.TodoRank, 2147483647) ELSE 0 END,
          CASE WHEN ISNULL(@prmActivity, 0) = 1 THEN v.LastActivity ELSE v.WorkDate END DESC,
          v.WorkDate DESC, v.DailyWorkEntryID DESC
 

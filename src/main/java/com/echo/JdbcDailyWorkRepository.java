@@ -101,10 +101,10 @@ public class JdbcDailyWorkRepository implements DailyWorkRepository {
     public List<Entry> search(Filter f) {
         List<Map<String, Object>> rows = jdbc.queryForList(
             "EXEC dbo.stp_DailyWorkEntry_Search @prmFromDate=?, @prmToDate=?, @prmText=?, @prmContactID=?,"
-                + " @prmTeamID=?, @prmFollowUpOnly=?, @prmTop=?, @prmActivity=?, @prmStatus=?",
+                + " @prmTeamID=?, @prmFollowUpOnly=?, @prmTop=?, @prmActivity=?, @prmStatus=?, @prmSort=?",
             f.fromDate() == null ? null : Date.valueOf(f.fromDate()),
             f.toDate() == null ? null : Date.valueOf(f.toDate()),
-            f.text(), f.contactId(), f.teamId(), f.followUpOnly(), f.top(), f.activity(), f.status());
+            f.text(), f.contactId(), f.teamId(), f.followUpOnly(), f.top(), f.activity(), f.status(), f.sort());
         List<Entry> out = new ArrayList<>(rows.size());
         for (Map<String, Object> r : rows) out.add(entryOf(r));
         return out;
@@ -124,7 +124,7 @@ public class JdbcDailyWorkRepository implements DailyWorkRepository {
             e.kindId(), e.kindName(), e.minutesSpent(), e.followUp(), e.notes(), e.notesPreview(), e.notesCut(),
             e.contacts(), e.links(), e.createdBy(), e.createdDate(), e.modifiedBy(), e.modifiedDate(), e.title(),
             e.webLinks(), notes, e.noteCount(), e.lastActivity(), e.resolvedDate(), e.resolution(), e.itemCount(),
-            e.itemOpenCount(), listItems(List.of(id))));   // Story 6936: and its checklist
+            e.itemOpenCount(), listItems(List.of(id)), e.todoRank()));   // Story 6936: and its checklist
     }
 
     @Override
@@ -245,6 +245,18 @@ public class JdbcDailyWorkRepository implements DailyWorkRepository {
     }
 
     @Override
+    public int arrangeTodo(List<Integer> entryIds, String user) {   // Story 6947
+        String ids = entryIds == null ? "" : entryIds.stream().filter(x -> x != null).map(String::valueOf).collect(Collectors.joining(","));
+        try {
+            Map<String, Object> r = jdbc.queryForMap(
+                "EXEC dbo.stp_DailyWorkEntry_ArrangeTodo @prmEntryIDs=?, @prmUser=?", ids, user);
+            return intVal(r.get("Arranged"));
+        } catch (DataAccessException ex) {
+            throw SaveRefusedException.translate(ex);
+        }
+    }
+
+    @Override
     public int arrangeItems(int entryId, Integer parentId, List<Integer> itemIds, String user) {
         String ids = itemIds == null ? "" : itemIds.stream().filter(x -> x != null).map(String::valueOf).collect(Collectors.joining(","));
         try {
@@ -283,7 +295,8 @@ public class JdbcDailyWorkRepository implements DailyWorkRepository {
             null, intVal(r.get("NoteCount")),
             ts(r.get("LastActivity")) != null ? ts(r.get("LastActivity")) : ts(r.get("WorkDate")),
             ts(r.get("ResolvedDate")), strOrNull(r.get("Resolution")),   // Story 6936
-            intVal(r.get("ItemCount")), intVal(r.get("ItemOpenCount")), null);
+            intVal(r.get("ItemCount")), intVal(r.get("ItemOpenCount")), null,
+            intOrNull(r.get("TodoRank")));   // Story 6947
     }
 
     /** "12:Jill\t7:Ron" -> [(12, Jill), (7, Ron)]. A malformed item is skipped. */

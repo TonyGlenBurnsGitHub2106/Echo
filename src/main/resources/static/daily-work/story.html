@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
+    <title>Story &mdash; Echo</title>
+    <link rel="icon" href="data:,">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#1F2937">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Echo">
+    <link rel="apple-touch-icon" href="/icons/icon-192.png">
+    <!-- Story 6947: one Daily Work story on its own page. Tony (2026-12-04): "Everything needs to show pretty
+         separately ... on view and edit modal, can I have an option to open in its own page, with the same
+         content as the modal had and features, but with a breadcrumb you can click to get back?"
+         Tabs, one kind of thing each: Checklist, Notes, Links, Details. -->
+    <link rel="stylesheet" href="/picasso-base.css?v=6">
+    <link rel="stylesheet" href="/picasso-select.css?v=5">
+    <link rel="stylesheet" href="/contacts/entity-detail.css?v=23">
+    <link rel="stylesheet" href="/picasso-crumbs.css?v=2">
+    <link rel="stylesheet" href="daily-work.css?v=9">
+    <link rel="stylesheet" href="story.css?v=1">
+    <script src="/theme-concepts/theme-concepts-data.js?v=1"></script>
+    <script src="/theme-concepts/theme-concepts-more.js?v=1"></script>
+    <script src="/page-themes/page-themes.js?v=2"></script>
+</head>
+<body>
+<div class="dw-shell" data-testid="story-page">
+
+    <div class="ct-header" data-testid="story-header">
+        <div class="dw-titles">
+            <nav class="pcr" id="stCrumbs" data-testid="story-crumbs"></nav>
+            <h1 id="stTitle" data-testid="page-title">Story</h1>
+        </div>
+        <button type="button" id="btnPrint" data-testid="story-print">Print</button>
+    </div>
+
+    <!-- The story's own actions, then its tabs. -->
+    <div class="st-bar" data-testid="story-bar">
+        <div class="st-status" id="stStatus" data-testid="story-status"></div>
+        <div class="st-actions">
+            <button type="button" class="dw-act" id="btnStEdit" data-testid="story-edit"><span class="dw-act-ico">&#9998;</span>Edit</button>
+            <button type="button" class="dw-act dw-flag" id="btnStFlag" data-testid="story-flag"><span class="dw-act-ico">&#9872;</span>Follow up</button>
+            <button type="button" class="dw-act resolve" id="btnStResolve" data-testid="story-resolve"><span class="dw-act-ico">&#10003;</span>Resolve</button>
+        </div>
+    </div>
+    <div class="dw-tabs" role="tablist" aria-label="The story" data-testid="story-tabs">
+        <button type="button" role="tab" data-tab="checklist" data-testid="story-tab-checklist">Checklist</button>
+        <button type="button" role="tab" data-tab="notes" data-testid="story-tab-notes">Notes</button>
+        <button type="button" role="tab" data-tab="links" data-testid="story-tab-links">Links</button>
+        <button type="button" role="tab" data-tab="details" data-testid="story-tab-details">Details</button>
+    </div>
+
+    <div class="dw-body" id="dwBody" data-testid="story-body">
+        <div class="dw-wrap">
+            <section class="dw-card st-pane" data-pane="checklist" data-testid="story-pane-checklist">
+                <div class="dw-acts st-pane-acts" id="stChecklist"></div>
+            </section>
+            <section class="dw-card st-pane" data-pane="notes" data-testid="story-pane-notes" hidden>
+                <div class="st-pane-head">
+                    <span class="st-pane-name">Notes</span><span class="dw-sub" id="stNoteCount"></span>
+                    <span class="dw-spacer"></span>
+                    <button type="button" class="dw-btn primary" id="btnStNote" data-testid="story-add-note">+ Add note</button>
+                </div>
+                <div id="stNotes" class="st-pane-body"></div>
+            </section>
+            <section class="dw-card st-pane" data-pane="links" data-testid="story-pane-links" hidden>
+                <div class="st-pane-head">
+                    <span class="st-pane-name">Links</span><span class="dw-sub" id="stLinkCount"></span>
+                    <span class="dw-spacer"></span>
+                    <button type="button" class="dw-btn" id="btnStLinks" data-testid="story-edit-links">Edit links</button>
+                </div>
+                <div id="stLinks" class="st-pane-body"></div>
+            </section>
+            <section class="dw-card st-pane" data-pane="details" data-testid="story-pane-details" hidden>
+                <div class="st-pane-head">
+                    <span class="st-pane-name">Details</span>
+                    <span class="dw-spacer"></span>
+                    <button type="button" class="dw-btn" id="btnStEdit2" data-testid="story-edit-details">Edit</button>
+                </div>
+                <dl id="stDetails" class="st-details st-pane-body"></dl>
+            </section>
+        </div>
+    </div>
+    <div class="dw-status" id="statusBar" data-testid="story-statusbar">Echo | Daily Work | Story</div>
+</div>
+
+<div id="dwReport" hidden data-testid="story-report"></div>
+
+<script src="/picasso-utils.js?v=63"></script>
+<script src="/auth.js?v=37"></script>
+<script src="/picasso-view-state.js?v=4"></script>
+<script src="/picasso-select.js?v=5"></script>
+<script src="/picasso-crumbs.js?v=1"></script>
+<script src="daily-work-sheet.js?v=1"></script>
+<script src="daily-work-checklist.js?v=2"></script>
+<script src="daily-work-reports.js?v=1"></script>
+<script src="story.js?v=1"></script>
+</body>
+</html>

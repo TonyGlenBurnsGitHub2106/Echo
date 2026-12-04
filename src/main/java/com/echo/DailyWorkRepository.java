@@ -68,6 +68,9 @@ public interface DailyWorkRepository {
     /** Delete an item and its sub-items; returns how many went (0 = already gone). */
     int deleteItem(int id, LocalDate day, String user);
 
+    /** Story 6947: the To Do tab's standing order of stories; returns how many moved. */
+    int arrangeTodo(List<Integer> entryIds, String user);
+
     /** Put one level of a story's checklist in order; returns how many moved. */
     int arrangeItems(int entryId, Integer parentId, List<Integer> itemIds, String user);
 

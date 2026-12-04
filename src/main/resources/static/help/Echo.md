@@ -203,6 +203,9 @@ files it had written to `EchoFiles\trash`.
 are a different shape, so these are named apart and the drift tool never pairs them. The view
 `vw_DailyWorkEntry` folds contacts and links into one column each. Procedures: `stp_Team_List` /
 `_Save`, `stp_Contact_List` / `_Save`, `stp_DailyWorkKind_List` / `_Save` (find or create by name),
+Story 6947: `DailyWorkEntry.TodoRank` (the To Do order; `stp_DailyWorkEntry_ArrangeTodo`, `PUT /api/daily-work/entries/todo-order`,
+`GET /api/daily-work/entries?sort=todo`); page tabs; `daily-work/story.html` + `story.js` / `story.css` (a story's own page);
+`daily-work-todo.js`, `daily-work-reports.js` (every report is built in the page from the API).
 Story 6936: `DailyWorkItem` (the checklist; `ParentItemID` nests it, `StatusCode` open / done / skipped,
 `DoneNoteID` the note a tick wrote), `DailyWorkEntry.ResolvedDate` / `Resolution`, `DailyWorkNote.DailyWorkItemID`
 (a note on an item); procs `stp_DailyWorkItem_List` / `_Save` / `_SetStatus` / `_Delete` / `_Arrange`, the helpers
@@ -481,6 +484,24 @@ many days. It has a number (**W-142**), a title, the notes you add as it goes (e
 the people, its web links, and, when it needs one, a **checklist** of items with sub-items. When it is
 finished you **resolve** it. (Stories 6852, 6933, 6934 and 6936.)
 
+**The tabs** (since 12/04/2026, Story 6947): **To Do**, **Stories**, **Days** and **Reports**. Only the
+tab you chose is on the page; Echo remembers it.
+
+- **To Do** is your to do list: every open story in the order you will do it, numbered, with only what is
+  still open on its checklist underneath. Tick items right there. **Arrange** puts the stories in a new
+  order: tap it, drag a story by its grip, tap **Done arranging**. The order stays from day to day until you
+  change it; a new story joins at the bottom. The items inside a story keep their checklist's order (use the
+  checklist's own **Arrange**). A story with nothing left on its checklist offers **Resolve**.
+- **Stories** and **Days** are the lists below, with their filters under **Filters** in the header.
+- **Reports**: see *Daily Work reports* below.
+
+**A story's own page.** Every story opens on a page of its own: **Open** on its toolbar, **Open** on its
+View sheet, **Open in its own page** on the story form, or its title on the To Do tab. The way back is over
+the title (Echo > Daily Work). The page has the story's status and **Edit**, **Follow up** and **Resolve**,
+then a tab for each kind of thing: **Checklist** (with **+ Add item**, and **+ Sub-item** on each item),
+**Notes** (newest first, **+ Add note**), **Links** and **Details**. Edit opens the same story form and
+comes back to the page when you Save or Cancel. **Print** prints the whole story.
+
 **Log work.** The quickest way in: tap **+ Log work**, pick the story (type a few letters or its number
 to find it), or type a new title and tap **+ Add new story**, then say what you did and **Save**. It is
 a note on that story, dated today (change the day if it was another one).
@@ -516,7 +537,8 @@ and takes the story's notes and links with it).
 solution: a story holds its own list of items, and an item can hold sub-items, as a Solutions project
 does.
 
-- **Item** on a story adds an item; the **+** at the end of an item's row adds a sub-item under it.
+- **Item** on a story (or **+ Add item** on its checklist) adds an item; **+ Sub-item** at the end of an
+  item's row adds a sub-item under it. The checklist shows in the Stories and Days views alike.
   Each opens a small window with the item and, if you like, the day it is due.
 - **Tick** an item's circle when it is done. Echo writes **Done: <the item>** on the story for today, so
   the Days view shows it as work done that day. Untick it and that line goes again.
@@ -535,6 +557,23 @@ does.
 **Resolve** on a story closes it: one tap, with an optional line on how it ended ("handed to QA"). It
 leaves the Open list and shows a green tick and the line. **Reopen** puts it back.
 
+**Daily Work reports** (the Reports tab, Story 6947). Pick a report, fill in what it asks, and tap **Show it
+here** to read it in the tab, or **Print or display** for the Print menu (print it, display it as a PDF, or
+download it). The reports:
+
+- **A day: what I did** and **A week: what I did** (Monday to Sunday of the week the date falls in), and
+  **Any dates: what I did**: day by day, each story with that day's notes and ticks.
+- **A day: what is not done**, **A week: what is not done**, **Any dates: what is not done**: the open
+  stories you worked on then, each with the checklist items still open.
+- **My To Do list**: the To Do tab on paper.
+- **By person** and **By team**: every open story for them, or all of them (optionally within dates).
+- **One story**: everything on it.
+- **Items with a due day**: open checklist items with a due day, soonest and late first.
+- **Resolved between dates**: what got finished.
+- **Follow-ups**, and **Time spent** (the minutes on stories started between the dates, by day, with a total).
+
+Echo remembers the last report you chose. On the To Do tab, the header's **Print** prints the To Do list.
+
 **The filters** are in the header's roll-up: tap **Filters** to show or hide them. Rolled up, the
 header still says what is showing (for example "Days | Week of 11/30/2026 to 12/06/2026").
 
@@ -550,7 +589,9 @@ header still says what is showing (for example "Days | Week of 11/30/2026 to 12/
   or has a note dated there.
 - **Search** finds a story by its **number** (W-142, or just 142: that story shows whatever the other
   filters say), or by words in the title, what you did, a checklist item, the Jira key, a person, a
-  team, a kind or a link (every word must match; the notes are not searched). **Follow-ups only** shows just the flagged ones.
+  team, a kind or a link (every word must match; the notes are not searched).
+- **Clear filters** puts them back: open stories, this week, no search, no follow-up filter. Every control
+  in the row is the same height, so the labels line up. **Follow-ups only** shows just the flagged ones.
 
 **Each story rolls up** to its title (a story with no title shows the first line of what you did), with
 the day of its last activity (Stories) or its time or "note" (Days), and how many notes it has. Tap it

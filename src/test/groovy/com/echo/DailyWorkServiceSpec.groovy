@@ -11,6 +11,7 @@ import com.echo.DailyWorkModels.Contact
 import com.echo.DailyWorkModels.Entry
 import com.echo.DailyWorkModels.EntryDraft
 import com.echo.DailyWorkModels.Filter
+import com.echo.DailyWorkModels.TodoOrder
 import com.echo.DailyWorkModels.Item
 import com.echo.DailyWorkModels.ItemDraft
 import com.echo.DailyWorkModels.ItemOrder
@@ -1635,6 +1636,54 @@ class DailyWorkServiceSpec extends EchoSpockBaseSpec {
     }
 
     // ---- arrangeItems (Story 6936) -------------------------------------------------------------
+
+    // ---- Story 6947: the To Do order and the todo sort --------------------------------------------
+
+    def "arrangeTodo should drop junk and repeats, keep the order and pass the writer"() {
+
+        when:
+        int got = service.arrangeTodo(new TodoOrder([7, null, 3, 7, 0, -2, 9]), 'tony')
+
+        then:
+        1 * repo.arrangeTodo([7, 3, 9], 'tony') >> 3
+        got == 3
+    }
+
+    @Unroll
+    def "arrangeTodo should refuse '#message' and never reach the repository when #scenario"() {
+
+        when:
+        service.arrangeTodo(order, 'tony')
+
+        then:
+        IllegalArgumentException ex = thrown()
+        ex.message == message
+        0 * repo._
+
+        where:
+        scenario               | order                                  || message
+        'there is no body'     | null                                   || 'entryIds is required'
+        'the ids are null'     | new TodoOrder(null)                    || 'entryIds is required'
+        'the ids are all junk' | new TodoOrder([0, -1, null])           || 'entryIds is required'
+        'there are too many'   | new TodoOrder((1..2001).toList())      || 'Arrange up to 2000 stories at a time.'
+    }
+
+    @Unroll
+    def "search should pass sort #expected to the repository when the sort is #scenario"() {
+
+        when:
+        service.search(new Filter(null, null, null, null, null, false, 50, false, null, value))
+
+        then:
+        1 * repo.search({ it.sort() == expected }) >> []
+
+        where:
+        scenario     | value    || expected
+        'todo'       | 'todo'   || 'todo'
+        'TODO'       | ' TODO ' || 'todo'
+        'anything'   | 'newest' || null
+        'null'       | null     || null
+    }
 
     def "arrangeItems should pass the parent, the ids in order and the writer and answer the count"() {
 

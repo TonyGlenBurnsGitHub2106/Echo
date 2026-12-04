@@ -4,6 +4,7 @@ import com.echo.DailyWorkModels.Contact;
 import com.echo.DailyWorkModels.Entry;
 import com.echo.DailyWorkModels.EntryDraft;
 import com.echo.DailyWorkModels.Filter;
+import com.echo.DailyWorkModels.TodoOrder;
 import com.echo.DailyWorkModels.ItemOrder;
 import com.echo.DailyWorkModels.ItemStatus;
 import com.echo.DailyWorkModels.ItemDraft;
@@ -76,7 +77,8 @@ public class DailyWorkService {
         if (status != null && !status.equals("open") && !status.equals("resolved"))
             throw new IllegalArgumentException("status is open, resolved or all");
         return repo.search(new Filter(f.fromDate(), f.toDate(), text == null || text.isEmpty() ? null : text,
-            positiveOrNull(f.contactId()), positiveOrNull(f.teamId()), f.followUpOnly(), top, f.activity(), status));
+            positiveOrNull(f.contactId()), positiveOrNull(f.teamId()), f.followUpOnly(), top, f.activity(), status,
+            "todo".equalsIgnoreCase(f.sort() == null ? "" : f.sort().trim()) ? "todo" : null));   // Story 6947
     }
 
     /**
@@ -227,6 +229,15 @@ public class DailyWorkService {
     /** Delete an item and its sub-items. False when it was already gone. */
     public boolean deleteItem(int itemId, LocalDate day, String user) {
         return itemId > 0 && repo.deleteItem(itemId, day, user) > 0;
+    }
+
+    /** Story 6947: the To Do tab's standing order (up to 2000 stories). */
+    public int arrangeTodo(TodoOrder o, String user) {
+        List<Integer> ids = o == null || o.entryIds() == null ? List.of()
+            : new ArrayList<>(new LinkedHashSet<>(o.entryIds().stream().filter(x -> x != null && x > 0).toList()));
+        if (ids.isEmpty()) throw new IllegalArgumentException("entryIds is required");
+        if (ids.size() > 2000) throw new IllegalArgumentException("Arrange up to 2000 stories at a time.");
+        return repo.arrangeTodo(ids, user);
     }
 
     /** Put one level of a story's checklist in order. */

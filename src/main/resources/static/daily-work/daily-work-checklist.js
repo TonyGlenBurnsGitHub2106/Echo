@@ -64,8 +64,8 @@
             ' data-testid="dw-item-tick" title="' + H.esc(tip) + '" aria-label="' + H.esc(tip) + '">' + sym + '</button>';
     }
 
-    function rowHtml(entryId, i, foldedIds) {
-        var kids = kidsOf(entryId, i.id);
+    function rowHtml(entryId, i, foldedIds, onlyOpen) {
+        var kids = kidsOf(entryId, i.id).filter(function (k) { return !onlyOpen || k.status === 'open'; });
         var isFolded = kids.length && foldedIds.indexOf(String(i.id)) >= 0;
         var due = i.dueDate ? '<span class="dw-ci-due' + (i.status === 'open' && i.dueDate < H.today() ? ' late' : '') +
             '" title="Due">' + H.esc(H.shortDay(i.dueDate)) + '</span>' : '';
@@ -82,32 +82,40 @@
                 '<a class="dw-ci-title" data-cl="open" data-item="' + i.id + '" data-testid="dw-item-title">' + H.esc(i.title) + '</a>' +
                 (kids.length ? '<span class="dw-ci-count">' + doneKids + '/' + kids.length + '</span>' : '') +
                 due + notes +
+                // Story 6947 (Tony: "I cannot imagine how I would add a sub item"): the button says so.
                 '<button type="button" class="dw-ci-sub" data-cl="sub" data-item="' + i.id + '" data-testid="dw-item-add-sub"' +
-                    ' title="Add a sub-item under it" aria-label="Add a sub-item">+</button>' +
+                    ' title="Add a sub-item under ' + H.esc(i.title) + '">+ Sub-item</button>' +
             '</div>' +
             (kids.length ? '<div class="dw-ci-kids" data-parent="' + i.id + '">' +
-                kids.map(function (k) { return rowHtml(entryId, k, foldedIds); }).join('') + '</div>' : '') +
+                kids.map(function (k) { return rowHtml(entryId, k, foldedIds, onlyOpen); }).join('') + '</div>' : '') +
         '</div>';
     }
 
-    /** The checklist block for a story card ('' when the story has no items: + Item is in the card's actions). */
-    function html(entry) {
+    /**
+     * The checklist block for a story. o.always = draw it even with no items (the story page);
+     * o.onlyOpen = only what is still open (the To Do tab); o.title = the heading ('Checklist').
+     * Story 6947: the heading carries + Add item, so adding is where the list is.
+     */
+    function html(entry, o) {
+        o = o || {};
         var all = itemsOf(entry.id);
-        if (!all.length) return '';
+        if (!all.length && !o.always) return '';
         var c = counts(entry.id);
         var f = folded();
         var arranging = !!mArranging[entry.id];
+        var shown = kidsOf(entry.id, null).filter(function (i) { return !o.onlyOpen || i.status === 'open'; });
         return '<div class="dw-cl' + (arranging ? ' arranging' : '') + '" data-entry="' + entry.id + '" data-testid="dw-checklist">' +
             '<div class="dw-cl-head">' +
-                '<span class="dw-cl-name">Checklist</span>' +
-                '<span class="dw-sub" data-testid="dw-checklist-count">' + c.closed + ' of ' + c.total + ' done</span>' +
+                '<span class="dw-cl-name">' + H.esc(o.title || 'Checklist') + '</span>' +
+                '<span class="dw-sub" data-testid="dw-checklist-count">' + (c.total ? c.closed + ' of ' + c.total + ' done' : 'no items yet') + '</span>' +
                 '<span class="dw-spacer"></span>' +
+                '<button type="button" class="dw-btn dw-cl-btn add" data-cl="add-item" data-entry="' + entry.id + '" data-testid="dw-checklist-add">+ Add item</button>' +
                 (all.length > 1 ? '<button type="button" class="dw-btn dw-cl-btn' + (arranging ? ' on' : '') + '" data-cl="arrange" data-testid="dw-checklist-arrange"' +
                     ' aria-pressed="' + (arranging ? 'true' : 'false') + '" title="' + (arranging ? 'Done arranging' : 'Arrange the items') + '">&#8645; ' +
                     (arranging ? 'Done' : 'Arrange') + '</button>' : '') +
             '</div>' +
             '<div class="dw-ci-kids" data-parent="">' +
-                kidsOf(entry.id, null).map(function (i) { return rowHtml(entry.id, i, f); }).join('') +
+                shown.map(function (i) { return rowHtml(entry.id, i, f, o.onlyOpen); }).join('') +
             '</div>' +
         '</div>';
     }
@@ -285,7 +293,7 @@
     /** One delegated listener on the list. Returns true when the click was the checklist's. */
     function handleClick(e) {
         var t = e.target.closest('[data-cl]');
-        if (!t || !t.closest('.dw-cl, .dw-acts')) return false;
+        if (!t || !t.closest('.dw-cl, .dw-acts, .dw-tabtools')) return false;
         var what = t.getAttribute('data-cl');
         var id = +t.getAttribute('data-item');
         if (what === 'tick') tick(id);

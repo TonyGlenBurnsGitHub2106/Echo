@@ -42,6 +42,7 @@
     var mLoadSeq = 0;
     var mEditing = false;
     var mBaseline = '';
+    var mBackToStory = 0;        // Story 6947: after Save or Cancel, go back to this story's own page
 
     function $(id) { return document.getElementById(id); }
     function esc(s) {
@@ -529,6 +530,7 @@
         paintNotes();
         paintLinks();
         $('dwFormTitle').textContent = 'New story';
+        $('btnFormOpen').hidden = true;
         $('dwFormSub').textContent = '';
         $('btnDelete').hidden = true;
         paintWhenHint();
@@ -568,6 +570,8 @@
         paintNotes();
         paintLinks();
         $('dwFormTitle').textContent = 'Edit story ' + numberOf(e);
+        $('btnFormOpen').hidden = false;
+        $('btnFormOpen').setAttribute('data-id', String(e.id));
         $('dwFormSub').textContent = when ? 'started ' + dayLabel(when) + ' ' + clock(when) : '';
         $('btnDelete').hidden = false;
         paintWhenHint();
@@ -623,6 +627,7 @@
         await loadLookups();
         resetForm();
         setEditing(false);
+        if (mBackToStory) { window.location.href = '/daily-work/story.html?id=' + mBackToStory; return; }   // Story 6947
         await loadList(r.data && r.data.id);
     }
 
@@ -636,6 +641,7 @@
         }
         resetForm();
         setEditing(false);
+        if (mBackToStory) { window.location.href = '/daily-work/story.html?id=' + mBackToStory; return; }   // Story 6947
         $('btnAddNew').focus();
     }
 
@@ -665,7 +671,17 @@
             var on = b.getAttribute('data-view') === v;
             b.classList.toggle('on', on);
             b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            b.setAttribute('aria-selected', on ? 'true' : 'false');
         });
+        // Story 6947: only the chosen tab is on the page. Stories and Days share the list and the filters.
+        var list = v === 'stories' || v === 'days';
+        $('dwListCard').hidden = !list;
+        $('dwTodoCard').hidden = v !== 'todo';
+        $('dwReportsCard').hidden = v !== 'reports';
+        $('btnTools').hidden = !list;
+        if (!list) $('dwHeadTools').hidden = true;
+        else $('dwHeadTools').hidden = false;
+        document.body.setAttribute('data-dw-tab', v);
     }
 
     function status() {
@@ -720,6 +736,26 @@
         loadList();
     }
 
+    /** Story 6947: Clear filters -- back to open stories, this week, no search, no follow-up filter. */
+    function clearFilters() {
+        setStatus('open');
+        $('fldRange').value = 'week';
+        refreshSelect($('fldRange'));
+        $('fldAnchor').value = isoDay(new Date());
+        $('fldSearch').value = '';
+        $('chkFollowUp').checked = false;
+        vsSet(KEY_FOLLOW, '0');
+        rememberFilters();
+        loadList();
+    }
+
+    var todoHost = {
+        esc: esc,
+        fail: fail,
+        resolve: function (id) { resolveEntry(id); },
+        logWork: function () { logWork(); }
+    };
+
     function rememberFilters() {
         vsSet(KEY_RANGE, $('fldRange').value);
         vsSet(KEY_ANCHOR, $('fldAnchor').value || '');
@@ -730,6 +766,9 @@
     // ---- the list -------------------------------------------------------------------------
 
     async function loadList(flashId) {
+        // Story 6947: the To Do and Reports tabs draw themselves.
+        if (view() === 'todo') { $('statusBar').textContent = 'Echo | Daily Work | To Do'; return window.DWTodo.load(todoHost); }
+        if (view() === 'reports') { $('statusBar').textContent = 'Echo | Daily Work | Reports'; return window.DWReports.mount($('dwReports')); }
         paintFilters();
         var f = filterNow();
         var qs = ['activity=true'];
@@ -763,7 +802,7 @@
         // Story 6936: the checklists of the stories on the list (the Stories view shows them).
         var items = [];
         var withItems = entries.filter(function (e) { return e.itemCount > 0; });
-        if (f.view === 'stories' && withItems.length) {
+        if (withItems.length) {
             var ri = await window.LWAuth.apiGet('/api/daily-work/items?' + withItems.map(function (e) { return 'entryIds=' + e.id; }).join('&'));
             if (seq !== mLoadSeq) return;
             if (ri && ri.ok && Array.isArray(ri.data)) items = ri.data;
@@ -845,7 +884,8 @@
 
     function notesHtml(list, showDay) {
         if (!list || !list.length) return '';
-        return '<div class="dw-timeline" data-testid="dw-entry-notes">' + list.map(function (n) {
+        return '<div class="dw-part-head">Notes <span class="dw-sub">(' + list.length + ')</span></div>' +
+            '<div class="dw-timeline" data-testid="dw-entry-notes">' + list.map(function (n) {
             return '<div class="dw-tnote" data-testid="dw-entry-note">' +
                 (showDay ? '<div class="dw-tday">' + esc(shortDay(n.noteDate)) + '</div>' : '') +
                 '<div class="dw-ttext' + (isDoneNote(n) ? ' done' : '') + '">' +
@@ -895,6 +935,7 @@
                             '<span class="dw-act-ico">' + (e.followUp ? '&#9873;' : '&#9872;') + '</span>Follow up</button>' +
                     '</div>' +
                     '<div class="dw-acts-own">' +
+                        '<a class="dw-act" href="/daily-work/story.html?id=' + e.id + '" data-testid="dw-entry-open" title="Open the story on its own page"><span class="dw-act-ico">&#128196;</span>Open</a>' +
                         '<button type="button" class="dw-act" data-view-entry="' + e.id + '" data-testid="dw-entry-view"><span class="dw-act-ico">&#128065;</span>View</button>' +
                         '<button type="button" class="dw-act" data-edit="' + e.id + '" data-testid="dw-entry-edit"><span class="dw-act-ico">&#9998;</span>Edit</button>' +
                         (isResolved(e)
@@ -922,7 +963,7 @@
                 ? '<div class="dw-started">Started this day</div>' +
                   (e.workDone ? '<div class="dw-what" data-testid="dw-entry-what">' + esc(e.workDone) + '</div>' : '')
                 : '<div class="dw-started">Started ' + (d ? esc(shortDay(isoDay(d))) : '') + '</div>') +
-            metaHtml(e) + linksHtml(e) + notesHtml(it.notes, false);
+            metaHtml(e) + linksHtml(e) + window.DWChecklist.html(e) + notesHtml(it.notes, false);
         var side = it.started && d ? esc(clock(d)) : 'note';
         var badge = it.notes.length ? it.notes.length + (it.notes.length === 1 ? ' note' : ' notes') : '';
         return cardHtml(e, key, side, body, opened.indexOf(key) >= 0, badge);
@@ -935,7 +976,8 @@
         $('dwCount').textContent = n ? '(' + n + (n === 1 ? ' story' : ' stories') + ')' : '';
         if (!n) {
             $('dwList').innerHTML = '<div class="dw-empty" data-testid="dw-empty">' +
-                (f.q || f.followUp ? 'Nothing matches.' : 'Nothing logged for ' + esc(f.span.label) + '.') + '</div>';
+                (f.q || f.followUp ? 'Nothing matches.' : (f.queue ? 'No open stories. + Log work or + Add new starts one.'
+                    : 'Nothing logged for ' + esc(f.span.label) + '.')) + '</div>';
             $('statusBar').textContent = 'Echo | Daily Work';
             paintFoldAll();
             return;
@@ -1096,7 +1138,8 @@
                 { label: 'Minutes spent', value: e.minutesSpent == null ? '' : String(e.minutesSpent) },
                 { label: 'Needs a follow-up', type: 'checkbox', value: !!e.followUp }
             ],
-            onEdit: function () { startEdit(e.id); }
+            onEdit: function () { startEdit(e.id); },
+            onOpen: function () { window.location.href = '/daily-work/story.html?id=' + e.id; }   // Story 6947
         });
     }
 
@@ -1139,8 +1182,7 @@
 
     /** Resolve: one tap, with an optional line on how it ended (Tony, 2026-12-04). */
     function resolveEntry(id) {
-        var e = entryById(id);
-        if (!e) return;
+        var e = entryById(id) || { id: id, itemOpenCount: 0 };   // Story 6947: the To Do tab and the story page have no list row
         var open = e.itemOpenCount || 0;
         window.DWSheet.open({
             badge: 'Resolve',
@@ -1288,6 +1330,21 @@
     }
 
     function printReport() {
+        if (view() === 'todo' || view() === 'reports') {   // Story 6947
+            var kind = view() === 'todo' ? 'todo' : null;
+            if (kind) {
+                var k = window.DWReports.KINDS.filter(function (x) { return x.key === 'todo'; })[0];
+                k.run(k, {}).then(function (html) {
+                    $('dwReport').innerHTML = html;
+                    window.Picasso.printThisPage({ selector: '#dwReport', title: 'Daily Work - To Do' });
+                });
+                return;
+            }
+            if (!window.DWReports.lastHtml()) { window.Picasso.message('Make a report first: pick one and tap Show it here.', { title: 'Reports' }); return; }
+            $('dwReport').innerHTML = window.DWReports.lastHtml();
+            window.Picasso.printThisPage({ selector: '#dwReport', title: 'Daily Work - report' });
+            return;
+        }
         $('dwReport').innerHTML = reportHtml();
         window.Picasso.printThisPage({ selector: '#dwReport', title: 'Daily Work - ' + filterNow().span.label });
     }
@@ -1303,6 +1360,15 @@
         });
         $('btnClear').addEventListener('click', cancelEdit);
         $('btnFormX').addEventListener('click', cancelEdit);
+        // Story 6947: Open in its own page -- asks first when something was typed, like Cancel.
+        $('btnFormOpen').addEventListener('click', async function () {
+            var id = +$('btnFormOpen').getAttribute('data-id');
+            if (hasTyping()) {
+                var ok = await window.Picasso.yesNo('Leave without saving? The changes you made are not saved.', { title: 'Open the story' });
+                if (!ok) return;
+            }
+            window.location.href = '/daily-work/story.html?id=' + id;
+        });
         $('btnAddNew').addEventListener('click', function (e) { e.stopPropagation(); addNew(); });
         $('btnDelete').addEventListener('click', deleteEntry);
         $('btnPrint').addEventListener('click', function (e) { e.preventDefault(); printReport(); });
@@ -1376,7 +1442,9 @@
         $('fldRange').value = savedRange && RANGE_NAMES[savedRange] ? savedRange : 'week';
         var savedAnchor = vsGet(KEY_ANCHOR);
         $('fldAnchor').value = savedAnchor && parseLocal(savedAnchor) ? savedAnchor : isoDay(new Date());
-        setView(vsGet(KEY_VIEW) === 'days' ? 'days' : 'stories');
+        var savedView = vsGet(KEY_VIEW);
+        setView(savedView === 'days' || savedView === 'todo' || savedView === 'reports' ? savedView : 'stories');
+        $('btnClearFilters').addEventListener('click', clearFilters);
         var savedStatus = vsGet(KEY_STATUS);
         setStatus(savedStatus === 'resolved' || savedStatus === 'all' ? savedStatus : 'open');
         Array.prototype.forEach.call(document.querySelectorAll('[data-status]'), function (b) {
@@ -1458,6 +1526,14 @@
         resetForm();
         setEditing(false);
         await loadList();
+        // Story 6947: the story page's Edit comes here as ?edit=<id>&back=story.
+        var qs = new URLSearchParams(window.location.search);
+        var editId = +(qs.get('edit') || 0);
+        if (editId > 0) {
+            mBackToStory = qs.get('back') === 'story' ? editId : 0;
+            await startEdit(editId);
+            return;
+        }
         $('btnAddNew').focus();
     })();
 })();

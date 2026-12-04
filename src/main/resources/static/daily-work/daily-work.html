@@ -19,11 +19,11 @@
     <link rel="stylesheet" href="/picasso-select.css?v=5">
     <link rel="stylesheet" href="/contacts/entity-detail.css?v=23">
     <link rel="stylesheet" href="/picasso-crumbs.css?v=2">
-    <link rel="stylesheet" href="daily-work.css?v=8">
+    <link rel="stylesheet" href="daily-work.css?v=9">
     <!-- Story 6946: Page Themes, worn from the icon band's palette (after this page's stylesheets). -->
     <script src="/theme-concepts/theme-concepts-data.js?v=1"></script>
     <script src="/theme-concepts/theme-concepts-more.js?v=1"></script>
-    <script src="/page-themes/page-themes.js?v=1"></script>
+    <script src="/page-themes/page-themes.js?v=2"></script>
 </head>
 <body>
 <div class="dw-shell" data-testid="daily-work-page">
@@ -42,16 +42,18 @@
         <button type="button" id="btnPrint" data-testid="daily-work-print">Print</button>
     </div>
 
+    <!-- Story 6947: Daily Work's tabs (Tony: "We can have many tabs if we need to"). Only the chosen tab is on
+         the page; Stories and Days have their filters in the header's roll-up. -->
+    <div class="dw-tabs" role="tablist" aria-label="Daily Work" data-testid="dw-tabs">
+        <button type="button" role="tab" data-view="todo" data-testid="dw-view-todo" title="Your open stories in the order you will do them, with what is left on each">To Do</button>
+        <button type="button" role="tab" data-view="stories" data-testid="dw-view-stories" title="One card per story, with all its notes">Stories</button>
+        <button type="button" role="tab" data-view="days" data-testid="dw-view-days" title="What I did each day: the stories started and the notes written that day">Days</button>
+        <button type="button" role="tab" data-view="reports" data-testid="dw-view-reports" title="Print or display a day, a week, what is not done, a person, a story ...">Reports</button>
+    </div>
+
     <!-- The header's roll-up: what the list shows, and what Print prints. -->
     <div class="dw-headtools" id="dwHeadTools" data-testid="dw-head-tools">
         <div class="dw-headtools-in">
-            <div class="dw-fld">
-                <label>View</label>
-                <div class="dw-seg" role="group" aria-label="View">
-                    <button type="button" data-view="stories" data-testid="dw-view-stories" title="One card per story, with all its notes">Stories</button>
-                    <button type="button" data-view="days" data-testid="dw-view-days" title="What I did each day: the stories started and the notes written that day">Days</button>
-                </div>
-            </div>
             <!-- Story 6936: open stories are the work queue (every one, whatever the dates); resolved and all follow When. -->
             <div class="dw-fld" id="dwStatusFld" data-testid="dw-status-field">
                 <label>Stories</label>
@@ -89,6 +91,8 @@
                        placeholder="A story number (W-142), or words in a title, a checklist item, a Jira key, a person, a team, a link">
             </div>
             <label class="dw-check"><input type="checkbox" id="chkFollowUp" data-testid="dw-follow-up-only"> Follow-ups only</label>
+            <!-- Story 6947: Tony, "We need a way to clear filters!!!" -->
+            <button type="button" class="dw-btn dw-clear-filters" id="btnClearFilters" data-testid="dw-clear-filters" title="Back to open stories, this week, no search">Clear filters</button>
         </div>
     </div>
 
@@ -106,6 +110,8 @@
                     <span id="dwFormTitle">New story</span>
                     <span class="dw-sub" id="dwFormSub"></span>
                     <span class="dw-spacer"></span>
+                    <!-- Story 6947: the same story on its own page, with a way back -->
+                    <button type="button" class="dw-btn dw-form-open" id="btnFormOpen" data-testid="dw-form-open" hidden title="Open the story on its own page">Open in its own page</button>
                     <button type="button" class="dw-nm-x" id="btnFormX" data-testid="dw-form-x" title="Cancel" aria-label="Cancel">&times;</button>
                 </h2>
                 <div class="dw-fm-scroll">
@@ -201,6 +207,25 @@
             </section>
             </div>
 
+            <!-- Story 6947: the To Do tab -- open stories in one standing order, the items left under each. -->
+            <section class="dw-card" id="dwTodoCard" data-testid="dw-todo-card" hidden>
+                <h2 class="dw-todo-head">
+                    <span>To Do</span>
+                    <span class="dw-sub" id="dwTodoCount" data-testid="dw-todo-count"></span>
+                    <button type="button" class="dw-btn primary dw-add" id="btnTodoLog" data-testid="dw-todo-log-work">+ Log work</button>
+                    <button type="button" class="dw-btn dw-add" id="btnTodoArrange" data-testid="dw-todo-arrange" title="Put the stories in the order you will do them">&#8645; Arrange</button>
+                </h2>
+                <div class="dw-fold-body">
+                    <div id="dwTodo" data-testid="dw-todo"><div class="dw-empty">Loading&hellip;</div></div>
+                </div>
+            </section>
+
+            <!-- Story 6947: the Reports tab. -->
+            <section class="dw-card" id="dwReportsCard" data-testid="dw-reports-card" hidden>
+                <h2><span>Reports</span></h2>
+                <div class="dw-fold-body" id="dwReports"></div>
+            </section>
+
             <!-- The list: Stories (one card per story) or Days (what I did each day). -->
             <section class="dw-card" id="dwListCard" data-testid="dw-list-card">
                 <h2 class="dw-fold-head" data-fold="list" data-testid="dw-list-head">
@@ -232,7 +257,9 @@
 <script src="/contacts/entity-detail-echo.js?v=2"></script>
 <script src="/picasso-crumbs.js?v=1"></script>
 <script src="daily-work-sheet.js?v=1"></script>
-<script src="daily-work-checklist.js?v=1"></script>
-<script src="daily-work.js?v=7"></script>
+<script src="daily-work-checklist.js?v=2"></script>
+<script src="daily-work-reports.js?v=1"></script>
+<script src="daily-work-todo.js?v=1"></script>
+<script src="daily-work.js?v=8"></script>
 </body>
 </html>

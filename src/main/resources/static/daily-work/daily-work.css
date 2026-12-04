@@ -271,3 +271,64 @@ html, body { margin: 0; height: 100%; background: #F3F4F6; font-family: "Segoe U
     .dw-card > h2 { flex-wrap: wrap; row-gap: 6px; }
     .dw-card > h2 .dw-add { white-space: nowrap; padding: 6px 10px; font-size: 13px; }
 }
+/* Story 6947: the checklist's own + Add item, and a labeled + Sub-item. */
+.dw-cl-btn.add { background: #1F4E8C; border-color: #1F4E8C; color: #fff; }
+.dw-ci-sub { flex: 0 0 auto; width: auto; height: 26px; padding: 0 9px; font-size: 12px; font-weight: 600; border-radius: 13px; color: #1F4E8C; }
+.dw-ci-sub:hover { background: #EEF3FA; }
+
+/* ---- Story 6947: tabs, the To Do tab, Reports, Clear filters, one height for the filter row ---- */
+.dw-tabs { flex: 0 0 auto; display: flex; gap: 2px; padding: 0 12px; background: #fff; border-bottom: 1px solid #D9DCE3; overflow-x: auto; }
+.dw-tabs button { border: 0; border-bottom: 3px solid transparent; background: transparent; color: #4B5563; font: inherit; font-size: 14.5px;
+                  font-weight: 600; padding: 10px 16px 8px; cursor: pointer; white-space: nowrap; }
+.dw-tabs button:hover { color: #111827; background: #F5F7FA; }
+.dw-tabs button.on { color: #1F4E8C; border-bottom-color: #1F4E8C; }
+.dw-card[hidden], .dw-headtools[hidden] { display: none; }
+
+/* The filter row: every control the same height, so the labels line up (Tony: the arrows were smaller). */
+.dw-headtools-in { align-items: flex-end; }
+.dw-headtools-in .dw-fld { margin-bottom: 10px; }
+.dw-headtools-in .dw-seg button, .dw-headtools-in input[type="date"], .dw-headtools-in input[type="search"],
+.dw-headtools-in .ps-select, .dw-headtools-in .dw-step, .dw-headtools-in .dw-clear-filters { height: 36px; box-sizing: border-box; }
+.dw-headtools-in .dw-seg button { padding-top: 0; padding-bottom: 0; }
+.dw-headtools-in .dw-step { width: 36px; padding: 0; font-size: 18px; display: inline-flex; align-items: center; justify-content: center; }
+.dw-headtools-in .dw-check { height: 36px; margin-bottom: 10px; }
+.dw-clear-filters { margin-bottom: 10px; white-space: nowrap; }
+
+/* A heading for each part of a story card, so every part shows separately. */
+.dw-part-head { margin: 10px 0 4px; font-size: 12px; font-weight: 700; color: #4B5563; text-transform: uppercase; letter-spacing: .4px; }
+.dw-form-open { padding: 5px 10px; font-size: 13px; white-space: nowrap; }
+
+/* The To Do tab */
+.dw-todo-head { margin: 0; padding: 10px 14px; font-size: 13pt; font-weight: 650; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dw-todo-head .dw-add.on { background: #1F4E8C; border-color: #1F4E8C; color: #fff; }
+.dw-td { border: 1px solid #E5E7EB; border-radius: 8px; margin: 0 0 10px; background: #fff; }
+.dw-td.follow { border-left: 3px solid #D97706; }
+.dw-td.dragging { box-shadow: 0 4px 14px rgba(0,0,0,.18); background: #F5F8FF; }
+.dw-td-head { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid #F0F1F4; }
+.dw-td-grip { display: none; color: #9CA3AF; cursor: grab; letter-spacing: -3px; padding: 0 4px; touch-action: none; user-select: none; font-size: 16px; }
+#dwTodo.arranging .dw-td-grip { display: inline-block; }
+#dwTodo.arranging .dw-td-body { display: none; }
+.dw-td-rank { flex: 0 0 auto; min-width: 26px; height: 26px; border-radius: 13px; background: #1F4E8C; color: #fff; font-weight: 700;
+              font-size: 13px; display: inline-flex; align-items: center; justify-content: center; }
+.dw-td-title { flex: 1 1 auto; min-width: 0; color: #111827; text-decoration: none; font-weight: 650; font-size: 14.5px; overflow-wrap: anywhere; }
+.dw-td-title:hover { text-decoration: underline; }
+.dw-td-body { padding: 4px 12px 10px; }
+.dw-td-body .dw-cl { margin: 6px 0 0; }
+.dw-td-done, .dw-td-none { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 0 2px; color: #4B5563; font-size: 13.5px; }
+.dw-td-done { color: #1E7B34; font-weight: 600; }
+a.dw-act { text-decoration: none; }
+
+/* Reports */
+.dw-rp { display: grid; grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); gap: 16px; padding-top: 6px; }
+.dw-rp-form .dw-fld { margin-bottom: 12px; }
+.dw-rp-form .dw-fld[hidden] { display: none; }
+.dw-rp-two { display: flex; gap: 6px; align-items: center; }
+.dw-rp-two input { flex: 1 1 0; min-width: 0; }
+.dw-rp-help { font-size: 13px; color: #4B5563; margin: 0 0 12px; line-height: 1.45; }
+.dw-rp-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.dw-rp-out { min-width: 0; border: 1px solid #E5E7EB; border-radius: 8px; background: #FAFBFC; padding: 14px; max-height: 70vh; overflow: auto; }
+.dw-rp-paper { background: #fff; padding: 18px 22px; box-shadow: 0 1px 4px rgba(0,0,0,.08); color: #111; font: 10.5pt/1.45 "Segoe UI", system-ui, sans-serif; }
+@media (max-width: 760px) {
+    .dw-rp { grid-template-columns: 1fr; }
+    .dw-rp-out { max-height: none; }
+}

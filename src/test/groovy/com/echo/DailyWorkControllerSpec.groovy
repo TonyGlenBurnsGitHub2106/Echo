@@ -80,6 +80,7 @@ class DailyWorkControllerSpec extends EchoWebSpec {
         16  | 'arrange'     | 'PUT'    | '/api/daily-work/entries/3/items/order' | '{"itemIds":[5]}'
         17  | 'item status' | 'PUT'    | '/api/daily-work/items/5/status'     | '{"status":"done"}'
         18  | 'delete item' | 'DELETE' | '/api/daily-work/items/5'            | null
+        19  | 'todo order'  | 'PUT'    | '/api/daily-work/entries/todo-order' | '{"entryIds":[3,1]}'
     }
 
     @Unroll
@@ -115,6 +116,7 @@ class DailyWorkControllerSpec extends EchoWebSpec {
         16  | 'arrange'     | 'PUT'    | '/api/daily-work/entries/3/items/order' | '{"itemIds":[5]}'
         17  | 'item status' | 'PUT'    | '/api/daily-work/items/5/status'     | '{"status":"done"}'
         18  | 'delete item' | 'DELETE' | '/api/daily-work/items/5'            | null
+        19  | 'todo order'  | 'PUT'    | '/api/daily-work/entries/todo-order' | '{"entryIds":[3,1]}'
     }
 
     def "create should record the writer as service when the house key calls it"() {
@@ -779,6 +781,49 @@ class DailyWorkControllerSpec extends EchoWebSpec {
 
         then:
         0 * service._
+    }
+
+    // ---- Story 6947: the To Do order -------------------------------------------------------------
+
+    def "todo order should pass the ids in order and the writer and answer how many moved"() {
+
+        when:
+        mvc.perform(json(asUser(put('/api/daily-work/entries/todo-order')), '{"entryIds":[7,3,9]}'))
+            .andExpect(status().isOk())
+            .andExpect(content().json('{"arranged":2}', true))
+
+        then:
+        1 * service.arrangeTodo({ it.entryIds() == [7, 3, 9] }, 'tony') >> 2
+    }
+
+    def "todo order should answer 400 with the message when the service refuses it"() {
+
+        when:
+        mvc.perform(json(asUser(put('/api/daily-work/entries/todo-order')), '{"entryIds":[]}'))
+            .andExpect(status().isBadRequest())
+            .andExpect(content().json('{"error":"entryIds is required"}', true))
+
+        then:
+        1 * service.arrangeTodo(_, 'tony') >> { throw new IllegalArgumentException('entryIds is required') }
+    }
+
+    @Unroll
+    def "search should pass sort #expected in the filter when the sort parameter is #scenario"() {
+
+        given:
+        def b = asUser(get('/api/daily-work/entries'))
+        if (value != null) b.param('sort', value)
+
+        when:
+        mvc.perform(b).andExpect(status().isOk())
+
+        then:
+        1 * service.search({ it.sort() == expected }) >> []
+
+        where:
+        scenario      | value  || expected
+        'todo'        | 'todo' || 'todo'
+        'left out'    | null   || null
     }
 
     // ---- DELETE /entries/{id} ------------------------------------------------------------------

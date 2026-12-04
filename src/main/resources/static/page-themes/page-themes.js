@@ -22,7 +22,7 @@
    stylesheets above it, so the theme paints before the page is first drawn):
 
        <script src="/theme-concepts/theme-concepts-data.js?v=1"></script>
-       <script src="/page-themes/page-themes.js?v=1"></script>
+       <script src="/page-themes/page-themes.js?v=2"></script>
 
    and by having a row in PAGES below (its address names it). That puts a palette icon in the
    Main Menu Tool Bar Strip which opens the Page Themes sheet. The sheet also opens from Admin ->
@@ -57,7 +57,7 @@
     var PAGES = [
         { key: 'dashboard',   name: 'Dashboard',            url: '/',                               paths: ['/', '/index.html'] },
         { key: 'solutions',   name: 'Solutions',            url: '/solutions/solutions.html',       paths: ['/solutions/solutions.html', '/solutions/solution.html'], also: 'every solution' },
-        { key: 'daily-work',  name: 'Daily Work',           url: '/daily-work/daily-work.html',     paths: ['/daily-work/daily-work.html'] },
+        { key: 'daily-work',  name: 'Daily Work',           url: '/daily-work/daily-work.html',     paths: ['/daily-work/daily-work.html', '/daily-work/story.html'], also: 'every story page' },
         { key: 'quick-launch', name: 'Manage Quick Launch', url: '/quick-launch/manage.html',       paths: ['/quick-launch/manage.html'] },
         { key: 'api-clients', name: 'API Clients',          url: '/admin/api-clients.html',         paths: ['/admin/api-clients.html'] },
         { key: 'settings',    name: 'Settings',             url: '/settings/settings.html',         paths: ['/settings/settings.html'] },

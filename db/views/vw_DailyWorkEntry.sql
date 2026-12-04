@@ -26,6 +26,7 @@ Date        Developer    Description
 2026-12-03  Felix        Story 6933: Title.
 2026-12-03  Felix        Story 6934: LinkNameList, NoteCount, LastNoteDate, LastActivity.
 2026-12-04  Felix        Story 6936: ResolvedDate, Resolution, ItemCount, ItemOpenCount (the checklist, any depth).
+2026-12-04  Felix        Story 6947: TodoRank (the To Do tab's standing order).
 
 */
 CREATE VIEW dbo.vw_DailyWorkEntry
@@ -50,6 +51,7 @@ SELECT e.DailyWorkEntryID,
        e.ModifiedDate,
        e.ResolvedDate,
        e.Resolution,
+       e.TodoRank,
        ISNULL(isum.ItemCount, 0) AS ItemCount,
        ISNULL(isum.ItemOpenCount, 0) AS ItemOpenCount,
        STUFF((SELECT NCHAR(9) + CAST(c.ContactID AS NVARCHAR(12)) + N':' + c.ContactName
