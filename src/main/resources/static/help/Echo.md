@@ -464,7 +464,7 @@ many days. It has a title, the notes you add as it goes (each with its own day),
 links. A story is never resolved; it simply stops getting notes. (Stories 6852, 6933 and 6934.)
 
 **Start a story.** Tap **+ Add new**. Give it a **Title** (a few words, the line the list shows) or say
-what you did in **What did you do?**, and tap **Save**, or press **Ctrl+Enter**. Either box alone is a
+what you did in **What did you do?**, and tap **Save**. Either box alone is a
 whole story: it starts the moment you save. Everything else is optional:
 
 - **Who for**: pick a contact, as many as you like; each one shows as a chip (tap its x to take it off).
@@ -481,7 +481,7 @@ whole story: it starts the moment you save. Everything else is optional:
   something from earlier), **Minutes spent**, and **Needs a follow-up**. Folded, More says what it holds.
 
 While the form is up, the list, the filters and Print are out of sight; **Save** or **Cancel** brings
-them back. **Cancel** (or Escape) asks first when you have typed or changed something.
+them back. **Cancel** asks first when you have typed or changed something.
 
 **Add to a story later.** On a story in the list, tap **+ Note**: it opens with a new note dated today
 and the cursor in it. Type and Save. **Edit** opens the whole story; **Delete** is there too (it asks,
