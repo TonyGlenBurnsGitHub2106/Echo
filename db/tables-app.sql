@@ -690,3 +690,41 @@ GO
 IF COL_LENGTH('dbo.DailyWorkEntry_LOG', 'Title') IS NULL
     ALTER TABLE dbo.DailyWorkEntry_LOG ADD Title NVARCHAR(200) NULL;
 GO
+-- ---- Story 6934 (2026-12-03): Daily Work stories hold many dated notes, and links get a name ----
+-- Tony: "each entry needs spots for many notes, each with a date that applies to the note ... reviews
+-- get many iterations over many days." The old single Notes column stays as it was (a safety copy);
+-- seed.sql copies it once into each entry's first note.
+IF OBJECT_ID('dbo.DailyWorkNote') IS NULL
+BEGIN
+    CREATE TABLE dbo.DailyWorkNote (
+        DailyWorkNoteID  INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_DailyWorkNote PRIMARY KEY CLUSTERED,
+        DailyWorkEntryID INT NOT NULL CONSTRAINT FK_DailyWorkNote_Entry REFERENCES dbo.DailyWorkEntry (DailyWorkEntryID),
+        NoteDate         DATE           NOT NULL,
+        NoteText         NVARCHAR(MAX)  NOT NULL,
+        CreatedBy        NVARCHAR(100)  NULL,
+        CreatedDate      DATETIME       NOT NULL CONSTRAINT DF_DailyWorkNote_CreatedDate DEFAULT (GETDATE()),
+        ModifiedBy       NVARCHAR(100)  NULL,
+        ModifiedDate     DATETIME       NULL
+    );
+    CREATE INDEX IX_DailyWorkNote_Entry ON dbo.DailyWorkNote (DailyWorkEntryID, NoteDate);
+    CREATE INDEX IX_DailyWorkNote_NoteDate ON dbo.DailyWorkNote (NoteDate) INCLUDE (DailyWorkEntryID);
+END;
+GO
+IF OBJECT_ID('dbo.DailyWorkNote_LOG') IS NULL
+BEGIN
+    CREATE TABLE dbo.DailyWorkNote_LOG (
+        DailyWorkNote_LOGID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_DailyWorkNote_LOG PRIMARY KEY CLUSTERED,
+        LogCreatedDate DATETIME NOT NULL CONSTRAINT DF_DailyWorkNote_LOG_LCD DEFAULT (GETDATE()),
+        IsInsertion    BIT      NOT NULL CONSTRAINT DF_DailyWorkNote_LOG_INS DEFAULT (0),
+        DeletedDate    DATETIME NULL,
+        DailyWorkNoteID INT NULL, DailyWorkEntryID INT NULL, NoteDate DATE NULL, NoteText NVARCHAR(MAX) NULL,
+        CreatedBy NVARCHAR(100) NULL, CreatedDate DATETIME NULL, ModifiedBy NVARCHAR(100) NULL, ModifiedDate DATETIME NULL
+    );
+END;
+GO
+IF COL_LENGTH('dbo.DailyWorkEntryLink', 'LinkName') IS NULL
+    ALTER TABLE dbo.DailyWorkEntryLink ADD LinkName NVARCHAR(200) NULL;
+GO
+IF COL_LENGTH('dbo.DailyWorkEntryLink_LOG', 'LinkName') IS NULL
+    ALTER TABLE dbo.DailyWorkEntryLink_LOG ADD LinkName NVARCHAR(200) NULL;
+GO

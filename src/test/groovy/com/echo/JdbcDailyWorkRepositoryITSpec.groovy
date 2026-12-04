@@ -3,6 +3,7 @@ package com.echo
 // Story 6852: JdbcDailyWorkRepository against a real EchoTest_ database (stp_Team_*, stp_Contact_*,
 // stp_DailyWorkKind_*, stp_DailyWorkEntry_*, vw_DailyWorkEntry). Every name starts "zz " and carries
 // uniq(), and every feature is rolled back by EchoDbITSpec.
+// Story 6934: named links, dated notes (stp_DailyWorkNote_*), the activity search.
 
 import java.time.LocalDateTime
 
@@ -13,7 +14,10 @@ import com.echo.DailyWorkModels.Entry
 import com.echo.DailyWorkModels.EntryDraft
 import com.echo.DailyWorkModels.Filter
 import com.echo.DailyWorkModels.Kind
+import com.echo.DailyWorkModels.Note
+import com.echo.DailyWorkModels.NoteDraft
 import com.echo.DailyWorkModels.Team
+import com.echo.DailyWorkModels.WebLink
 
 import spock.lang.Unroll
 
@@ -649,7 +653,336 @@ class JdbcDailyWorkRepositoryITSpec extends EchoDbITSpec {
         logRows('DailyWorkEntry', 'DailyWorkEntryID', id).any { Map<String, Object> r -> r.DeletedDate != null }
     }
 
+    // ---- named links (Story 6934) --------------------------------------------------------------
+
+    def "save should keep named and unnamed web links in order and get and search should read them back"() {
+
+        given:
+        String done = 'zz named links ' + uniq()
+        List<WebLink> links = [new WebLink('https://wiki.example/b', 'Runbook B'), new WebLink('https://wiki.example/a', null),
+                               new WebLink('https://jira.example/CLM-1', 'CLM-1')]
+
+        when:
+        int id = repo.save(0, webDraft(done, links), 'tony')
+        Entry e = repo.get(id).get()
+        Entry found = repo.search(new Filter(null, null, done, null, null, false, 20)).find { Entry x -> x.id() == id }
+
+        then:
+        e.webLinks() == links
+        e.links() == links*.url()
+        found.webLinks() == links
+        found.links() == links*.url()
+    }
+
+    def "save should read every name as null when no web link has a name"() {
+
+        given:
+        List<WebLink> links = [new WebLink('https://a.example', null), new WebLink('https://b.example', null)]
+
+        when:
+        int id = repo.save(0, webDraft('zz unnamed links ' + uniq(), links), 'tony')
+
+        then:
+        repo.get(id).get().webLinks() == links
+    }
+
+    def "save should change only a link's name and keep its url when an edit renames it"() {
+
+        given:
+        String done = 'zz rename link ' + uniq()
+        int id = repo.save(0, webDraft(done, [new WebLink('https://a.example', 'Old')]), 'tony')
+
+        when:
+        repo.save(id, webDraft(done, [new WebLink('https://a.example', 'New')]), 'felix')
+        Entry renamed = repo.get(id).get()
+        repo.save(id, webDraft(done, [new WebLink('https://a.example', null)]), 'felix')
+        Entry cleared = repo.get(id).get()
+
+        then:
+        renamed.webLinks() == [new WebLink('https://a.example', 'New')]
+        cleared.webLinks() == [new WebLink('https://a.example', null)]
+    }
+
+    def "save should keep the plain links with no names when a draft sends only the links list"() {
+
+        when:
+        int id = repo.save(0, new EntryDraft(null, 'zz plain links ' + uniq(), null, null, null, null, false, null, null,
+                                             ['https://a.example', 'https://b.example']), 'tony')
+
+        then:
+        repo.get(id).get().webLinks() == [new WebLink('https://a.example', null), new WebLink('https://b.example', null)]
+    }
+
+    // ---- dated notes (Story 6934) --------------------------------------------------------------
+
+    def "save should store the dated notes and get should read them oldest first with the count and last activity"() {
+
+        given:
+        String done = 'zz notes ' + uniq()
+        List<NoteDraft> notes = [note(null, '12/03/2026', 'third'), note(null, '12/01/2026', 'first'), note(null, '12/02/2026', 'second')]
+
+        when:
+        int id = repo.save(0, notesDraft(dt('11/20/2026 09:00'), done, notes), 'tony')
+        Entry e = repo.get(id).get()
+
+        then:
+        e.noteItems()*.text() == ['first', 'second', 'third']
+        e.noteItems()*.noteDate() == [getLocalDate('12/01/2026'), getLocalDate('12/02/2026'), getLocalDate('12/03/2026')]
+        e.noteItems().every { Note n -> n.id() > 0 && n.entryId() == id && !n.cut() && n.createdBy() == 'tony' && n.createdDate() != null }
+        e.noteItems().every { Note n -> n.modifiedBy() == null && n.modifiedDate() == null }
+        e.noteItems()*.id().toSet().size() == 3
+        e.noteCount() == 3
+        e.lastActivity() == dt('12/03/2026 00:00')
+        e.notes() == null
+    }
+
+    def "get should date the last activity on the work date when the notes are all older than the entry"() {
+
+        when:
+        int id = repo.save(0, notesDraft(dt('11/20/2026 09:00'), 'zz old notes ' + uniq(), [note(null, '11/01/2026', 'old')]), 'tony')
+        Entry e = repo.get(id).get()
+
+        then:
+        e.noteCount() == 1
+        e.lastActivity() == dt('11/20/2026 09:00')
+    }
+
+    def "save should keep markup, quotes and line breaks in a note's text when they are typed"() {
+
+        given:
+        String text = 'a <b> & "c" \'d\'\r\nline two\tend'
+
+        when:
+        int id = repo.save(0, notesDraft(null, 'zz markup note ' + uniq(), [note(null, '12/01/2026', text)]), 'tony')
+
+        then:
+        repo.get(id).get().noteItems()*.text() == [text]
+    }
+
+    def "save should update an edited note by id, delete a left-out note and add a new one when the notes are saved again"() {
+
+        given:
+        String done = 'zz edit notes ' + uniq()
+        int id = repo.save(0, notesDraft(null, done, [note(null, '12/01/2026', 'keep me'), note(null, '12/02/2026', 'edit me'),
+                                                      note(null, '12/03/2026', 'drop me')]), 'tony')
+        List<Note> first = repo.get(id).get().noteItems()
+        Note keep = first.find { Note n -> n.text() == 'keep me' }
+        Note edit = first.find { Note n -> n.text() == 'edit me' }
+        Note drop = first.find { Note n -> n.text() == 'drop me' }
+
+        when:
+        repo.save(id, notesDraft(null, done, [note(keep.id(), '12/01/2026', 'keep me'), note(edit.id(), '12/04/2026', 'edited'),
+                                              note(null, '12/05/2026', 'brand new')]), 'felix')
+        List<Note> got = repo.get(id).get().noteItems()
+
+        then:
+        got*.text() == ['keep me', 'edited', 'brand new']
+        got[0].id() == keep.id()
+        got[0].modifiedBy() == null
+        got[1].id() == edit.id()
+        got[1].noteDate() == getLocalDate('12/04/2026')
+        got[1].modifiedBy() == 'felix'
+        got[1].modifiedDate() != null
+        got[2].id() > 0
+        got[2].id() != drop.id()
+        got[2].createdBy() == 'felix'
+        count('SELECT COUNT(*) FROM dbo.DailyWorkNote WHERE DailyWorkNoteID = ?', drop.id()) == 0
+        count('SELECT COUNT(*) FROM dbo.DailyWorkNote WHERE DailyWorkEntryID = ?', id) == 3
+    }
+
+    def "save should remove every note when the notes are saved again as an empty set"() {
+
+        given:
+        String done = 'zz clear notes ' + uniq()
+        int id = repo.save(0, notesDraft(null, done, [note(null, '12/01/2026', 'a'), note(null, '12/02/2026', 'b')]), 'tony')
+
+        when:
+        repo.save(id, notesDraft(null, done, []), 'tony')
+        Entry e = repo.get(id).get()
+
+        then:
+        e.noteItems() == []
+        e.noteCount() == 0
+    }
+
+    def "save should leave the notes alone when an edit sends no noteItems"() {
+
+        given:
+        String done = 'zz keep notes ' + uniq()
+        int id = repo.save(0, notesDraft(null, done, [note(null, '12/01/2026', 'a'), note(null, '12/02/2026', 'b')]), 'tony')
+        List<Note> before = repo.get(id).get().noteItems()
+
+        when:
+        repo.save(id, new EntryDraft(null, done + ' changed', null, null, null, null, false, null, null, null, null), 'felix')
+        Entry e = repo.get(id).get()
+
+        then:
+        e.workDone() == done + ' changed'
+        e.noteItems() == before
+        e.noteCount() == 2
+    }
+
+    def "save should refuse a note id from another entry and change nothing on either entry"() {
+
+        given:
+        String doneA = 'zz notes A ' + uniq()
+        String doneB = 'zz notes B ' + uniq()
+        int a = repo.save(0, notesDraft(null, doneA, [note(null, '12/01/2026', 'belongs to A')]), 'tony')
+        int b = repo.save(0, notesDraft(null, doneB, [note(null, '12/01/2026', 'belongs to B')]), 'tony')
+        Note ofA = repo.get(a).get().noteItems()[0]
+        List<Note> beforeB = repo.get(b).get().noteItems()
+
+        when:
+        repo.save(b, notesDraft(null, doneB + ' changed', [note(ofA.id(), '12/02/2026', 'stolen')]), 'felix')
+
+        then:
+        SaveRefusedException ex = thrown()
+        ex.message == 'A note on this entry is no longer in Echo. Nothing was saved.'
+        repo.get(a).get().noteItems() == [ofA]
+        repo.get(b).get().noteItems() == beforeB
+        repo.get(b).get().workDone() == doneB
+    }
+
+    def "save should refuse a note id on a new entry and write nothing"() {
+
+        given:
+        String doneA = 'zz notes src ' + uniq()
+        int a = repo.save(0, notesDraft(null, doneA, [note(null, '12/01/2026', 'mine')]), 'tony')
+        Note ofA = repo.get(a).get().noteItems()[0]
+        String done = 'zz notes new ' + uniq()
+
+        when:
+        repo.save(0, notesDraft(null, done, [note(ofA.id(), '12/02/2026', 'stolen')]), 'tony')
+
+        then:
+        SaveRefusedException ex = thrown()
+        ex.message == 'A note on this entry is no longer in Echo. Nothing was saved.'
+        count('SELECT COUNT(*) FROM dbo.DailyWorkEntry WHERE WorkDone = ?', done) == 0
+        repo.get(a).get().noteItems() == [ofA]
+    }
+
+    def "search should find an entry by a note's day only when activity is asked for"() {
+
+        given:
+        String tag = 'zzact' + uniq()
+        int noted = repo.save(0, notesDraft(dt('01/10/2001 09:00'), tag + ' noted', [note(null, '01/20/2001', 'later work')]), 'tony')
+        int plain = repo.save(0, dated('01/10/2001 10:00', tag + ' plain'), 'tony')
+        int inside = repo.save(0, dated('01/18/2001 10:00', tag + ' inside'), 'tony')
+
+        when:
+        List<Entry> active = repo.search(new Filter(getLocalDate('01/15/2001'), getLocalDate('01/25/2001'), tag, null, null, false, 500, true))
+        List<Integer> own = repo.search(new Filter(getLocalDate('01/15/2001'), getLocalDate('01/25/2001'), tag, null, null, false, 500, false))*.id()
+
+        then:
+        active*.id() == [noted, inside]
+        active[0].noteCount() == 1
+        active[0].lastActivity() == dt('01/20/2001 00:00')
+        own == [inside]
+        !own.contains(plain)
+    }
+
+    def "search should not find an entry by a note's day outside the span when activity is asked for"() {
+
+        given:
+        String tag = 'zzactout' + uniq()
+        repo.save(0, notesDraft(dt('01/10/2001 09:00'), tag + ' noted', [note(null, '02/20/2001', 'much later')]), 'tony')
+
+        expect:
+        repo.search(new Filter(getLocalDate('01/15/2001'), getLocalDate('01/25/2001'), tag, null, null, false, 500, true)) == []
+    }
+
+    def "searchNotes should answer the notes in a span of days, newest day first, and none outside it"() {
+
+        given:
+        int a = repo.save(0, notesDraft(dt('01/01/2001 09:00'), 'zz span A ' + uniq(),
+                                        [note(null, '01/04/2001', 'a before'), note(null, '01/05/2001', 'a first'),
+                                         note(null, '01/07/2001', 'a last')]), 'tony')
+        int b = repo.save(0, notesDraft(dt('01/01/2001 09:00'), 'zz span B ' + uniq(),
+                                        [note(null, '01/06/2001', 'b middle'), note(null, '01/08/2001', 'b after')]), 'tony')
+
+        when:
+        List<Note> got = repo.searchNotes(getLocalDate('01/05/2001'), getLocalDate('01/07/2001'), [], 2000)
+            .findAll { Note n -> n.entryId() in [a, b] }
+
+        then:
+        got*.text() == ['a last', 'b middle', 'a first']
+        got.every { Note n -> !n.cut() }
+    }
+
+    def "searchNotes should answer every note of the given entries and no others when entry ids are given"() {
+
+        given:
+        int a = repo.save(0, notesDraft(null, 'zz ids A ' + uniq(), [note(null, '01/04/2001', 'a1'), note(null, '01/05/2001', 'a2')]), 'tony')
+        int b = repo.save(0, notesDraft(null, 'zz ids B ' + uniq(), [note(null, '01/06/2001', 'b1')]), 'tony')
+        int c = repo.save(0, notesDraft(null, 'zz ids C ' + uniq(), [note(null, '01/05/2001', 'c1')]), 'tony')
+
+        when:
+        List<Note> onlyA = repo.searchNotes(null, null, [a], 2000)
+        List<Note> aAndC = repo.searchNotes(null, null, [a, c], 2000)
+        List<Note> aInSpan = repo.searchNotes(getLocalDate('01/05/2001'), getLocalDate('01/05/2001'), [a, b], 2000)
+
+        then:
+        onlyA*.text() == ['a2', 'a1']
+        onlyA.every { Note n -> n.entryId() == a }
+        aAndC*.text().toSet() == ['a1', 'a2', 'c1'].toSet()
+        aInSpan*.text() == ['a2']
+    }
+
+    def "searchNotes should cut a long note to 2000 characters and say so"() {
+
+        given:
+        String text = getReplicatedString('x', 2500)
+        int id = repo.save(0, notesDraft(null, 'zz long note ' + uniq(), [note(null, '01/05/2001', text)]), 'tony')
+
+        when:
+        List<Note> got = repo.searchNotes(null, null, [id], 2000)
+
+        then:
+        got.size() == 1
+        got[0].cut()
+        got[0].text().length() == 2000
+        repo.get(id).get().noteItems()[0].text() == text
+    }
+
+    def "searchNotes should answer at most top notes when more match"() {
+
+        given:
+        int id = repo.save(0, notesDraft(null, 'zz top notes ' + uniq(),
+                                         [note(null, '01/04/2001', 'n1'), note(null, '01/05/2001', 'n2'), note(null, '01/06/2001', 'n3')]), 'tony')
+
+        expect:
+        repo.searchNotes(null, null, [id], 2)*.text() == ['n3', 'n2']
+    }
+
+    def "delete should remove the entry's dated notes"() {
+
+        given:
+        int id = repo.save(0, notesDraft(null, 'zz delete notes ' + uniq(), [note(null, '12/01/2026', 'a'), note(null, '12/02/2026', 'b')]), 'tony')
+
+        when:
+        boolean gone = repo.delete(id)
+
+        then:
+        gone
+        count('SELECT COUNT(*) FROM dbo.DailyWorkNote WHERE DailyWorkEntryID = ?', id) == 0
+        repo.searchNotes(null, null, [id], 2000) == []
+    }
+
     // ---- helpers -------------------------------------------------------------------------------
+
+    /** Story 6934: a draft with the given web links (the links list carries their URLs, as the service sends it). */
+    private static EntryDraft webDraft(String workDone, List<WebLink> links) {
+        new EntryDraft(null, workDone, null, null, null, null, false, null, null, links*.url(), null, links, null)
+    }
+
+    /** Story 6934: a draft with the given dated notes. */
+    private static EntryDraft notesDraft(LocalDateTime when, String workDone, List<NoteDraft> notes) {
+        new EntryDraft(when, workDone, null, null, null, null, false, null, null, null, null, null, notes)
+    }
+
+    private static NoteDraft note(Integer id, String day, String text) {
+        new NoteDraft(id, getLocalDate(day), text)
+    }
 
     private List<Integer> idsFor(String text) {
         repo.search(new Filter(null, null, text, null, null, false, 500))*.id()

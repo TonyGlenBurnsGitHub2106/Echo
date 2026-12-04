@@ -3,33 +3,44 @@
 
     // Daily Work (Story 6852) -- a quick log of what I did at work.
     // Tony: "I need to be able to fill in the least number of fields possible and it still work.
-    // I don't want logging work to become a task unto itself." So: one required box (What did
-    // you do?), the date and time are the moment of saving unless changed, the team fills itself
-    // from the first contact picked, and everything else waits under More.
+    // I don't want logging work to become a task unto itself." So: one required box, the date and
+    // time are the moment of saving unless changed, the team fills itself from the first contact.
     //
-    // Story 6933 (Tony, 2026-12-03): a Title above "What did you do?" (either one is enough), and
-    // each entry in the list rolls up to its title. The form shows only in edit mode, reached by
-    // Add new or an entry's Edit, and while it is up the list is hidden. More opens whenever the
-    // form does. The form, More and the list's bands are full-width.
+    // Story 6933 (2026-12-03): a Title above "What did you do?" (either one is enough); each story in
+    // the list rolls up to its title; the form shows only in edit mode (+ Add new, or Edit), and while
+    // it is up the list is hidden; More opens whenever the form does; full-width bands.
+    //
+    // Story 6934 (2026-12-03): "these are becoming my own story, so let's think of them that way."
+    // Each story holds many notes, each with its own day ("reviews get many iterations over many
+    // days"), and a list of web links with names. Two views: Stories (a card per story with all its
+    // notes, newest activity first) and Days (what I did each day: the stories started that day and
+    // the notes written that day). The filters live in the header's roll-up, with a day and week
+    // picker, and Print prints exactly what they show.
 
     var VS = window.PicassoViewState;
     var PREFIX = 'echo.dw.';
     var KEY_DAYS = PREFIX + 'fold.days';
     var KEY_RANGE = PREFIX + 'range';
+    var KEY_ANCHOR = PREFIX + 'anchor';
+    var KEY_VIEW = PREFIX + 'view';
     var KEY_FOLLOW = PREFIX + 'followUp';
-    var KEY_OPEN_ENTRIES = PREFIX + 'open.entries';   // Story 6933: entries rolled down (the rest are rolled up)
+    var KEY_OPEN = PREFIX + 'open.entries';      // the story cards rolled down (the rest are rolled up)
+    var KEY_TOOLS = PREFIX + 'rollup.tools';     // the header's roll-up
     var MAX_FOLDED_DAYS = 120;
-    var MAX_OPEN_ENTRIES = 200;
+    var MAX_OPEN = 300;
 
     var mLookups = { teams: [], contacts: [], kinds: [] };
     var mPicked = [];            // contact ids on the form, in the order picked
-    var mEditId = 0;             // 0 = a new entry
-    var mWhenTouched = false;    // a new entry's date / time were changed by hand
-    var mEntries = [];
+    var mEditId = 0;             // 0 = a new story
+    var mWhenTouched = false;    // a new story's date / time were changed by hand
+    var mNotes = [];             // the form's notes: {id, date (yyyy-mm-dd), text}
+    var mLinks = [];             // the form's links: {url, name}
+    var mEntries = [];           // the list
+    var mNotesByEntry = {};      // entryId -> [note] for the stories on the list
     var mSearchTimer = null;
     var mLoadSeq = 0;
-    var mEditing = false;        // Story 6933: the form is up and the list is hidden
-    var mBaseline = '';          // the form as it was opened, to tell whether anything was typed
+    var mEditing = false;
+    var mBaseline = '';
 
     function $(id) { return document.getElementById(id); }
     function esc(s) {
@@ -40,13 +51,14 @@
     function isoDay(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
     function hhmm(d) { return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
     function fail(r, fallback) { return window.LWAuth.errorText(r, fallback); }
+    function refreshSelect(sel) { if (window.PicassoSelect && window.PicassoSelect.refresh) window.PicassoSelect.refresh(sel); }
 
     function vsGet(key) { try { return VS ? VS.get(key) : null; } catch (e) { return null; } }
     function vsSet(key, value) { try { if (VS) VS.set(key, value); } catch (e) { /* remembered next time */ } }
 
     // ---- dates ----------------------------------------------------------------------------
 
-    /** "2026-11-25T09:30:00" -> a local Date (the server sends local wall-clock time). */
+    /** "2026-11-25T09:30:00" or "2026-11-25" -> a local Date (the server sends local wall-clock time). */
     function parseLocal(iso) {
         if (!iso) return null;
         var m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2}))?)?/.exec(String(iso));
@@ -61,7 +73,7 @@
     }
     var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     function dayLabel(d) {
-        var today = new Date(); today.setHours(0, 0, 0, 0);
+        var today = today0();
         var that = new Date(d.getFullYear(), d.getMonth(), d.getDate());
         var diff = Math.round((today - that) / 86400000);
         var name = DAYS[d.getDay()] + ' ' + usDate(d);
@@ -69,18 +81,36 @@
         if (diff === 1) return 'Yesterday, ' + name;
         return name;
     }
+    function shortDay(iso) { var d = parseLocal(iso); return d ? DAYS[d.getDay()].slice(0, 3) + ' ' + usDate(d) : ''; }
+    function addDays(d, n) { var x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() + n); return x; }
+    function monday(d) { return addDays(d, -((d.getDay() + 6) % 7)); }
+    function today0() { var d = new Date(); d.setHours(0, 0, 0, 0); return d; }
 
-    /** The first day of the chosen range (null = everything). */
-    function rangeFrom(code) {
-        var d = new Date(); d.setHours(0, 0, 0, 0);
-        if (code === 'week') { d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return isoDay(d); }   // Monday
-        if (code === '2weeks') { d.setDate(d.getDate() - 13); return isoDay(d); }
-        if (code === 'month') { d.setDate(1); return isoDay(d); }
-        if (code === '90') { d.setDate(d.getDate() - 89); return isoDay(d); }
-        if (code === 'year') { d.setMonth(0, 1); return isoDay(d); }
-        return null;
+    var RANGE_NAMES = { today: 'Today', day: 'A day', week: 'This week', aweek: 'A week', '2weeks': 'Last two weeks',
+                        month: 'This month', '90': 'Last 90 days', year: 'This year', all: 'Everything' };
+
+    /** The anchor day for "A day" / "A week" (today when not set). */
+    function anchor() { return parseLocal($('fldAnchor').value) || today0(); }
+
+    /** The span the filters pick: {from, to} as Dates (null = open), and a label for the summary and Print. */
+    function span() {
+        var code = $('fldRange').value || 'week';
+        var t = today0(), a = anchor(), from = null, to = null;
+        if (code === 'today') { from = t; to = t; }
+        else if (code === 'day') { from = a; to = a; }
+        else if (code === 'week') { from = monday(t); to = addDays(from, 6); }
+        else if (code === 'aweek') { from = monday(a); to = addDays(from, 6); }
+        else if (code === '2weeks') { from = addDays(t, -13); to = t; }
+        else if (code === 'month') { from = new Date(t.getFullYear(), t.getMonth(), 1); to = new Date(t.getFullYear(), t.getMonth() + 1, 0); }
+        else if (code === '90') { from = addDays(t, -89); to = t; }
+        else if (code === 'year') { from = new Date(t.getFullYear(), 0, 1); to = new Date(t.getFullYear(), 11, 31); }
+        var label;
+        if (!from) label = 'Everything';
+        else if (+from === +to) label = dayLabel(from);
+        else if (code === 'week' || code === 'aweek') label = 'Week of ' + usDate(from) + ' to ' + usDate(to);
+        else label = RANGE_NAMES[code] + ' (' + usDate(from) + ' to ' + usDate(to) + ')';
+        return { code: code, from: from, to: to, label: label };
     }
-    var RANGE_NAMES = { week: 'This week', '2weeks': 'Last two weeks', month: 'This month', '90': 'Last 90 days', year: 'This year', all: 'Everything' };
 
     // ---- links ----------------------------------------------------------------------------
 
@@ -108,21 +138,25 @@
         if (!story) return '';
         return isUrl(story) ? linkHtml(story) : esc(story);
     }
+    /** The links of a story from the server: webLinks (named) when present, else the bare URLs. */
+    function linksOf(e) {
+        if (e.webLinks && e.webLinks.length) return e.webLinks;
+        return (e.links || []).map(function (u) { return { url: u, name: null }; });
+    }
 
     // ---- folds (every header folds and remembers) ------------------------------------------
 
     function foldKey(name) { return PREFIX + 'fold.' + name; }
 
     function applyFold(head, folded) {
-        var box = head.classList.contains('dw-link-btn') ? head.parentNode : head.parentNode;
-        box.classList.toggle('is-folded', folded);
+        head.parentNode.classList.toggle('is-folded', folded);
         head.setAttribute('aria-expanded', folded ? 'false' : 'true');
     }
 
     function wireFolds() {
         Array.prototype.forEach.call(document.querySelectorAll('.dw-fold-head[data-fold]'), function (head) {
             var name = head.getAttribute('data-fold');
-            // Story 6933: More opens every time the form does, so its fold is not remembered.
+            // More opens every time the form does (Story 6933), so its fold is not remembered.
             var saved = name === 'more' ? null : vsGet(foldKey(name));
             applyFold(head, saved === '1');
             function toggle() {
@@ -141,28 +175,16 @@
         });
     }
 
-    function foldedDays() {
-        var raw = vsGet(KEY_DAYS) || '';
-        return raw ? raw.split(',') : [];
-    }
-    function setFoldedDays(list) {
-        vsSet(KEY_DAYS, list.slice(-MAX_FOLDED_DAYS).join(','));
-    }
+    function listOf(key) { var raw = vsGet(key) || ''; return raw ? raw.split(',') : []; }
+    function setListOf(key, list, max) { vsSet(key, list.slice(-max).join(',')); }
 
-    function openEntries() {
-        var raw = vsGet(KEY_OPEN_ENTRIES) || '';
-        return raw ? raw.split(',') : [];
-    }
-    function setOpenEntries(list) {
-        vsSet(KEY_OPEN_ENTRIES, list.slice(-MAX_OPEN_ENTRIES).join(','));
-    }
-
-    /** The line a rolled-up entry shows: its title, else the first line of what I did. */
-    function titleOf(e) {
-        var t = String(e.title || '').trim();
-        if (t) return { text: t, untitled: false };
-        var first = String(e.workDone || '').split(/\r?\n/)[0].trim();
-        return { text: first || '(no title)', untitled: true };
+    function openFold(name) {
+        var head = document.querySelector('.dw-fold-head[data-fold="' + name + '"]');
+        if (head && head.parentNode.classList.contains('is-folded')) {
+            applyFold(head, false);
+            if (name !== 'more') vsSet(foldKey(name), '0');
+            if (name === 'more') paintMoreSummary();
+        }
     }
 
     // ---- lookups and the dropdowns --------------------------------------------------------
@@ -178,6 +200,7 @@
             return '<option value="' + esc(o.id) + '">' + esc(o.name) + '</option>';
         }).join('');
         sel.value = value == null ? '' : String(value);
+        refreshSelect(sel);
     }
 
     function fillContacts() { fill($('fldContact'), mLookups.contacts, 'Pick a contact', ''); }
@@ -189,12 +212,15 @@
         return null;
     }
 
-    /** Add a contact to the entry. The team fills from the first contact that has one, unless a team is already chosen. */
+    /** Add a contact to the story. The team fills from the first contact that has one, unless a team is already chosen. */
     function pickContact(id) {
         if (!id || mPicked.indexOf(id) >= 0) return;
         mPicked.push(id);
         var c = contactById(id);
-        if (c && c.teamId && !$('fldTeam').value) $('fldTeam').value = String(c.teamId);
+        if (c && c.teamId && !$('fldTeam').value) {
+            $('fldTeam').value = String(c.teamId);
+            refreshSelect($('fldTeam'));
+        }
         paintChips();
     }
 
@@ -202,7 +228,7 @@
         $('dwContactChips').innerHTML = mPicked.map(function (id) {
             var c = contactById(id);
             return '<span class="dw-chip" data-testid="dw-contact-chip">' + esc(c ? c.name : ('#' + id)) +
-                '<button type="button" data-unpick="' + id + '" title="Take off this entry" aria-label="Remove">&times;</button></span>';
+                '<button type="button" data-unpick="' + id + '" title="Take off this story" aria-label="Remove">&times;</button></span>';
         }).join('');
     }
 
@@ -221,11 +247,92 @@
         return r.data;
     }
 
+    // ---- the form: notes and links (Story 6934) -------------------------------------------
+
+    /** Keep what was typed in the note and link rows before redrawing them or reading the draft. */
+    function readRows() {
+        Array.prototype.forEach.call(document.querySelectorAll('#dwNotes .dw-note-row'), function (row) {
+            var n = mNotes[+row.getAttribute('data-i')];
+            if (!n) return;
+            n.date = row.querySelector('.dw-note-date').value;
+            n.text = row.querySelector('.dw-note-text').value;
+        });
+        Array.prototype.forEach.call(document.querySelectorAll('#dwLinks .dw-link-row'), function (row) {
+            var l = mLinks[+row.getAttribute('data-i')];
+            if (!l) return;
+            l.url = row.querySelector('.dw-link-url').value;
+            l.name = row.querySelector('.dw-link-name').value;
+        });
+    }
+
+    function paintNotes() {
+        $('dwNotes').innerHTML = mNotes.length ? mNotes.map(function (n, i) {
+            return '<div class="dw-note-row" data-i="' + i + '" data-testid="dw-note-row">' +
+                '<div class="dw-note-side">' +
+                    '<input type="date" class="dw-note-date" value="' + esc(n.date) + '" data-testid="dw-note-date" aria-label="The day this note belongs to">' +
+                    '<button type="button" class="dw-x" data-drop-note="' + i + '" data-testid="dw-note-remove" title="Remove this note" aria-label="Remove this note">&times;</button>' +
+                '</div>' +
+                '<textarea class="dw-note-text" rows="2" data-testid="dw-note-text" placeholder="What happened on this day">' + esc(n.text) + '</textarea>' +
+            '</div>';
+        }).join('') : '<div class="dw-empty small" data-testid="dw-notes-empty">No notes yet. + Add note starts one dated today.</div>';
+        $('dwNotesCount').textContent = mNotes.length ? '(' + mNotes.length + ')' : '';
+    }
+
+    function paintLinks() {
+        $('dwLinks').innerHTML = mLinks.length ? mLinks.map(function (l, i) {
+            return '<div class="dw-link-row" data-i="' + i + '" data-testid="dw-link-row">' +
+                '<input type="text" class="dw-link-name" maxlength="200" autocomplete="off" value="' + esc(l.name || '') + '" placeholder="Name (optional)" data-testid="dw-link-name" aria-label="Link name">' +
+                '<input type="url" class="dw-link-url" maxlength="1000" autocomplete="off" value="' + esc(l.url || '') + '" placeholder="https://..." data-testid="dw-link-url" aria-label="Link address">' +
+                '<button type="button" class="dw-x" data-drop-link="' + i + '" data-testid="dw-link-remove" title="Remove this link" aria-label="Remove this link">&times;</button>' +
+            '</div>';
+        }).join('') : '<div class="dw-empty small">No links yet.</div>';
+        $('dwLinksCount').textContent = mLinks.length ? '(' + mLinks.length + ')' : '';
+    }
+
+    function addNoteRow(focus) {
+        readRows();
+        mNotes.push({ id: null, date: isoDay(new Date()), text: '' });
+        paintNotes();
+        if (focus) {
+            var rows = document.querySelectorAll('#dwNotes .dw-note-text');
+            var last = rows[rows.length - 1];
+            if (last) { last.focus(); last.scrollIntoView({ block: 'nearest' }); }
+        }
+    }
+
+    function addLinkRow() {
+        readRows();
+        mLinks.push({ url: '', name: '' });
+        paintLinks();
+        var rows = document.querySelectorAll('#dwLinks .dw-link-url');
+        if (rows.length) rows[rows.length - 1].focus();
+    }
+
+    async function dropNote(i) {
+        readRows();
+        var n = mNotes[i];
+        if (!n) return;
+        if (String(n.text || '').trim()) {
+            var ok = await window.Picasso.yesNo('Remove the note from ' + (shortDay(n.date) || 'this day') +
+                '? It goes when you save the story.');
+            if (!ok) return;
+        }
+        mNotes.splice(i, 1);
+        paintNotes();
+    }
+
+    function dropLink(i) {
+        readRows();
+        mLinks.splice(i, 1);
+        paintLinks();
+    }
+
     // ---- the form -------------------------------------------------------------------------
 
     function warn(text) {
         $('dwWarn').textContent = text || '';
         $('dwWarn').classList.toggle('show', !!text);
+        if (text) $('dwBody').scrollTop = 0;
     }
 
     function setWhen(d) {
@@ -234,58 +341,55 @@
     }
 
     function paintWhenHint() {
-        $('dwWhenHint').textContent = mEditId ? 'When this work was done.'
-            : (mWhenTouched ? 'This entry will be saved with the date and time above.'
+        $('dwWhenHint').textContent = mEditId ? 'When this story started.'
+            : (mWhenTouched ? 'This story will be saved with the date and time above.'
                             : 'Leave the date and time alone and they are the moment you save.');
     }
 
     function paintMoreSummary() {
         var bits = [];
-        if ($('fldStory').value.trim()) bits.push('story');
+        if ($('fldStory').value.trim()) bits.push('Jira');
         if ($('fldKind').value) bits.push('kind');
-        var links = $('fldLinks').value.split(/\r?\n/).filter(function (l) { return l.trim(); }).length;
-        if (links) bits.push(links + (links === 1 ? ' link' : ' links'));
         if ($('fldMinutes').value) bits.push($('fldMinutes').value + ' min');
         if ($('fldFollowUp').checked) bits.push('follow-up');
-        if ($('fldNotes').value.trim()) bits.push('notes');
         if (mWhenTouched || mEditId) bits.push($('fldDate').value ? usDate(parseLocal($('fldDate').value)) : '');
-        $('dwMoreSummary').textContent = bits.filter(Boolean).length ? '(' + bits.filter(Boolean).join(', ') + ')' : '';
+        bits = bits.filter(Boolean);
+        $('dwMoreSummary').textContent = bits.length ? '(' + bits.join(', ') + ')' : '';
     }
 
-    /** Story 6933: anything changed since the form opened (a new entry or an edit). */
+    /** Anything changed since the form opened (a new story or an edit). */
     function hasTyping() {
-        return mEditing && JSON.stringify(draft()) !== mBaseline;
+        if (!mEditing) return false;
+        readRows();
+        return JSON.stringify(draft()) !== mBaseline;
     }
 
-    /** Story 6933: edit mode shows the form and hides the list; leaving it does the reverse. */
+    /** Edit mode shows the form and hides the list, the filters and Print; leaving it does the reverse. */
     function setEditing(on) {
         mEditing = on;
         $('dwFormCard').hidden = !on;
         $('dwListCard').hidden = on;
+        $('dwHeadTools').hidden = on;
+        $('btnTools').hidden = on;
+        $('btnPrint').hidden = on;
         document.body.classList.toggle('dw-editing', on);
         if (on) {
             openFold('more');   // More is open whenever the form is (Tony, 2026-12-03)
             mBaseline = JSON.stringify(draft());
             $('dwBody').scrollTop = 0;
-            $('fldTitle').focus();
         }
-    }
-
-    function addNew() {
-        resetForm();
-        setEditing(true);
     }
 
     function resetForm() {
         mEditId = 0;
         mPicked = [];
+        mNotes = [];
+        mLinks = [];
         mWhenTouched = false;
         warn('');
         $('fldTitle').value = '';
         $('fldWorkDone').value = '';
         $('fldStory').value = '';
-        $('fldLinks').value = '';
-        $('fldNotes').value = '';
         $('fldMinutes').value = '';
         $('fldFollowUp').checked = false;
         fillContacts();
@@ -293,49 +397,53 @@
         fillKinds('');
         setWhen(new Date());
         paintChips();
-        $('dwFormTitle').textContent = 'New entry';
+        paintNotes();
+        paintLinks();
+        $('dwFormTitle').textContent = 'New story';
         $('dwFormSub').textContent = '';
         $('btnDelete').hidden = true;
         paintWhenHint();
         paintMoreSummary();
     }
 
-    function openFold(name) {
-        var head = document.querySelector('.dw-fold-head[data-fold="' + name + '"]');
-        if (head && head.parentNode.classList.contains('is-folded')) {
-            applyFold(head, false);
-            if (name !== 'more') vsSet(foldKey(name), '0');
-            if (name === 'more') paintMoreSummary();
-        }
+    function addNew() {
+        resetForm();
+        setEditing(true);
+        $('fldTitle').focus();
     }
 
-    async function startEdit(id) {
+    /** Open a story in the form. opts.addNote = start a new note dated today, with the cursor in it. */
+    async function startEdit(id, opts) {
         var r = await window.LWAuth.apiGet('/api/daily-work/entries/' + id);
-        if (!r || !r.ok || !r.data) { await window.Picasso.error(fail(r, 'Could not open that entry.')); return; }
+        if (!r || !r.ok || !r.data) { await window.Picasso.error(fail(r, 'Could not open that story.')); return; }
         var e = r.data;
         resetForm();
         mEditId = e.id;
         $('fldTitle').value = e.title || '';
         $('fldWorkDone').value = e.workDone || '';
         mPicked = (e.contacts || []).map(function (c) { return c.id; });
-        // A contact made inactive still shows on an old entry: keep its name for the chip.
+        // A contact made inactive still shows on an old story: keep its name for the chip.
         (e.contacts || []).forEach(function (c) { if (!contactById(c.id)) mLookups.contacts.push({ id: c.id, name: c.name, teamId: null, teamName: null }); });
         fillTeams(e.teamId || '');
         fillKinds(e.kindId || '');
         $('fldStory').value = e.storyRef || '';
-        $('fldLinks').value = (e.links || []).join('\n');
-        $('fldNotes').value = e.notes || '';
         $('fldMinutes').value = e.minutesSpent == null ? '' : String(e.minutesSpent);
         $('fldFollowUp').checked = !!e.followUp;
+        mNotes = (e.noteItems || []).map(function (n) { return { id: n.id, date: n.noteDate, text: n.text }; });
+        mLinks = linksOf(e).map(function (l) { return { url: l.url, name: l.name || '' }; });
         var when = parseLocal(e.workDate);
         if (when) setWhen(when);
         paintChips();
-        $('dwFormTitle').textContent = 'Edit entry';
-        $('dwFormSub').textContent = when ? dayLabel(when) + ' ' + clock(when) : '';
+        paintNotes();
+        paintLinks();
+        $('dwFormTitle').textContent = 'Edit story';
+        $('dwFormSub').textContent = when ? 'started ' + dayLabel(when) + ' ' + clock(when) : '';
         $('btnDelete').hidden = false;
         paintWhenHint();
         paintMoreSummary();
         setEditing(true);
+        if (opts && opts.addNote) addNoteRow(true);
+        else $('fldTitle').focus();
     }
 
     function draft() {
@@ -345,6 +453,8 @@
             var d = $('fldDate').value, t = $('fldTime').value || '00:00';
             if (d) when = d + 'T' + t + ':00';
         }
+        var links = mLinks.map(function (l) { return { url: String(l.url || '').trim(), name: String(l.name || '').trim() || null }; })
+            .filter(function (l) { return l.url || l.name; });
         return {
             workDate: when,
             title: $('fldTitle').value,
@@ -354,26 +464,31 @@
             kindId: $('fldKind').value ? +$('fldKind').value : null,
             minutesSpent: minutes === '' ? null : Math.round(+minutes),
             followUp: $('fldFollowUp').checked,
-            notes: $('fldNotes').value,
             contactIds: mPicked.slice(),
-            links: $('fldLinks').value.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean)
+            webLinks: links,
+            noteItems: mNotes.map(function (n) { return { id: n.id || null, noteDate: n.date || null, text: n.text || '' }; })
         };
     }
 
     async function save() {
         warn('');
+        readRows();
         var body = draft();
         if (!body.workDone.trim() && !body.title.trim()) { warn('Give it a title or say what you did.'); $('fldTitle').focus(); return; }
         if (body.minutesSpent != null && (isNaN(body.minutesSpent) || body.minutesSpent < 0 || body.minutesSpent > 1440)) {
             warn('Minutes spent should be between 0 and 1440.'); openFold('more'); return;
         }
-        var bad = body.links.filter(function (l) { return !isUrl(l); });
-        if (bad.length) { warn('A link should start with http:// or https:// -- ' + bad[0]); openFold('more'); return; }
+        var noUrl = body.webLinks.filter(function (l) { return !l.url; });
+        if (noUrl.length) { warn('The link named "' + noUrl[0].name + '" needs its address.'); return; }
+        var bad = body.webLinks.filter(function (l) { return !isUrl(l.url); });
+        if (bad.length) { warn('A link should start with http:// or https:// (' + bad[0].url + ')'); return; }
+        var undated = body.noteItems.filter(function (n) { return n.text.trim() && !n.noteDate; });
+        if (undated.length) { warn('Each note needs its day.'); return; }
         var r = mEditId
             ? await window.LWAuth.apiPost('/api/daily-work/entries/' + mEditId, body, 'PUT')
             : await window.LWAuth.apiPost('/api/daily-work/entries', body, 'POST');
-        if (!r || !r.ok) { warn(fail(r, 'The entry was not saved.')); return; }
-        // A routine save shows nothing: the entry appears in the list. The save may have given a
+        if (!r || !r.ok) { warn(fail(r, 'The story was not saved.')); return; }
+        // A routine save shows nothing: the story appears in the list. The save may have given a
         // contact its team (the proc learns it), so the lookups are read again before the next pick.
         await loadLookups();
         resetForm();
@@ -386,7 +501,7 @@
         if (!mEditing) return;
         if (hasTyping()) {
             var ok = await window.Picasso.yesNo(mEditId ? 'Stop editing? The changes you made are not saved.'
-                                                         : 'Throw away this new entry?');
+                                                         : 'Throw away this new story?');
             if (!ok) return;
         }
         resetForm();
@@ -398,53 +513,145 @@
         if (!mEditId) return;
         var what = $('fldTitle').value.trim() || $('fldWorkDone').value.trim();
         if (what.length > 60) what = what.slice(0, 57) + '...';
-        var ok = await window.Picasso.confirmDelete('Delete Daily Work entry: ' + what + '?\n\n' +
-            'Its contacts and links come off with it (the people and teams stay). This cannot be undone.');
+        var ok = await window.Picasso.confirmDelete('Delete story: ' + what + '?\n\n' +
+            'Its notes, contacts and links come off with it (the people and teams stay). This cannot be undone.');
         if (!ok) return;
         var r = await window.LWAuth.apiPost('/api/daily-work/entries/' + mEditId, null, 'DELETE');
-        if (!r || !r.ok) { await window.Picasso.error(fail(r, 'The entry was not deleted.')); return; }
+        if (!r || !r.ok) { await window.Picasso.error(fail(r, 'The story was not deleted.')); return; }
         resetForm();
         setEditing(false);
         await loadList();
     }
 
-    // ---- the list -------------------------------------------------------------------------
+    // ---- the filters (the header's roll-up) -------------------------------------------------
 
-    function filterNow() {
-        return {
-            range: $('fldRange').value || 'week',
-            q: $('fldSearch').value.trim(),
-            followUp: $('chkFollowUp').checked
-        };
+    function view() {
+        var on = document.querySelector('[data-view].on');
+        return on ? on.getAttribute('data-view') : 'stories';
     }
 
+    function setView(v) {
+        Array.prototype.forEach.call(document.querySelectorAll('[data-view]'), function (b) {
+            var on = b.getAttribute('data-view') === v;
+            b.classList.toggle('on', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+    }
+
+    function filterNow() {
+        return { view: view(), span: span(), q: $('fldSearch').value.trim(), followUp: $('chkFollowUp').checked };
+    }
+
+    function paintFilters() {
+        var code = $('fldRange').value;
+        var nav = code === 'today' || code === 'day' || code === 'week' || code === 'aweek';
+        $('dwDayNav').hidden = !nav;
+        $('lblAnchor').textContent = code === 'week' || code === 'aweek' ? 'Week of' : 'Day';
+        if (code === 'today' || code === 'week') $('fldAnchor').value = isoDay(span().from);
+        var f = filterNow();
+        var bits = [f.view === 'days' ? 'Days' : 'Stories', f.span.label];
+        if (f.q) bits.push('"' + f.q + '"');
+        if (f.followUp) bits.push('follow-ups');
+        $('dwFilterSummary').textContent = bits.join(' | ');
+        $('dwListTitle').textContent = f.view === 'days' ? 'Days' : 'Stories';
+    }
+
+    /** The arrows step a day (or a week); stepping from Today / This week moves to A day / A week. */
+    function step(dir) {
+        var code = $('fldRange').value;
+        var weekly = code === 'week' || code === 'aweek';
+        var a = code === 'today' ? today0() : (code === 'week' ? monday(today0()) : anchor());
+        var next = addDays(weekly ? monday(a) : a, dir * (weekly ? 7 : 1));
+        $('fldRange').value = weekly ? 'aweek' : 'day';
+        refreshSelect($('fldRange'));
+        $('fldAnchor').value = isoDay(next);
+        rememberFilters();
+        loadList();
+    }
+
+    function rememberFilters() {
+        vsSet(KEY_RANGE, $('fldRange').value);
+        vsSet(KEY_ANCHOR, $('fldAnchor').value || '');
+        vsSet(KEY_VIEW, view());
+    }
+
+    // ---- the list -------------------------------------------------------------------------
+
     async function loadList(flashId) {
-        var f = filterNow(), from = rangeFrom(f.range);
-        var qs = [];
-        if (from) qs.push('from=' + from);
+        paintFilters();
+        var f = filterNow();
+        var qs = ['activity=true'];
+        if (f.span.from) qs.push('from=' + isoDay(f.span.from));
+        if (f.span.to) qs.push('to=' + isoDay(f.span.to));
         if (f.q) qs.push('q=' + encodeURIComponent(f.q));
         if (f.followUp) qs.push('followUp=true');
         var seq = ++mLoadSeq;
-        var r = await window.LWAuth.apiGet('/api/daily-work/entries' + (qs.length ? '?' + qs.join('&') : ''));
+        var r = await window.LWAuth.apiGet('/api/daily-work/entries?' + qs.join('&'));
         if (seq !== mLoadSeq) return;   // a newer search answered first
         if (!r || !r.ok || !Array.isArray(r.data)) {
-            $('dwList').innerHTML = '<div class="dw-empty">' + esc(fail(r, 'Could not load the entries.')) + '</div>';
+            $('dwList').innerHTML = '<div class="dw-empty">' + esc(fail(r, 'Could not load the stories.')) + '</div>';
             return;
         }
-        mEntries = r.data;
+        var entries = r.data;
+        // The notes of the stories on the list: all of them in the Stories view, the span's in the Days view.
+        var notes = [];
+        var withNotes = entries.filter(function (e) { return e.noteCount > 0; });
+        if (withNotes.length) {
+            var nq = withNotes.map(function (e) { return 'entryIds=' + e.id; });
+            if (f.view === 'days') {
+                if (f.span.from) nq.push('from=' + isoDay(f.span.from));
+                if (f.span.to) nq.push('to=' + isoDay(f.span.to));
+            }
+            nq.push('top=5000');
+            var rn = await window.LWAuth.apiGet('/api/daily-work/notes?' + nq.join('&'));
+            if (seq !== mLoadSeq) return;
+            if (rn && rn.ok && Array.isArray(rn.data)) notes = rn.data;
+        }
+        mEntries = entries;
+        mNotesByEntry = {};
+        notes.forEach(function (n) { (mNotesByEntry[n.entryId] = mNotesByEntry[n.entryId] || []).push(n); });
+        Object.keys(mNotesByEntry).forEach(function (k) {
+            mNotesByEntry[k].sort(function (a, b) { return a.noteDate < b.noteDate ? -1 : (a.noteDate > b.noteDate ? 1 : a.id - b.id); });
+        });
         render(flashId);
     }
 
-    function groupByDay(list) {
-        var groups = [], byKey = {};
-        list.forEach(function (e) {
-            var d = parseLocal(e.workDate) || new Date();
-            var key = isoDay(d);
-            if (!byKey[key]) { byKey[key] = { key: key, date: d, entries: [], minutes: 0 }; groups.push(byKey[key]); }
-            byKey[key].entries.push(e);
-            if (e.minutesSpent) byKey[key].minutes += e.minutesSpent;
+    /** The Days view: for each day, the stories started that day and the stories with a note that day. */
+    function groupByDay() {
+        var f = filterNow(), byKey = {}, groups = [];
+        var lo = f.span.from ? isoDay(f.span.from) : null, hi = f.span.to ? isoDay(f.span.to) : null;
+        function inSpan(key) { return (!lo || key >= lo) && (!hi || key <= hi); }
+        function group(key) {
+            if (!byKey[key]) { byKey[key] = { key: key, date: parseLocal(key), items: [], byId: {} }; groups.push(byKey[key]); }
+            return byKey[key];
+        }
+        function item(g, e) {
+            if (!g.byId[e.id]) { g.byId[e.id] = { entry: e, started: false, notes: [] }; g.items.push(g.byId[e.id]); }
+            return g.byId[e.id];
+        }
+        mEntries.forEach(function (e) {
+            var d = parseLocal(e.workDate);
+            if (d && inSpan(isoDay(d))) item(group(isoDay(d)), e).started = true;
+            (mNotesByEntry[e.id] || []).forEach(function (n) {
+                if (inSpan(n.noteDate)) item(group(n.noteDate), e).notes.push(n);
+            });
+        });
+        groups.sort(function (a, b) { return a.key < b.key ? 1 : -1; });
+        groups.forEach(function (g) {
+            g.items.sort(function (a, b) {
+                if (a.started !== b.started) return a.started ? -1 : 1;
+                return parseLocal(b.entry.workDate) - parseLocal(a.entry.workDate);
+            });
         });
         return groups;
+    }
+
+    /** The line a rolled-up story shows: its title, else the first line of what I did. */
+    function titleOf(e) {
+        var t = String(e.title || '').trim();
+        if (t) return { text: t, untitled: false };
+        var first = String(e.workDone || '').split(/\r?\n/)[0].trim();
+        return { text: first || '(no title)', untitled: true };
     }
 
     function minutesText(m) {
@@ -453,67 +660,129 @@
         return h ? h + 'h' + (mm ? ' ' + mm + 'm' : '') : mm + 'm';
     }
 
-    function entryHtml(e, open) {
-        var d = parseLocal(e.workDate);
-        var t = titleOf(e);
+    function metaHtml(e) {
         var meta = [];
         (e.contacts || []).forEach(function (c) { meta.push('<span class="dw-chip plain">' + esc(c.name) + '</span>'); });
         if (e.teamName) meta.push('<span class="dw-chip team">' + esc(e.teamName) + '</span>');
         if (e.kindName) meta.push('<span class="dw-chip kind">' + esc(e.kindName) + '</span>');
-        if (e.storyRef) meta.push('<span>Story ' + storyHtml(e.storyRef) + '</span>');
-        (e.links || []).forEach(function (l) { meta.push(linkHtml(l)); });
+        if (e.storyRef) meta.push('<span>Jira ' + storyHtml(e.storyRef) + '</span>');
         if (e.minutesSpent) meta.push('<span>' + esc(minutesText(e.minutesSpent)) + '</span>');
-        // Story 6933: rolled up, only the head shows (time and title); rolled down, the rest.
-        return '<div class="dw-entry' + (e.followUp ? ' follow' : '') + (open ? '' : ' is-folded') + '" data-id="' + e.id + '" data-testid="dw-entry">' +
+        return meta.length ? '<div class="dw-meta">' + meta.join('') + '</div>' : '';
+    }
+
+    function linksHtml(e) {
+        var links = linksOf(e);
+        if (!links.length) return '';
+        return '<div class="dw-links-list" data-testid="dw-entry-links">' + links.map(function (l) {
+            return '<span class="dw-weblink">&#128279; ' + linkHtml(l.url, l.name) + '</span>';
+        }).join('') + '</div>';
+    }
+
+    function notesHtml(list, showDay) {
+        if (!list || !list.length) return '';
+        return '<div class="dw-timeline" data-testid="dw-entry-notes">' + list.map(function (n) {
+            return '<div class="dw-tnote" data-testid="dw-entry-note">' +
+                (showDay ? '<div class="dw-tday">' + esc(shortDay(n.noteDate)) + '</div>' : '') +
+                '<div class="dw-ttext">' + esc(n.text) + (n.cut ? '... <span class="dw-sub">(View shows all of it)</span>' : '') + '</div>' +
+            '</div>';
+        }).join('') + '</div>';
+    }
+
+    /**
+     * One story card. key = its remembered open state; side = what the head shows left of the title
+     * (a time in the Days view, the last activity in the Stories view); body = what shows rolled down.
+     */
+    function cardHtml(e, key, side, body, open, badge) {
+        var t = titleOf(e);
+        return '<div class="dw-entry' + (e.followUp ? ' follow' : '') + (open ? '' : ' is-folded') + '" data-id="' + e.id + '" data-key="' + esc(key) + '" data-testid="dw-entry">' +
             '<div class="dw-fold-head dw-entry-head" data-testid="dw-entry-head" role="button" tabindex="0" aria-expanded="' + (open ? 'true' : 'false') + '">' +
                 '<span class="dw-chev" aria-hidden="true">&#9662;</span>' +
-                '<span class="dw-time">' + (d ? esc(clock(d)) : '') + '</span>' +
+                '<span class="dw-time">' + side + '</span>' +
                 '<span class="dw-title' + (t.untitled ? ' untitled' : '') + '" data-testid="dw-entry-title">' + esc(t.text) + '</span>' +
+                (badge ? '<span class="dw-badge" data-testid="dw-entry-badge">' + esc(badge) + '</span>' : '') +
                 (e.followUp ? '<span class="dw-mark" title="Needs a follow-up">&#9873;</span>' : '') +
             '</div>' +
             '<div class="dw-entry-body">' +
-            '<div class="dw-main">' +
-                (e.workDone ? '<div class="dw-what" data-testid="dw-entry-what">' + esc(e.workDone) + '</div>' : '') +
-                (meta.length ? '<div class="dw-meta">' + meta.join('') + '</div>' : '') +
-                (e.notesPreview ? '<div class="dw-notes">' + esc(e.notesPreview) + (e.notesCut ? '...' : '') + '</div>' : '') +
-            '</div>' +
-            '<div class="dw-acts">' +
-                '<button type="button" class="dw-flag' + (e.followUp ? ' on' : '') + '" data-flag="' + e.id + '" data-testid="dw-entry-flag"' +
-                    ' title="' + (e.followUp ? 'Needs a follow-up. Tap when it is dealt with.' : 'Tap to mark it as needing a follow-up.') + '">' +
-                    (e.followUp ? '&#9873; Follow up' : '&#9872; Follow up') + '</button>' +
-                '<a data-view="' + e.id + '" data-testid="dw-entry-view">View</a>' +
-                '<a data-edit="' + e.id + '" data-testid="dw-entry-edit">Edit</a>' +
-            '</div>' +
+                '<div class="dw-main">' + body + '</div>' +
+                '<div class="dw-acts">' +
+                    '<button type="button" class="dw-flag' + (e.followUp ? ' on' : '') + '" data-flag="' + e.id + '" data-testid="dw-entry-flag"' +
+                        ' title="' + (e.followUp ? 'Needs a follow-up. Tap when it is dealt with.' : 'Tap to mark it as needing a follow-up.') + '">' +
+                        (e.followUp ? '&#9873; Follow up' : '&#9872; Follow up') + '</button>' +
+                    '<a data-note="' + e.id + '" data-testid="dw-entry-add-note">+ Note</a>' +
+                    '<a data-view-entry="' + e.id + '" data-testid="dw-entry-view">View</a>' +
+                    '<a data-edit="' + e.id + '" data-testid="dw-entry-edit">Edit</a>' +
+                '</div>' +
             '</div>' +
         '</div>';
     }
 
+    function storyBody(e) {
+        var d = parseLocal(e.workDate);
+        return '<div class="dw-started">Started ' + (d ? esc(dayLabel(d) + ', ' + clock(d)) : '') + '</div>' +
+            (e.workDone ? '<div class="dw-what" data-testid="dw-entry-what">' + esc(e.workDone) + '</div>' : '') +
+            metaHtml(e) + linksHtml(e) + notesHtml(mNotesByEntry[e.id], true);
+    }
+
+    function dayItemHtml(g, it, opened) {
+        var e = it.entry, d = parseLocal(e.workDate);
+        var key = 'd' + g.key + '-' + e.id;
+        var body = (it.started
+                ? '<div class="dw-started">Started this day</div>' +
+                  (e.workDone ? '<div class="dw-what" data-testid="dw-entry-what">' + esc(e.workDone) + '</div>' : '')
+                : '<div class="dw-started">Started ' + (d ? esc(shortDay(isoDay(d))) : '') + '</div>') +
+            metaHtml(e) + linksHtml(e) + notesHtml(it.notes, false);
+        var side = it.started && d ? esc(clock(d)) : 'note';
+        var badge = it.notes.length ? it.notes.length + (it.notes.length === 1 ? ' note' : ' notes') : '';
+        return cardHtml(e, key, side, body, opened.indexOf(key) >= 0, badge);
+    }
+
     function render(flashId) {
         var f = filterNow();
+        var opened = listOf(KEY_OPEN);
         var n = mEntries.length;
-        $('dwCount').textContent = n ? '(' + n + ')' : '';
+        $('dwCount').textContent = n ? '(' + n + (n === 1 ? ' story' : ' stories') + ')' : '';
         if (!n) {
             $('dwList').innerHTML = '<div class="dw-empty" data-testid="dw-empty">' +
-                (f.q || f.followUp ? 'Nothing matches.' : 'Nothing logged ' + (RANGE_NAMES[f.range] || '').toLowerCase() + ' yet.') + '</div>';
+                (f.q || f.followUp ? 'Nothing matches.' : 'Nothing logged for ' + esc(f.span.label) + '.') + '</div>';
             $('statusBar').textContent = 'Echo | Daily Work';
             paintFoldAll();
             return;
         }
-        var folded = foldedDays();
-        var opened = openEntries();
-        if (flashId && opened.indexOf(String(flashId)) < 0) { opened.push(String(flashId)); setOpenEntries(opened); }
-        $('dwList').innerHTML = groupByDay(mEntries).map(function (g) {
-            var isFolded = folded.indexOf(g.key) >= 0;
-            return '<div class="dw-day' + (isFolded ? ' is-folded' : '') + '" data-day="' + g.key + '" data-testid="dw-day">' +
-                '<div class="dw-fold-head" data-testid="dw-day-head">' + esc(dayLabel(g.date)) +
-                    ' <span class="dw-sub">' + g.entries.length + (g.entries.length === 1 ? ' entry' : ' entries') +
-                    (g.minutes ? ', ' + esc(minutesText(g.minutes)) : '') + '</span>' +
-                    '<span class="dw-chev" aria-hidden="true">&#9662;</span></div>' +
-                '<div class="dw-fold-body">' + g.entries.map(function (e) { return entryHtml(e, opened.indexOf(String(e.id)) >= 0); }).join('') + '</div>' +
-            '</div>';
-        }).join('');
+        if (f.view === 'days') {
+            var folded = listOf(KEY_DAYS);
+            var groups = groupByDay();
+            if (flashId) {
+                groups.forEach(function (g) {
+                    var key = 'd' + g.key + '-' + flashId;
+                    if (g.byId[flashId] && opened.indexOf(key) < 0) opened.push(key);
+                });
+                setListOf(KEY_OPEN, opened, MAX_OPEN);
+            }
+            $('dwList').innerHTML = groups.length ? groups.map(function (g) {
+                var isFolded = folded.indexOf(g.key) >= 0;
+                var started = g.items.filter(function (it) { return it.started; }).length;
+                var noted = g.items.reduce(function (s, it) { return s + it.notes.length; }, 0);
+                var bits = [g.items.length + (g.items.length === 1 ? ' story' : ' stories')];
+                if (started) bits.push(started + ' started');
+                if (noted) bits.push(noted + (noted === 1 ? ' note' : ' notes'));
+                return '<div class="dw-day' + (isFolded ? ' is-folded' : '') + '" data-day="' + g.key + '" data-testid="dw-day">' +
+                    '<div class="dw-fold-head" data-testid="dw-day-head">' + esc(dayLabel(g.date)) +
+                        ' <span class="dw-sub">' + esc(bits.join(', ')) + '</span>' +
+                        '<span class="dw-chev" aria-hidden="true">&#9662;</span></div>' +
+                    '<div class="dw-fold-body">' + g.items.map(function (it) { return dayItemHtml(g, it, opened); }).join('') + '</div>' +
+                '</div>';
+            }).join('') : '<div class="dw-empty" data-testid="dw-empty">Nothing logged for ' + esc(f.span.label) + '.</div>';
+        } else {
+            if (flashId && opened.indexOf(String(flashId)) < 0) { opened.push(String(flashId)); setListOf(KEY_OPEN, opened, MAX_OPEN); }
+            $('dwList').innerHTML = mEntries.map(function (e) {
+                var last = parseLocal(e.lastActivity || e.workDate);
+                var side = last ? esc(shortDay(isoDay(last))) : '';
+                var badge = e.noteCount ? e.noteCount + (e.noteCount === 1 ? ' note' : ' notes') : '';
+                return cardHtml(e, String(e.id), side, storyBody(e), opened.indexOf(String(e.id)) >= 0, badge);
+            }).join('');
+        }
         var follow = mEntries.filter(function (e) { return e.followUp; }).length;
-        $('statusBar').textContent = n + (n === 1 ? ' entry' : ' entries') + (n >= 500 ? ' (the newest 500)' : '') +
+        $('statusBar').textContent = n + (n === 1 ? ' story' : ' stories') + (n >= 500 ? ' (the newest 500)' : '') +
             (follow ? ' | ' + follow + ' to follow up' : '');
         paintFoldAll();
         if (flashId) {
@@ -529,66 +798,70 @@
     function toggleDay(day, folded) {
         var key = day.getAttribute('data-day');
         day.classList.toggle('is-folded', folded);
-        var list = foldedDays().filter(function (k) { return k !== key; });
+        var list = listOf(KEY_DAYS).filter(function (k) { return k !== key; });
         if (folded) list.push(key);
-        setFoldedDays(list);
+        setListOf(KEY_DAYS, list, MAX_FOLDED_DAYS);
         paintFoldAll();
     }
 
     function toggleEntry(row, folded) {
-        var id = row.getAttribute('data-id');
+        var key = row.getAttribute('data-key');
         row.classList.toggle('is-folded', folded);
         var head = row.querySelector('.dw-entry-head');
         if (head) head.setAttribute('aria-expanded', folded ? 'false' : 'true');
-        var list = openEntries().filter(function (k) { return k !== id; });
-        if (!folded) list.push(id);
-        setOpenEntries(list);
+        var list = listOf(KEY_OPEN).filter(function (k) { return k !== key; });
+        if (!folded) list.push(key);
+        setListOf(KEY_OPEN, list, MAX_OPEN);
         paintFoldAll();
     }
 
-    /** Story 6933: what the next Fold All tap does -- 'days' (open the days, entries rolled up), 'all', or 'fold'. */
+    /**
+     * What the next Fold All tap does. Days view (house rule, three levels): 'days' (open the days,
+     * stories rolled up), 'all', 'fold'. Stories view (one level): 'all' or 'fold'.
+     */
     function nextFoldStep() {
         var days = Array.prototype.slice.call(document.querySelectorAll('.dw-day'));
         var rows = Array.prototype.slice.call(document.querySelectorAll('.dw-entry'));
+        var allRowsOpen = rows.every(function (r) { return !r.classList.contains('is-folded'); });
+        if (!days.length) return allRowsOpen ? 'fold' : 'all';
         var anyDayOpen = days.some(function (d) { return !d.classList.contains('is-folded'); });
         if (!anyDayOpen) return 'days';
         var allDaysOpen = days.every(function (d) { return !d.classList.contains('is-folded'); });
-        var allRowsOpen = rows.every(function (r) { return !r.classList.contains('is-folded'); });
         return allDaysOpen && allRowsOpen ? 'fold' : 'all';
     }
 
     function paintFoldAll() {
         var btn = $('btnFoldAll');
         btn.hidden = !document.querySelector('.dw-entry');
-        var step = nextFoldStep();
-        btn.textContent = step === 'days' ? 'Open days' : (step === 'all' ? 'Open all' : 'Fold all');
-        btn.title = step === 'days' ? 'Open every day, entries rolled up to their titles'
-            : (step === 'all' ? 'Open every day and every entry' : 'Fold every day and entry');
+        var s = nextFoldStep();
+        btn.textContent = s === 'days' ? 'Open days' : (s === 'all' ? 'Open all' : 'Fold all');
+        btn.title = s === 'days' ? 'Open every day, stories rolled up to their titles'
+            : (s === 'all' ? 'Open every story' : 'Fold everything');
     }
 
     function foldAll() {
-        var step = nextFoldStep();
+        var s = nextFoldStep();
         var days = Array.prototype.slice.call(document.querySelectorAll('.dw-day'));
         var rows = Array.prototype.slice.call(document.querySelectorAll('.dw-entry'));
-        var dayList = foldedDays();
+        var dayList = listOf(KEY_DAYS);
         days.forEach(function (d) {
             var key = d.getAttribute('data-day');
-            d.classList.toggle('is-folded', step === 'fold');
+            d.classList.toggle('is-folded', s === 'fold');
             dayList = dayList.filter(function (k) { return k !== key; });
-            if (step === 'fold') dayList.push(key);
+            if (s === 'fold') dayList.push(key);
         });
-        setFoldedDays(dayList);
-        var openList = openEntries();
+        setListOf(KEY_DAYS, dayList, MAX_FOLDED_DAYS);
+        var openList = listOf(KEY_OPEN);
         rows.forEach(function (r) {
-            var id = r.getAttribute('data-id');
-            var open = step === 'all';
+            var key = r.getAttribute('data-key');
+            var open = s === 'all';
             r.classList.toggle('is-folded', !open);
             var head = r.querySelector('.dw-entry-head');
             if (head) head.setAttribute('aria-expanded', open ? 'true' : 'false');
-            openList = openList.filter(function (k) { return k !== id; });
-            if (open) openList.push(id);
+            openList = openList.filter(function (k) { return k !== key; });
+            if (open) openList.push(key);
         });
-        setOpenEntries(openList);
+        setListOf(KEY_OPEN, openList, MAX_OPEN);
         paintFoldAll();
     }
 
@@ -604,65 +877,95 @@
 
     async function viewEntry(id) {
         var r = await window.LWAuth.apiGet('/api/daily-work/entries/' + id);
-        if (!r || !r.ok || !r.data) { await window.Picasso.error(fail(r, 'Could not open that entry.')); return; }
+        if (!r || !r.ok || !r.data) { await window.Picasso.error(fail(r, 'Could not open that story.')); return; }
         var e = r.data, d = parseLocal(e.workDate);
-        var title = titleOf(e).text;
-        if (title.length > 80) title = title.slice(0, 77) + '...';
+        var notes = (e.noteItems || []).map(function (n) {
+            return '<div style="margin-bottom:8px"><b>' + esc(shortDay(n.noteDate)) + '</b><br>' +
+                esc(n.text).replace(/\n/g, '<br>') + '</div>';
+        }).join('');
         window.LWED.showRecordView({
-            badge: 'Daily Work',
-            title: title,
+            badge: 'Daily Work story',
+            title: titleOf(e).text,
             fields: [
-                { label: 'When', value: d ? dayLabel(d) + ', ' + clock(d) : '' },
+                { label: 'Started', value: d ? dayLabel(d) + ', ' + clock(d) : '' },
                 { label: 'Title', value: e.title || '' },
                 { label: 'What I did', type: 'textarea', value: e.workDone },
+                { label: 'Notes', type: 'html', html: notes },
+                { label: 'Web links', type: 'html', html: linksOf(e).map(function (l) { return linkHtml(l.url, l.name || l.url); }).join('<br>') },
                 { label: 'Who for', value: (e.contacts || []).map(function (c) { return c.name; }).join(', ') },
                 { label: 'Team', value: e.teamName || '' },
                 { label: 'Kind of work', value: e.kindName || '' },
-                { label: 'Story', type: 'html', html: storyHtml(e.storyRef) },
-                { label: 'Links', type: 'html', html: (e.links || []).map(function (l) { return linkHtml(l, l); }).join('<br>') },
+                { label: 'Jira', type: 'html', html: storyHtml(e.storyRef) },
                 { label: 'Minutes spent', value: e.minutesSpent == null ? '' : String(e.minutesSpent) },
-                { label: 'Needs a follow-up', type: 'checkbox', value: !!e.followUp },
-                { label: 'Notes', type: 'textarea', value: e.notes || '' }
+                { label: 'Needs a follow-up', type: 'checkbox', value: !!e.followUp }
             ],
             onEdit: function () { startEdit(e.id); }
         });
     }
 
-    // ---- print: a clean report of what the list shows now ----------------------------------
+    // ---- print: a clean report of exactly what the filters show ---------------------------
 
-    function printReport() {
+    var CELL = 'style="vertical-align:top;border-bottom:1px solid #ddd;padding:3px 4px"';
+    var TH = 'style="text-align:left;border-bottom:1px solid #999;padding:3px 4px"';
+
+    function printNotes(list, showDay) {
+        return (list || []).map(function (n) {
+            return '<div style="margin-top:3px">' + (showDay ? '<b>' + esc(shortDay(n.noteDate)) + ':</b> ' : '') +
+                esc(n.text).replace(/\n/g, '<br>') + (n.cut ? '...' : '') + '</div>';
+        }).join('');
+    }
+    function printRefs(e) {
+        var refs = [];
+        if (e.storyRef) refs.push('Jira ' + esc(e.storyRef));
+        linksOf(e).forEach(function (l) { refs.push(esc(l.name || linkLabel(l.url))); });
+        return refs.join('<br>');
+    }
+    function printWho(e) {
+        return esc([(e.contacts || []).map(function (c) { return c.name; }).join(', '), e.teamName, e.kindName]
+            .filter(Boolean).join(' | '));
+    }
+    function tableHead(cols) {
+        return '<table style="width:100%;border-collapse:collapse;font-size:9.5pt"><thead><tr>' +
+            cols.map(function (h) { return '<th ' + TH + '>' + h + '</th>'; }).join('') + '</tr></thead><tbody>';
+    }
+
+    /** The report as HTML (also what the probe reads). */
+    function reportHtml() {
         var f = filterNow();
-        var what = [RANGE_NAMES[f.range] || 'Everything'];
+        var what = [f.view === 'days' ? 'Days' : 'Stories', f.span.label];
         if (f.q) what.push('matching "' + f.q + '"');
         if (f.followUp) what.push('follow-ups only');
-        var html = '<h1>Daily Work</h1><p>' + esc(what.join(', ')) + ' | ' + mEntries.length +
-            (mEntries.length === 1 ? ' entry' : ' entries') + ' | printed ' + esc(usDate(new Date()) + ' ' + clock(new Date())) + '</p>';
-        if (!mEntries.length) html += '<p>Nothing to show.</p>';
-        groupByDay(mEntries).forEach(function (g) {
-            html += '<h2>' + esc(dayLabel(g.date)) + (g.minutes ? ' (' + esc(minutesText(g.minutes)) + ')' : '') + '</h2>' +
-                '<table style="width:100%;border-collapse:collapse;font-size:9.5pt"><thead><tr>' +
-                ['Time', 'What I did', 'Who for', 'Team', 'Kind', 'Story / links'].map(function (h) {
-                    return '<th style="text-align:left;border-bottom:1px solid #999;padding:3px 4px">' + h + '</th>';
-                }).join('') + '</tr></thead><tbody>' +
-                g.entries.map(function (e) {
-                    var d = parseLocal(e.workDate);
-                    var refs = [];
-                    if (e.storyRef) refs.push(esc(e.storyRef));
-                    (e.links || []).forEach(function (l) { refs.push(esc(linkLabel(l))); });
-                    var cell = 'style="vertical-align:top;border-bottom:1px solid #ddd;padding:3px 4px"';
-                    return '<tr>' +
-                        '<td ' + cell + '>' + (d ? esc(clock(d)) : '') + '</td>' +
-                        '<td ' + cell + '>' + (e.title ? '<b>' + esc(e.title) + '</b>' + (e.workDone ? '<br>' : '') : '') +
-                            esc(e.workDone) + (e.followUp ? ' <b>(follow up)</b>' : '') +
-                            (e.notesPreview ? '<br><i>' + esc(e.notesPreview) + (e.notesCut ? '...' : '') + '</i>' : '') + '</td>' +
-                        '<td ' + cell + '>' + esc((e.contacts || []).map(function (c) { return c.name; }).join(', ')) + '</td>' +
-                        '<td ' + cell + '>' + esc(e.teamName || '') + '</td>' +
-                        '<td ' + cell + '>' + esc(e.kindName || '') + '</td>' +
-                        '<td ' + cell + '>' + refs.join('<br>') + '</td></tr>';
-                }).join('') + '</tbody></table>';
-        });
-        $('dwReport').innerHTML = html;
-        window.Picasso.printThisPage({ selector: '#dwReport', title: 'Daily Work' });
+        var html = '<h1>Daily Work</h1><p>' + esc(what.join(' | ')) + ' | ' + mEntries.length +
+            (mEntries.length === 1 ? ' story' : ' stories') + ' | printed ' + esc(usDate(new Date()) + ' ' + clock(new Date())) + '</p>';
+        if (!mEntries.length) return html + '<p>Nothing to show.</p>';
+        if (f.view === 'days') {
+            groupByDay().forEach(function (g) {
+                html += '<h2>' + esc(dayLabel(g.date)) + ' (' + g.items.length + (g.items.length === 1 ? ' story' : ' stories') + ')</h2>' +
+                    tableHead(['Story', 'What I did that day', 'Who / team / kind', 'Jira / links']) +
+                    g.items.map(function (it) {
+                        var e = it.entry, d = parseLocal(e.workDate);
+                        var did = (it.started ? '<i>Started ' + (d ? esc(clock(d)) : '') + '</i>' + (e.workDone ? '<br>' + esc(e.workDone) : '') : '') +
+                            printNotes(it.notes, false);
+                        return '<tr><td ' + CELL + '><b>' + esc(titleOf(e).text) + '</b>' + (e.followUp ? ' (follow up)' : '') + '</td>' +
+                            '<td ' + CELL + '>' + did + '</td><td ' + CELL + '>' + printWho(e) + '</td><td ' + CELL + '>' + printRefs(e) + '</td></tr>';
+                    }).join('') + '</tbody></table>';
+            });
+            return html;
+        }
+        return html + tableHead(['Story', 'What I did, and the notes', 'Who / team / kind', 'Jira / links']) +
+            mEntries.map(function (e) {
+                var d = parseLocal(e.workDate), last = parseLocal(e.lastActivity || e.workDate);
+                return '<tr><td ' + CELL + '><b>' + esc(titleOf(e).text) + '</b>' + (e.followUp ? ' (follow up)' : '') +
+                        '<br><span style="color:#555">Started ' + (d ? esc(usDate(d)) : '') +
+                        (last && d && isoDay(last) !== isoDay(d) ? ', last ' + esc(usDate(last)) : '') + '</span></td>' +
+                    '<td ' + CELL + '>' + (e.workDone ? esc(e.workDone) : '') + printNotes(mNotesByEntry[e.id], true) + '</td>' +
+                    '<td ' + CELL + '>' + printWho(e) + '</td><td ' + CELL + '>' + printRefs(e) + '</td></tr>';
+            }).join('') + '</tbody></table>';
+    }
+
+    function printReport() {
+        $('dwReport').innerHTML = reportHtml();
+        window.Picasso.printThisPage({ selector: '#dwReport', title: 'Daily Work - ' + filterNow().span.label });
     }
 
     // ---- wire -----------------------------------------------------------------------------
@@ -678,7 +981,17 @@
         $('btnAddNew').addEventListener('click', function (e) { e.stopPropagation(); addNew(); });
         $('btnDelete').addEventListener('click', deleteEntry);
         $('btnPrint').addEventListener('click', function (e) { e.preventDefault(); printReport(); });
-        $('btnFoldAll').addEventListener('click', foldAll);
+        $('btnFoldAll').addEventListener('click', function (e) { e.stopPropagation(); foldAll(); });
+        $('btnAddNote').addEventListener('click', function () { addNoteRow(true); });
+        $('btnAddLink').addEventListener('click', addLinkRow);
+        $('dwNotes').addEventListener('click', function (e) {
+            var b = e.target.closest('[data-drop-note]');
+            if (b) dropNote(+b.getAttribute('data-drop-note'));
+        });
+        $('dwLinks').addEventListener('click', function (e) {
+            var b = e.target.closest('[data-drop-link]');
+            if (b) dropLink(+b.getAttribute('data-drop-link'));
+        });
 
         // Ctrl+Enter (or Cmd+Enter) saves from anywhere in the form.
         $('dwFormCard').addEventListener('keydown', function (e) {
@@ -729,30 +1042,57 @@
         ['fldDate', 'fldTime'].forEach(function (id) {
             $(id).addEventListener('input', function () { mWhenTouched = true; paintWhenHint(); paintMoreSummary(); });
         });
-        ['fldStory', 'fldLinks', 'fldMinutes', 'fldNotes'].forEach(function (id) { $(id).addEventListener('input', paintMoreSummary); });
+        ['fldStory', 'fldMinutes'].forEach(function (id) { $(id).addEventListener('input', paintMoreSummary); });
         $('fldFollowUp').addEventListener('change', paintMoreSummary);
         $('fldKind').addEventListener('change', paintMoreSummary);
 
-        // The list.
+        // The filters (remembered in Echo's database).
         var savedRange = vsGet(KEY_RANGE);
-        if (savedRange && RANGE_NAMES[savedRange]) $('fldRange').value = savedRange;
+        $('fldRange').value = savedRange && RANGE_NAMES[savedRange] ? savedRange : 'week';
+        var savedAnchor = vsGet(KEY_ANCHOR);
+        $('fldAnchor').value = savedAnchor && parseLocal(savedAnchor) ? savedAnchor : isoDay(new Date());
+        setView(vsGet(KEY_VIEW) === 'days' ? 'days' : 'stories');
         $('chkFollowUp').checked = vsGet(KEY_FOLLOW) === '1';
-        $('fldRange').addEventListener('change', function () { vsSet(KEY_RANGE, $('fldRange').value); loadList(); });
+        refreshSelect($('fldRange'));
+        Array.prototype.forEach.call(document.querySelectorAll('[data-view]'), function (b) {
+            b.addEventListener('click', function () { setView(b.getAttribute('data-view')); rememberFilters(); loadList(); });
+        });
+        $('fldRange').addEventListener('change', function () {
+            if (!$('fldAnchor').value) $('fldAnchor').value = isoDay(new Date());
+            rememberFilters();
+            loadList();
+        });
+        $('fldAnchor').addEventListener('change', function () {
+            if (!parseLocal($('fldAnchor').value)) return;
+            var code = $('fldRange').value;
+            if (code === 'today') $('fldRange').value = 'day';
+            if (code === 'week') $('fldRange').value = 'aweek';
+            refreshSelect($('fldRange'));
+            rememberFilters();
+            loadList();
+        });
+        $('btnPrev').addEventListener('click', function () { step(-1); });
+        $('btnNext').addEventListener('click', function () { step(1); });
         $('chkFollowUp').addEventListener('change', function () { vsSet(KEY_FOLLOW, $('chkFollowUp').checked ? '1' : '0'); loadList(); });
         $('fldSearch').addEventListener('input', function () {
             clearTimeout(mSearchTimer);
             mSearchTimer = setTimeout(function () { loadList(); }, 300);
         });
+        if (window.Picasso.rollup) {
+            window.Picasso.rollup.attach({ key: KEY_TOOLS, pane: $('dwHeadTools'), toggle: $('btnTools') });
+        }
 
         $('dwList').addEventListener('click', function (e) {
             var t = e.target;
             var flag = t.closest('[data-flag]');
             if (flag) { toggleFollowUp(+flag.getAttribute('data-flag')); return; }
-            var view = t.closest('[data-view]');
-            if (view) { viewEntry(+view.getAttribute('data-view')); return; }
+            var note = t.closest('[data-note]');
+            if (note) { startEdit(+note.getAttribute('data-note'), { addNote: true }); return; }
+            var v = t.closest('[data-view-entry]');
+            if (v) { viewEntry(+v.getAttribute('data-view-entry')); return; }
             var edit = t.closest('[data-edit]');
             if (edit) { startEdit(+edit.getAttribute('data-edit')); return; }
-            if (t.closest('a')) return;   // a story or Confluence link opens itself
+            if (t.closest('a')) return;   // a Jira or web link opens itself
             var entryHead = t.closest('.dw-entry-head');
             if (entryHead) { var row = entryHead.parentNode; toggleEntry(row, !row.classList.contains('is-folded')); return; }
             var head = t.closest('.dw-day > .dw-fold-head');
@@ -767,6 +1107,9 @@
             toggleEntry(row, !row.classList.contains('is-folded'));
         });
     }
+
+    // For a probe: the report as it would print now.
+    window.DailyWork = { reportHtml: function () { return reportHtml(); } };
 
     (async function () {
         await window.LWAuth.ensureAuth();

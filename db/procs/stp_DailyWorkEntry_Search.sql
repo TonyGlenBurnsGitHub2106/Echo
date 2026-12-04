@@ -11,7 +11,9 @@ CREATE PROCEDURE dbo.stp_DailyWorkEntry_Search
     @prmContactID    INT           = NULL,
     @prmTeamID       INT           = NULL,
     @prmFollowUpOnly BIT           = 0,
-    @prmTop          INT           = 500
+    @prmTop          INT           = 500,
+    @prmActivity     BIT           = 0       -- Story 6934: 1 = the dates match the entry's day OR a note's day,
+                                            -- and the newest activity comes first
 AS
 
 /*
@@ -34,6 +36,7 @@ Date        Developer    Description
 ----------  -----------  ------------------------------------------------------------
 2026-11-25  Felix        New (Story 6852).
 2026-12-03  Felix        Story 6933: returns and searches Title.
+2026-12-03  Felix        Story 6934: @prmActivity (a note's day counts too), link names, note counts.
 
 */
 
@@ -59,10 +62,14 @@ END
 SELECT TOP (@top)
        v.DailyWorkEntryID, v.WorkDate, v.WorkDone, v.Title, v.StoryRef, v.TeamID, v.TeamName,
        v.DailyWorkKindID, v.KindName, v.MinutesSpent, v.IsFollowUp, v.NotesPreview, v.NotesCut,
-       v.ContactList, v.LinkList, v.CreatedBy, v.CreatedDate, v.ModifiedBy, v.ModifiedDate
+       v.ContactList, v.LinkList, v.LinkNameList, v.NoteCount, v.LastNoteDate, v.LastActivity, v.CreatedBy, v.CreatedDate, v.ModifiedBy, v.ModifiedDate
 FROM   dbo.vw_DailyWorkEntry v
-WHERE  (@prmFromDate IS NULL OR v.WorkDate >= CAST(@prmFromDate AS DATETIME))
-  AND  (@to IS NULL OR v.WorkDate < @to)
+WHERE  (   ((@prmFromDate IS NULL OR v.WorkDate >= CAST(@prmFromDate AS DATETIME)) AND (@to IS NULL OR v.WorkDate < @to))
+        OR (ISNULL(@prmActivity, 0) = 1
+            AND EXISTS (SELECT 1 FROM dbo.DailyWorkNote n
+                        WHERE n.DailyWorkEntryID = v.DailyWorkEntryID
+                          AND (@prmFromDate IS NULL OR n.NoteDate >= @prmFromDate)
+                          AND (@prmToDate IS NULL OR n.NoteDate <= @prmToDate))))
   AND  (@prmTeamID IS NULL OR v.TeamID = @prmTeamID)
   AND  (ISNULL(@prmFollowUpOnly, 0) = 0 OR v.IsFollowUp = 1)
   AND  (@prmContactID IS NULL OR EXISTS (SELECT 1 FROM dbo.DailyWorkEntryContact x
@@ -71,6 +78,7 @@ WHERE  (@prmFromDate IS NULL OR v.WorkDate >= CAST(@prmFromDate AS DATETIME))
                    WHERE ISNULL(v.Title, N'') + N' ' + ISNULL(v.WorkDone, N'') + N' ' + ISNULL(v.StoryRef, N'') + N' ' + ISNULL(v.TeamName, N'') + N' '
                          + ISNULL(v.KindName, N'') + N' ' + ISNULL(v.ContactList, N'') + N' ' + ISNULL(v.LinkList, N'')
                          NOT LIKE N'%' + REPLACE(REPLACE(REPLACE(w.Word, N'[', N'[[]'), N'%', N'[%]'), N'_', N'[_]') + N'%')
-ORDER BY v.WorkDate DESC, v.DailyWorkEntryID DESC
+ORDER BY CASE WHEN ISNULL(@prmActivity, 0) = 1 THEN v.LastActivity ELSE v.WorkDate END DESC,
+         v.WorkDate DESC, v.DailyWorkEntryID DESC
 
 GO

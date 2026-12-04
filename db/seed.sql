@@ -369,3 +369,22 @@ BEGIN
     END CATCH
 END
 GO
+
+-- ---- Story 6934 (2026-12-03): each Daily Work entry's old Notes become its first dated note ----
+-- Tony chose "Becomes the first note". Copied ONCE (a database mark records it), dated the entry's day;
+-- DailyWorkEntry.Notes itself is left as it was, a safety copy. An entry that already has notes is skipped.
+IF NOT EXISTS (SELECT 1 FROM sys.extended_properties WHERE class = 0 AND name = N'Seed_DailyWorkNotes_FromNotes')
+BEGIN
+    INSERT INTO dbo.DailyWorkNote (DailyWorkEntryID, NoteDate, NoteText, CreatedBy, CreatedDate)
+    SELECT e.DailyWorkEntryID, CAST(e.WorkDate AS DATE), e.Notes, e.CreatedBy, e.CreatedDate
+    FROM   dbo.DailyWorkEntry e
+    WHERE  NULLIF(LTRIM(RTRIM(ISNULL(e.Notes, N''))), N'') IS NOT NULL
+      AND  NOT EXISTS (SELECT 1 FROM dbo.DailyWorkNote n WHERE n.DailyWorkEntryID = e.DailyWorkEntryID)
+    BEGIN TRY
+        EXEC sys.sp_addextendedproperty @name = N'Seed_DailyWorkNotes_FromNotes', @value = N'Story 6934, 2026-12-03'
+    END TRY
+    BEGIN CATCH
+        PRINT 'Could not mark the Daily Work notes copy as done: ' + ERROR_MESSAGE()
+    END CATCH
+END
+GO

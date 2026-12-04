@@ -15,9 +15,12 @@ CREATE PROCEDURE dbo.stp_DailyWorkEntry_Save
     @prmIsFollowUp       BIT            = 0,
     @prmNotes            NVARCHAR(MAX)  = NULL,
     @prmContactIDs       VARCHAR(4000)  = NULL,   -- "12,7,30" in the order picked
-    @prmLinks            NVARCHAR(MAX)  = NULL,   -- one URL per line
+    @prmLinks            NVARCHAR(MAX)  = NULL,   -- one link per line: the URL, or the URL, a TAB and its name (Story 6934)
     @prmUser             NVARCHAR(100)  = NULL,
-    @prmTitle            NVARCHAR(200)  = NULL    -- Story 6933: the short line a rolled-up row shows
+    @prmTitle            NVARCHAR(200)  = NULL,   -- Story 6933: the short line a rolled-up row shows
+    @prmNoteItems        NVARCHAR(MAX)  = NULL    -- Story 6934: the dated notes, the whole set, as
+                                                 -- <notes><n id="7" d="20261203">text</n>...</notes>;
+                                                 -- NULL = leave the notes as they are
 AS
 
 /*
@@ -32,6 +35,11 @@ nothing (SaveRefusedException shows it as is):
   - minutes outside 0 .. 1440
   - a link that does not start with http:// or https:// (no javascript: in an href)
   - a new entry with the same title and words as one saved in the last two minutes (a double tap)
+
+Story 6934: links may carry a name (the URL, a TAB, the name). @prmNoteItems, when given, is the
+entry's whole set of dated notes: notes it leaves out are deleted, an id it names is updated (it must
+belong to this entry), a note with no id is added; a note with blank text is dropped; a missing or
+bad day is refused. When @prmNoteItems is given the old single Notes column is left as it was.
 
 Contacts and links are replaced as a set. A contact with no team yet is given the entry's
 team, so the page can fill the team from the contact next time.
@@ -51,6 +59,7 @@ Date        Developer    Description
 ----------  -----------  ------------------------------------------------------------
 2026-11-25  Felix        New (Story 6852).
 2026-12-03  Felix        Story 6933: @prmTitle; a title or what I did is enough.
+2026-12-03  Felix        Story 6934: link names; @prmNoteItems, the dated notes as a set.
 
 */
 
@@ -104,15 +113,23 @@ BEGIN
     RETURN
 END
 
--- One URL per line; blank lines dropped; tabs never kept (the list separator in the view).
-DECLARE @links TABLE (Seq INT IDENTITY(1,1), LinkUrl NVARCHAR(1000))
-DECLARE @rest NVARCHAR(MAX) = REPLACE(REPLACE(ISNULL(@prmLinks, N''), NCHAR(13), N''), NCHAR(9), N'')
-DECLARE @at INT, @one NVARCHAR(MAX)
+-- One link per line; blank lines dropped. A line is the URL, or the URL, a TAB and its name (Story 6934).
+-- No tab is ever kept in a URL or a name (the list separator in the view).
+DECLARE @links TABLE (Seq INT IDENTITY(1,1), LinkUrl NVARCHAR(1000), LinkName NVARCHAR(200))
+DECLARE @rest NVARCHAR(MAX) = REPLACE(ISNULL(@prmLinks, N''), NCHAR(13), N'')
+DECLARE @at INT, @one NVARCHAR(MAX), @name NVARCHAR(MAX), @tab INT
 WHILE LEN(@rest) > 0
 BEGIN
     SET @at = CHARINDEX(NCHAR(10), @rest)
     IF @at = 0 BEGIN SET @one = @rest; SET @rest = N'' END
     ELSE BEGIN SET @one = LEFT(@rest, @at - 1); SET @rest = SUBSTRING(@rest, @at + 1, LEN(@rest)) END
+    SET @name = NULL
+    SET @tab = CHARINDEX(NCHAR(9), @one)
+    IF @tab > 0
+    BEGIN
+        SET @name = NULLIF(LTRIM(RTRIM(REPLACE(SUBSTRING(@one, @tab + 1, LEN(@one)), NCHAR(9), N' '))), N'')
+        SET @one = LEFT(@one, @tab - 1)
+    END
     SET @one = LTRIM(RTRIM(@one))
     IF @one <> N''
     BEGIN
@@ -126,7 +143,50 @@ BEGIN
             RAISERROR('A link should start with http:// or https://. Nothing was saved.', 16, 1)
             RETURN
         END
-        INSERT INTO @links (LinkUrl) VALUES (@one)
+        IF LEN(ISNULL(@name, N'')) > 200
+        BEGIN
+            RAISERROR('A link name is longer than 200 characters. Nothing was saved.', 16, 1)
+            RETURN
+        END
+        INSERT INTO @links (LinkUrl, LinkName) VALUES (@one, @name)
+    END
+END
+
+-- Story 6934: the dated notes, when given.
+DECLARE @notes6934 TABLE (Seq INT IDENTITY(1,1), NoteID INT NULL, DayText NVARCHAR(20), NoteDay DATE NULL, NoteText NVARCHAR(MAX))
+IF @prmNoteItems IS NOT NULL
+BEGIN
+    DECLARE @x XML
+    BEGIN TRY
+        SET @x = CAST(@prmNoteItems AS XML)
+    END TRY
+    BEGIN CATCH
+        RAISERROR('The notes could not be read. Nothing was saved.', 16, 1)
+        RETURN
+    END CATCH
+    INSERT INTO @notes6934 (NoteID, DayText, NoteText)
+    SELECT NULLIF(t.c.value('@id', 'INT'), 0),
+           LTRIM(RTRIM(ISNULL(t.c.value('@d', 'NVARCHAR(20)'), N''))),
+           LTRIM(RTRIM(ISNULL(t.c.value('.', 'NVARCHAR(MAX)'), N'')))
+    FROM   @x.nodes('/notes/n') t(c)
+    DELETE FROM @notes6934 WHERE NoteText = N''
+    -- yyyymmdd, checked by shape and then converted with style 112 (safe on SQL Server 2012).
+    IF EXISTS (SELECT 1 FROM @notes6934 WHERE DayText NOT LIKE '[12][0-9][0-9][0-9][01][0-9][0-3][0-9]' OR ISDATE(DayText) = 0)
+    BEGIN
+        RAISERROR('A note needs a day. Nothing was saved.', 16, 1)
+        RETURN
+    END
+    UPDATE @notes6934 SET NoteDay = CONVERT(DATE, DayText, 112)
+    IF (SELECT COUNT(*) FROM @notes6934) > 500
+    BEGIN
+        RAISERROR('A story can hold up to 500 notes. Nothing was saved.', 16, 1)
+        RETURN
+    END
+    IF EXISTS (SELECT 1 FROM @notes6934 x WHERE x.NoteID IS NOT NULL
+               AND NOT EXISTS (SELECT 1 FROM dbo.DailyWorkNote n WHERE n.DailyWorkNoteID = x.NoteID AND n.DailyWorkEntryID = @id))
+    BEGIN
+        RAISERROR('A note on this entry is no longer in Echo. Nothing was saved.', 16, 1)
+        RETURN
     END
 END
 
@@ -147,7 +207,7 @@ BEGIN TRAN
         INSERT INTO dbo.DailyWorkEntry (WorkDate, Title, WorkDone, StoryRef, TeamID, DailyWorkKindID, MinutesSpent,
                                         IsFollowUp, Notes, CreatedBy)
         VALUES (@when, @title, @workDone, @story, @prmTeamID, @prmDailyWorkKindID, @prmMinutesSpent,
-                ISNULL(@prmIsFollowUp, 0), @notes, @prmUser)
+                ISNULL(@prmIsFollowUp, 0), CASE WHEN @prmNoteItems IS NULL THEN @notes END, @prmUser)
         SET @id = SCOPE_IDENTITY()
     END
     ELSE
@@ -161,7 +221,7 @@ BEGIN TRAN
                DailyWorkKindID = @prmDailyWorkKindID,
                MinutesSpent    = @prmMinutesSpent,
                IsFollowUp      = ISNULL(@prmIsFollowUp, 0),
-               Notes           = @notes,
+               Notes           = CASE WHEN @prmNoteItems IS NULL THEN @notes ELSE Notes END,   -- Story 6934
                ModifiedBy      = @prmUser,
                ModifiedDate    = GETDATE()
         WHERE  DailyWorkEntryID = @id
@@ -185,14 +245,31 @@ BEGIN TRAN
 
     -- Links: replaced as a set when they changed. Compared in a binary collation: a URL's path is
     -- case sensitive, so "/Page" -> "/page" is a change (the database collation would call it equal).
-    IF EXISTS (SELECT LinkUrl COLLATE Latin1_General_BIN2, SortOrder FROM dbo.DailyWorkEntryLink WHERE DailyWorkEntryID = @id
-               EXCEPT SELECT LinkUrl COLLATE Latin1_General_BIN2, Seq * 10 FROM @links)
-       OR EXISTS (SELECT LinkUrl COLLATE Latin1_General_BIN2, Seq * 10 FROM @links
-                  EXCEPT SELECT LinkUrl COLLATE Latin1_General_BIN2, SortOrder FROM dbo.DailyWorkEntryLink WHERE DailyWorkEntryID = @id)
+    IF EXISTS (SELECT LinkUrl COLLATE Latin1_General_BIN2, LinkName COLLATE Latin1_General_BIN2, SortOrder FROM dbo.DailyWorkEntryLink WHERE DailyWorkEntryID = @id
+               EXCEPT SELECT LinkUrl COLLATE Latin1_General_BIN2, LinkName COLLATE Latin1_General_BIN2, Seq * 10 FROM @links)
+       OR EXISTS (SELECT LinkUrl COLLATE Latin1_General_BIN2, LinkName COLLATE Latin1_General_BIN2, Seq * 10 FROM @links
+                  EXCEPT SELECT LinkUrl COLLATE Latin1_General_BIN2, LinkName COLLATE Latin1_General_BIN2, SortOrder FROM dbo.DailyWorkEntryLink WHERE DailyWorkEntryID = @id)
     BEGIN
         DELETE FROM dbo.DailyWorkEntryLink WHERE DailyWorkEntryID = @id
-        INSERT INTO dbo.DailyWorkEntryLink (DailyWorkEntryID, LinkUrl, SortOrder)
-        SELECT @id, LinkUrl, Seq * 10 FROM @links ORDER BY Seq
+        INSERT INTO dbo.DailyWorkEntryLink (DailyWorkEntryID, LinkUrl, LinkName, SortOrder)
+        SELECT @id, LinkUrl, LinkName, Seq * 10 FROM @links ORDER BY Seq
+    END
+
+    -- Story 6934: the dated notes, replaced as a set when given.
+    IF @prmNoteItems IS NOT NULL
+    BEGIN
+        DELETE n FROM dbo.DailyWorkNote n
+        WHERE  n.DailyWorkEntryID = @id
+          AND  NOT EXISTS (SELECT 1 FROM @notes6934 x WHERE x.NoteID = n.DailyWorkNoteID)
+
+        UPDATE n SET NoteDate = x.NoteDay, NoteText = x.NoteText, ModifiedBy = @prmUser, ModifiedDate = GETDATE()
+        FROM   dbo.DailyWorkNote n
+        JOIN   @notes6934 x ON x.NoteID = n.DailyWorkNoteID
+        WHERE  n.DailyWorkEntryID = @id
+          AND  (n.NoteDate <> x.NoteDay OR n.NoteText COLLATE Latin1_General_BIN2 <> x.NoteText COLLATE Latin1_General_BIN2)
+
+        INSERT INTO dbo.DailyWorkNote (DailyWorkEntryID, NoteDate, NoteText, CreatedBy)
+        SELECT @id, x.NoteDay, x.NoteText, @prmUser FROM @notes6934 x WHERE x.NoteID IS NULL ORDER BY x.Seq
     END
 
     -- A contact with no team yet joins this entry's team.

@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
@@ -29,7 +30,9 @@ import java.util.function.Supplier;
  *   POST   /api/daily-work/teams     {name}           find or create
  *   POST   /api/daily-work/contacts  {name, teamId}   find or create
  *   POST   /api/daily-work/kinds     {name}           find or create
- *   GET    /api/daily-work/entries?from&to&q&contactId&teamId&followUp&top
+ *   GET    /api/daily-work/entries?from&to&q&contactId&teamId&followUp&top&activity
+ *          (Story 6934: activity=true -- a note's day counts as well, newest activity first)
+ *   GET    /api/daily-work/notes?from&to&entryIds&top   dated notes (Story 6934)
  *   GET    /api/daily-work/entries/{id}
  *   POST   /api/daily-work/entries        EntryDraft  -> {id}
  *   PUT    /api/daily-work/entries/{id}   EntryDraft  -> {id}
@@ -75,8 +78,19 @@ public class DailyWorkController {
             @RequestParam(name = "contactId", required = false) Integer contactId,
             @RequestParam(name = "teamId", required = false) Integer teamId,
             @RequestParam(name = "followUp", defaultValue = "false") boolean followUp,
-            @RequestParam(name = "top", defaultValue = "500") int top) {
-        return answer(() -> service.search(new Filter(from, to, q, contactId, teamId, followUp, top)));
+            @RequestParam(name = "top", defaultValue = "500") int top,
+            @RequestParam(name = "activity", defaultValue = "false") boolean activity) {
+        return answer(() -> service.search(new Filter(from, to, q, contactId, teamId, followUp, top, activity)));
+    }
+
+    /** Story 6934: the dated notes in a span of days and / or of the listed stories. */
+    @GetMapping("/notes")
+    public ResponseEntity<?> notes(
+            @RequestParam(name = "from", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(name = "to", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(name = "entryIds", required = false) List<Integer> entryIds,
+            @RequestParam(name = "top", defaultValue = "2000") int top) {
+        return answer(() -> service.searchNotes(from, to, entryIds, top));
     }
 
     @GetMapping("/entries/{id}")

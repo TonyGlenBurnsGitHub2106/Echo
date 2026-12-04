@@ -6,10 +6,14 @@ import com.echo.DailyWorkModels.EntryDraft;
 import com.echo.DailyWorkModels.Filter;
 import com.echo.DailyWorkModels.Kind;
 import com.echo.DailyWorkModels.Lookups;
+import com.echo.DailyWorkModels.Note;
+import com.echo.DailyWorkModels.NoteDraft;
 import com.echo.DailyWorkModels.Team;
+import com.echo.DailyWorkModels.WebLink;
 
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -30,6 +34,8 @@ public class DailyWorkService {
     static final int MAX_CONTACT   = 150;
     static final int MAX_LINKS     = 50;
     static final int MAX_CONTACTS  = 50;
+    static final int MAX_LINK_NAME = 200;     // Story 6934
+    static final int MAX_NOTES     = 500;     // Story 6934
 
     private final DailyWorkRepository repo;
 
@@ -58,7 +64,23 @@ public class DailyWorkService {
         if (text != null && text.length() > 200) text = text.substring(0, 200);
         int top = f.top() <= 0 ? 500 : Math.min(f.top(), 2000);
         return repo.search(new Filter(f.fromDate(), f.toDate(), text == null || text.isEmpty() ? null : text,
-            positiveOrNull(f.contactId()), positiveOrNull(f.teamId()), f.followUpOnly(), top));
+            positiveOrNull(f.contactId()), positiveOrNull(f.teamId()), f.followUpOnly(), top, f.activity()));
+    }
+
+    /**
+     * Story 6934: the dated notes in a span of days, or every note of the given stories (for the
+     * Days view and Print). At least one of the three must be given.
+     */
+    public List<Note> searchNotes(LocalDate from, LocalDate to, List<Integer> entryIds, int top) {
+        if (from != null && to != null && to.isBefore(from))
+            throw new IllegalArgumentException("The To date is before the From date.");
+        List<Integer> ids = entryIds == null ? List.of()
+            : new ArrayList<>(new LinkedHashSet<>(entryIds.stream().filter(x -> x != null && x > 0).toList()));
+        if (ids.size() > 2000) throw new IllegalArgumentException("Ask for the notes of up to 2000 stories at a time.");
+        if (from == null && to == null && ids.isEmpty())
+            throw new IllegalArgumentException("Give a day, a span of days or the stories.");
+        int cap = top <= 0 ? 2000 : Math.min(top, 5000);
+        return repo.searchNotes(from, to, ids, cap);
     }
 
     public Optional<Entry> get(int id) {
@@ -86,8 +108,41 @@ public class DailyWorkService {
             d.contactIds() == null ? List.of() : d.contactIds().stream().filter(x -> x != null && x > 0).toList()));
         if (contacts.size() > MAX_CONTACTS) throw new IllegalArgumentException("An entry can name up to " + MAX_CONTACTS + " contacts.");
 
+        // Story 6934: webLinks (a URL and an optional name each) win over the plain links list.
+        List<WebLink> webLinks = null;
+        if (d.webLinks() != null) {
+            webLinks = new ArrayList<>();
+            for (WebLink w : d.webLinks()) {
+                if (w == null) continue;
+                String u = w.url() == null ? "" : w.url().trim();
+                if (u.isEmpty()) continue;
+                if (!u.regionMatches(true, 0, "http://", 0, 7) && !u.regionMatches(true, 0, "https://", 0, 8))
+                    throw new IllegalArgumentException("A link should start with http:// or https://");
+                if (u.contains("\t") || u.contains("\n") || u.contains("\r"))
+                    throw new IllegalArgumentException("A link cannot hold a tab or a line break.");
+                String n = w.name() == null ? null : w.name().replaceAll("[\\t\\r\\n]+", " ").trim();
+                if (n != null && n.isEmpty()) n = null;
+                if (n != null && n.length() > MAX_LINK_NAME)
+                    throw new IllegalArgumentException("A link name is longer than " + MAX_LINK_NAME + " characters.");
+                webLinks.add(new WebLink(u, n));
+            }
+            if (webLinks.size() > MAX_LINKS) throw new IllegalArgumentException("An entry can hold up to " + MAX_LINKS + " links.");
+        }
+
+        // Story 6934: the dated notes, the whole set (null = leave them alone). Blank ones are dropped.
+        List<NoteDraft> notes = null;
+        if (d.noteItems() != null) {
+            notes = new ArrayList<>();
+            for (NoteDraft n : d.noteItems()) {
+                if (n == null || n.text() == null || n.text().isBlank()) continue;
+                notes.add(new NoteDraft(positiveOrNull(n.id()), n.noteDate() == null ? LocalDate.now() : n.noteDate(),
+                    n.text().trim()));
+            }
+            if (notes.size() > MAX_NOTES) throw new IllegalArgumentException("A story can hold up to " + MAX_NOTES + " notes.");
+        }
+
         List<String> links = new ArrayList<>();
-        if (d.links() != null) {
+        if (webLinks == null && d.links() != null) {
             for (String l : d.links()) {
                 if (l == null) continue;
                 for (String one : l.split("\\r?\\n")) {
@@ -102,7 +157,8 @@ public class DailyWorkService {
         if (links.size() > MAX_LINKS) throw new IllegalArgumentException("An entry can hold up to " + MAX_LINKS + " links.");
 
         EntryDraft clean = new EntryDraft(d.workDate(), workDone, story, positiveOrNull(d.teamId()),
-            positiveOrNull(d.kindId()), d.minutesSpent(), d.isFollowUp(), blankToNull(d.notes()), contacts, links, title);
+            positiveOrNull(d.kindId()), d.minutesSpent(), d.isFollowUp(), blankToNull(d.notes()), contacts,
+            webLinks == null ? links : webLinks.stream().map(WebLink::url).toList(), title, webLinks, notes);
         return repo.save(Math.max(id, 0), clean, user);
     }
 

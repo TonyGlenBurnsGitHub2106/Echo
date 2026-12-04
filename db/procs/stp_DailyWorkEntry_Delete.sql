@@ -24,6 +24,7 @@ VERSION HISTORY
 Date        Developer    Description
 ----------  -----------  ------------------------------------------------------------
 2026-11-25  Felix        New (Story 6852).
+2026-12-03  Felix        Story 6934: its dated notes go too.
 
 */
 
@@ -35,6 +36,7 @@ DECLARE @n INT = 0
 BEGIN TRAN
     DELETE FROM dbo.DailyWorkEntryContact WHERE DailyWorkEntryID = @prmDailyWorkEntryID
     DELETE FROM dbo.DailyWorkEntryLink    WHERE DailyWorkEntryID = @prmDailyWorkEntryID
+    DELETE FROM dbo.DailyWorkNote         WHERE DailyWorkEntryID = @prmDailyWorkEntryID   -- Story 6934
     DELETE FROM dbo.DailyWorkEntry        WHERE DailyWorkEntryID = @prmDailyWorkEntryID
     SET @n = @@ROWCOUNT
 COMMIT

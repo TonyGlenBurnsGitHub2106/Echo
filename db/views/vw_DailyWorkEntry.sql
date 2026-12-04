@@ -12,7 +12,11 @@ names, and its contacts and links folded into one column each, so a list is one 
   ContactList  "id:name" items separated by a TAB, in the order they were picked (a tab is legal
                in FOR XML; the save procs keep tabs out of names and links)
   LinkList     the URLs separated by a TAB, in the order they were typed
-  Notes        the full notes -- list procs must NOT return it (they read NotesPreview)
+  Notes        the full notes -- list procs must NOT return it (they read NotesPreview). Since Story 6934
+               the dated notes live in DailyWorkNote; this column is the old single note, kept.
+  LinkNameList the link names, TAB-separated and aligned with LinkList (an empty name stays empty)
+  NoteCount, LastNoteDate, LastActivity   the dated notes: how many, the newest note's day, and the
+               later of that day and the entry's own date (what the Stories view sorts by)
 
 VERSION HISTORY
 
@@ -20,6 +24,7 @@ Date        Developer    Description
 ----------  -----------  ------------------------------------------------------------
 2026-11-25  Felix        New (Story 6852).
 2026-12-03  Felix        Story 6933: Title.
+2026-12-03  Felix        Story 6934: LinkNameList, NoteCount, LastNoteDate, LastActivity.
 
 */
 CREATE VIEW dbo.vw_DailyWorkEntry
@@ -52,8 +57,19 @@ SELECT e.DailyWorkEntryID,
               FROM   dbo.DailyWorkEntryLink l
               WHERE  l.DailyWorkEntryID = e.DailyWorkEntryID
               ORDER BY l.SortOrder, l.DailyWorkEntryLinkID
-              FOR XML PATH(''), TYPE).value('.', 'NVARCHAR(MAX)'), 1, 1, N'') AS LinkList
+              FOR XML PATH(''), TYPE).value('.', 'NVARCHAR(MAX)'), 1, 1, N'') AS LinkList,
+       STUFF((SELECT NCHAR(9) + ISNULL(l.LinkName, N'')
+              FROM   dbo.DailyWorkEntryLink l
+              WHERE  l.DailyWorkEntryID = e.DailyWorkEntryID
+              ORDER BY l.SortOrder, l.DailyWorkEntryLinkID
+              FOR XML PATH(''), TYPE).value('.', 'NVARCHAR(MAX)'), 1, 1, N'') AS LinkNameList,
+       ISNULL(ns.NoteCount, 0) AS NoteCount,
+       ns.LastNoteDate,
+       CASE WHEN ns.LastNoteDate IS NOT NULL AND CAST(ns.LastNoteDate AS DATETIME) > e.WorkDate
+            THEN CAST(ns.LastNoteDate AS DATETIME) ELSE e.WorkDate END AS LastActivity
 FROM   dbo.DailyWorkEntry e
+OUTER APPLY (SELECT COUNT(*) AS NoteCount, MAX(n.NoteDate) AS LastNoteDate
+             FROM dbo.DailyWorkNote n WHERE n.DailyWorkEntryID = e.DailyWorkEntryID) ns
 LEFT JOIN dbo.Team t          ON t.TeamID = e.TeamID
 LEFT JOIN dbo.DailyWorkKind k ON k.DailyWorkKindID = e.DailyWorkKindID
 

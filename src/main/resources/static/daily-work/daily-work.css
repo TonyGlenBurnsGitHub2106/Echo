@@ -65,11 +65,6 @@ html, body { margin: 0; height: 100%; background: #F3F4F6; font-family: "Segoe U
 .dw-btn.danger { color: #B91C1C; border-color: #FCA5A5; }
 .dw-btn:disabled { opacity: 0.55; cursor: default; }
 
-.dw-tools { display: flex; flex-wrap: wrap; gap: 0 10px; align-items: flex-end; }
-.dw-tools .grow { flex: 1 1 220px; }
-.dw-tools .dw-fld { flex: 0 1 170px; }
-.dw-tools .dw-fld.grow { flex: 1 1 260px; }   /* Story 6933: search takes the width */
-.dw-tools .dw-check, .dw-tools .dw-btn { margin-bottom: 10px; }
 
 .dw-day { border: 1px solid #E5E7EB; border-radius: 5px; margin-bottom: 8px; }
 .dw-day > .dw-fold-head { display: flex; align-items: center; gap: 8px; padding: 7px 10px; background: #F9FAFB; border-radius: 5px; font-weight: 650; font-size: 13px; }
@@ -97,3 +92,54 @@ html, body { margin: 0; height: 100%; background: #F3F4F6; font-family: "Segoe U
 .dw-flag { border: 1px solid #E5E7EB; background: #fff; border-radius: 4px; cursor: pointer; font-size: 12px; padding: 2px 6px; color: #6B7280; }
 .dw-flag.on { background: #FFFBEB; border-color: #F59E0B; color: #92400E; }
 .dw-empty { color: #6B7280; font-size: 14px; padding: 12px 4px; }
+
+/* ---- Story 6934: the header's roll-up (the filters), the two views, notes and links ---- */
+.dw-tools-toggle { display: inline-flex; align-items: center; gap: 6px; max-width: 60%; overflow: hidden; white-space: nowrap; }
+.dw-filter-summary { color: #CBD5E1; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+.dw-headtools { flex: 0 0 auto; background: #fff; border-bottom: 1px solid #D9DCE3; }
+.dw-headtools.ef-tools-collapsed { display: none; }
+.dw-headtools[hidden], .ct-header button[hidden] { display: none; }
+.dw-headtools-in { max-width: 1440px; margin: 0 auto; padding: 10px 12px 0; box-sizing: border-box;
+                   display: flex; flex-wrap: wrap; gap: 0 12px; align-items: flex-end; }
+.dw-headtools-in .dw-fld { flex: 0 1 auto; }
+.dw-headtools-in .dw-fld.grow { flex: 1 1 260px; }
+.dw-headtools-in .dw-check { margin-bottom: 18px; }
+.dw-seg { display: inline-flex; border: 1px solid #C9CDD6; border-radius: 4px; overflow: hidden; }
+.dw-seg button { border: 0; background: #fff; color: #1F2937; font: inherit; font-size: 14px; padding: 7px 14px; cursor: pointer; }
+.dw-seg button + button { border-left: 1px solid #C9CDD6; }
+.dw-seg button.on { background: #1F4E8C; color: #fff; }
+.dw-daynav[hidden] { display: none; }
+.dw-daynav-row { display: flex; gap: 4px; align-items: center; }
+.dw-daynav-row input[type="date"] { width: auto; padding: 7px 8px; border: 1px solid #C9CDD6; border-radius: 4px; font: inherit; font-size: 14px; }
+.dw-step { padding: 5px 11px; font-size: 16px; line-height: 1; }
+
+.dw-badge { flex: 0 0 auto; font-size: 11px; color: #3730A3; background: #EEF2FF; border: 1px solid #C7D2FE; border-radius: 10px; padding: 1px 8px; }
+.dw-started { font-size: 12px; color: #6B7280; margin-bottom: 3px; }
+.dw-links-list { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: 13px; }
+.dw-weblink a { color: #0A66C2; text-decoration: none; overflow-wrap: anywhere; }
+.dw-timeline { margin-top: 8px; border-left: 2px solid #C7D2FE; padding-left: 10px; }
+.dw-tnote { margin-bottom: 7px; }
+.dw-tday { font-size: 12px; font-weight: 650; color: #3730A3; }
+.dw-ttext { font-size: 13.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.dw-section { border-top: 1px solid #EEF0F3; padding-top: 8px; margin-bottom: 10px; }
+.dw-section-head { display: flex; align-items: center; gap: 8px; font-weight: 650; font-size: 13px; margin-bottom: 6px; }
+.dw-section-head .dw-btn { padding: 4px 10px; font-size: 13px; }
+.dw-note-row { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 8px; }
+.dw-note-side { display: flex; flex-direction: column; gap: 4px; flex: 0 0 auto; }
+.dw-note-date { padding: 6px 8px; border: 1px solid #C9CDD6; border-radius: 4px; font: inherit; font-size: 13px; }
+.dw-note-text { flex: 1 1 auto; min-width: 0; box-sizing: border-box; padding: 8px 10px; border: 1px solid #C9CDD6; border-radius: 4px;
+                font: inherit; font-size: 14px; resize: vertical; min-height: 56px; }
+.dw-link-row { display: grid; grid-template-columns: minmax(120px, 1fr) 2fr auto; gap: 8px; margin-bottom: 6px; align-items: center; }
+.dw-link-row input { box-sizing: border-box; width: 100%; padding: 7px 10px; border: 1px solid #C9CDD6; border-radius: 4px; font: inherit; font-size: 14px; }
+.dw-x { border: 1px solid #E5E7EB; background: #fff; color: #6B7280; border-radius: 4px; cursor: pointer; font-size: 16px; line-height: 1; padding: 3px 8px; }
+.dw-x:hover { color: #B91C1C; border-color: #FCA5A5; }
+.dw-empty.small { font-size: 13px; padding: 2px 0 6px; }
+@media (max-width: 620px) {
+    .dw-note-row { flex-direction: column; }
+    .dw-note-side { flex-direction: row; }
+    .dw-note-text { width: 100%; }
+    .dw-link-row { grid-template-columns: 1fr auto; }
+    .dw-link-row .dw-link-name { grid-column: 1 / span 2; }
+    .dw-tools-toggle { max-width: 50%; }
+}

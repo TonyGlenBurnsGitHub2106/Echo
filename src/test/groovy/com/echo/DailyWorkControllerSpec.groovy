@@ -1,6 +1,7 @@
 package com.echo
 
 // Story 6852: /api/daily-work -- lookups, find-or-create teams / contacts / kinds, and the entries.
+// Story 6934: ?activity on the search, GET /notes, named links and dated notes in the bodies.
 
 import java.time.LocalDateTime
 
@@ -27,7 +28,10 @@ import com.echo.DailyWorkModels.EntryDraft
 import com.echo.DailyWorkModels.Filter
 import com.echo.DailyWorkModels.Kind
 import com.echo.DailyWorkModels.Lookups
+import com.echo.DailyWorkModels.Note
+import com.echo.DailyWorkModels.NoteDraft
 import com.echo.DailyWorkModels.Team
+import com.echo.DailyWorkModels.WebLink
 
 import spock.lang.Unroll
 
@@ -296,6 +300,187 @@ class DailyWorkControllerSpec extends EchoWebSpec {
         'to is not a date'            | 'to'        | 'soon'
         'top is not a number'         | 'top'       | 'all'
         'contactId is not a number'   | 'contactId' | 'jill'
+    }
+
+    @Unroll
+    def "search should pass activity #expected when the activity parameter is #scenario"() {
+
+        given:
+        MockHttpServletRequestBuilder b = asUser(get('/api/daily-work/entries').param('from', '2026-12-01').param('to', '2026-12-03'))
+        if (value != null) b.param('activity', value)
+
+        when:
+        mvc.perform(b).andExpect(status().isOk())
+
+        then:
+        1 * service.search(new Filter(getLocalDate('12/01/2026'), getLocalDate('12/03/2026'), null, null, null, false, 500, expected)) >> []
+
+        where:
+        scenario      | value   || expected
+        'left out'    | null    || false
+        'true'        | 'true'  || true
+        'false'       | 'false' || false
+    }
+
+    def "search should answer 400 when the activity parameter is not a boolean"() {
+
+        when:
+        mvc.perform(asUser(get('/api/daily-work/entries').param('activity', 'maybe'))).andExpect(status().isBadRequest())
+
+        then:
+        0 * service._
+    }
+
+    def "search should answer the named links, note count and last activity when an entry has them"() {
+
+        given:
+        LocalDateTime t = getLocalDateTime('11/25/2026 09:30')
+        LocalDateTime last = getLocalDateTime('12/02/2026 00:00')
+        service.search(_) >> [new Entry(4, t, 'W', null, null, null, null, null, null, false, null, null, false, [],
+                                        ['https://a.example'], 'tony', t, null, null, 'T',
+                                        [new WebLink('https://a.example', 'Jira')], null, 3, last)]
+
+        expect:
+        mvc.perform(asUser(get('/api/daily-work/entries').param('activity', 'true')))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath('$[0].webLinks[0].url').value('https://a.example'))
+            .andExpect(jsonPath('$[0].webLinks[0].name').value('Jira'))
+            .andExpect(jsonPath('$[0].noteItems').value(null))
+            .andExpect(jsonPath('$[0].noteCount').value(3))
+            .andExpect(jsonPath('$[0].lastActivity').value('2026-12-02T00:00:00'))
+    }
+
+    // ---- GET /notes (Story 6934) ---------------------------------------------------------------
+
+    def "notes should pass the days and top and answer the notes when the request is good"() {
+
+        given:
+        LocalDateTime made = getLocalDateTime('12/02/2026 10:15')
+        Note n = new Note(5, 9, getLocalDate('12/02/2026'), 'Called Jill', true, 'tony', made, null, null)
+
+        when:
+        mvc.perform(asUser(get('/api/daily-work/notes').param('from', '2026-12-01').param('to', '2026-12-03').param('top', '50')))
+            .andExpect(status().isOk())
+            .andExpect(content().json('''[{"id":5,"entryId":9,"noteDate":"2026-12-02","text":"Called Jill","cut":true,
+                "createdBy":"tony","createdDate":"2026-12-02T10:15:00","modifiedBy":null,"modifiedDate":null}]''', true))
+
+        then:
+        1 * service.searchNotes(getLocalDate('12/01/2026'), getLocalDate('12/03/2026'), null, 50) >> [n]
+    }
+
+    def "notes should pass no days, no ids and top 2000 when no parameters are sent"() {
+
+        when:
+        mvc.perform(asUser(get('/api/daily-work/notes'))).andExpect(status().isOk())
+
+        then:
+        1 * service.searchNotes(null, null, null, 2000) >> []
+    }
+
+    @Unroll
+    def "notes should read the entry ids as #expected when they are sent as #scenario"() {
+
+        given:
+        MockHttpServletRequestBuilder b = asUser(get('/api/daily-work/notes'))
+        values.each { String v -> b.param('entryIds', v) }
+
+        when:
+        mvc.perform(b).andExpect(status().isOk())
+
+        then:
+        1 * service.searchNotes(null, null, expected, 2000) >> []
+
+        where:
+        scenario                       | values         || expected
+        'one parameter'                | ['7']          || [7]
+        'a repeated parameter'         | ['1', '2']     || [1, 2]
+        'one comma-separated value'    | ['1,2']        || [1, 2]
+        'one value with spaces'        | ['1, 2']       || [1, 2]
+    }
+
+    def "notes should answer 400 with the message when the service refuses the request"() {
+
+        when:
+        mvc.perform(asUser(get('/api/daily-work/notes')))
+            .andExpect(status().isBadRequest())
+            .andExpect(content().json('{"error":"Give a day, a span of days or the stories."}', true))
+
+        then:
+        1 * service.searchNotes(*_) >> { throw new IllegalArgumentException('Give a day, a span of days or the stories.') }
+    }
+
+    @Unroll
+    def "notes should answer 400 and never reach the service when #scenario"() {
+
+        when:
+        mvc.perform(asUser(get('/api/daily-work/notes').param(name, value))).andExpect(status().isBadRequest())
+
+        then:
+        0 * service._
+
+        where:
+        scenario                      | name        | value
+        'from is not a date'          | 'from'      | '12/01/2026'
+        'to is not a date'            | 'to'        | 'soon'
+        'top is not a number'         | 'top'       | 'all'
+        'an entry id is not a number' | 'entryIds'  | '1,x'
+    }
+
+    def "notes should answer 401 when it is called signed out"() {
+
+        when:
+        mvc.perform(get('/api/daily-work/notes')).andExpect(status().isUnauthorized())
+
+        then:
+        0 * service._
+    }
+
+    def "notes should answer 403 when an API client calls it"() {
+
+        given:
+        apiClients.authenticate('rex', 'k') >> new Credential(7, 'rex', 'h', true, '/api/solutions/')
+
+        when:
+        mvc.perform(get('/api/daily-work/notes').header('X-Echo-Client', 'rex').header('X-Echo-Client-Key', 'k'))
+            .andExpect(status().isForbidden())
+
+        then:
+        0 * service._
+    }
+
+    def "get should answer the entry's dated notes when it has them"() {
+
+        given:
+        LocalDateTime t = getLocalDateTime('11/25/2026 09:30')
+        Note n = new Note(5, 4, getLocalDate('11/26/2026'), 'full text', false, 'tony', t, null, null)
+        service.get(4) >> Optional.of(new Entry(4, t, 'W', null, null, null, null, null, null, false, null, null, false, [],
+                                                [], 'tony', t, null, null, null, [], [n], 1, t))
+
+        expect:
+        mvc.perform(asUser(get('/api/daily-work/entries/4')))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath('$.noteItems.length()').value(1))
+            .andExpect(jsonPath('$.noteItems[0].id').value(5))
+            .andExpect(jsonPath('$.noteItems[0].noteDate').value('2026-11-26'))
+            .andExpect(jsonPath('$.noteItems[0].text').value('full text'))
+            .andExpect(jsonPath('$.noteCount').value(1))
+    }
+
+    def "create should read the webLinks and noteItems from the body"() {
+
+        given:
+        EntryDraft sent = null
+        String body = '''{"workDone":"W","webLinks":[{"url":"https://a.example","name":"Jira"},{"url":"https://b.example"}],
+            "noteItems":[{"id":7,"noteDate":"2026-12-02","text":"edited"},{"noteDate":"2026-12-03","text":"new"}]}'''
+
+        when:
+        mvc.perform(json(asUser(post('/api/daily-work/entries')), body)).andExpect(status().isOk())
+
+        then:
+        1 * service.save(0, _, 'tony') >> { args -> sent = args[1]; 1 }
+        sent.webLinks() == [new WebLink('https://a.example', 'Jira'), new WebLink('https://b.example', null)]
+        sent.noteItems() == [new NoteDraft(7, getLocalDate('12/02/2026'), 'edited'),
+                             new NoteDraft(null, getLocalDate('12/03/2026'), 'new')]
     }
 
     // ---- GET /entries/{id} ---------------------------------------------------------------------

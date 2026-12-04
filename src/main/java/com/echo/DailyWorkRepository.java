@@ -5,8 +5,10 @@ import com.echo.DailyWorkModels.Entry;
 import com.echo.DailyWorkModels.EntryDraft;
 import com.echo.DailyWorkModels.Filter;
 import com.echo.DailyWorkModels.Kind;
+import com.echo.DailyWorkModels.Note;
 import com.echo.DailyWorkModels.Team;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -35,6 +37,9 @@ public interface DailyWorkRepository {
     List<Entry> search(Filter filter);
 
     Optional<Entry> get(int id);
+
+    /** Story 6934: notes in a span of days and / or of the given entries (text cut to 2000 characters). */
+    List<Note> searchNotes(LocalDate from, LocalDate to, List<Integer> entryIds, int top);
 
     /** id 0 adds. Returns the entry's id. */
     int save(int id, EntryDraft draft, String user);

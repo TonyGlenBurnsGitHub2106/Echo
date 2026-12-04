@@ -207,6 +207,12 @@ are a different shape, so these are named apart and the drift tool never pairs t
 missing team / kind / contact, and the same words saved twice within two minutes), `_Search` (never
 returns or searches the notes), `_Get`, `_SetFollowUp`, `_Delete`. API `/api/daily-work/**`
 (`DailyWorkController`), signed-in users only: an agent cannot reach it.
+Story 6934 (12/03/2026): `DailyWorkNote` (one row per dated note, NVARCHAR(MAX) text, with its `_LOG`
+and triggers) and `DailyWorkEntryLink.LinkName`. `seed.sql` copied each entry's old `Notes` once into its first note
+(database mark `Seed_DailyWorkNotes_FromNotes`; the old column is kept as it was). The save takes the notes as a set
+(`@prmNoteItems`, XML, in the same transaction) and links as "URL, TAB, name" lines. `_Search @prmActivity = 1` matches
+a story's own day or a note's day and sorts by `LastActivity`. `stp_DailyWorkNote_List` (one story, full text) and
+`stp_DailyWorkNote_Search` (a span and / or stories, text cut to 2000 characters) back `GET /api/daily-work/notes`.
 
 **Execution policy.** The `.cmd` files start PowerShell with `-ExecutionPolicy Bypass`, so the
 scripts run on a machine whose policy is AllSigned or Restricted. A Group Policy that forbids
@@ -452,42 +458,59 @@ solution, cannot delete or share the solution, and cannot reach any other page o
 
 ### Daily Work
 
-Main menu -> Work -> Daily Work. A log of what you did, kept so it takes seconds, not minutes.
+Main menu -> Work -> Daily Work. A log of what you did at work, kept so it takes seconds, not minutes.
+Each thing you log is a **story** of your own: a review, an issue, a piece of work that can run over
+many days. It has a title, the notes you add as it goes (each with its own day), the people, and its web
+links. A story is never resolved; it simply stops getting notes. (Stories 6852, 6933 and 6934.)
 
-The page opens on the list. **+ Add new** opens the form, and while the form is up the list is out of
-sight; **Save** or **Cancel** brings it back. (12/03/2026, Story 6933.)
-
-**Log something.** Tap **+ Add new**, give it a **Title** (a few words, the line the list shows) or say
-what you did (or the issue) in **What did you do?**, and tap **Save**, or press **Ctrl+Enter**. Either
-box alone is a whole entry: the date and time are the moment you save. Everything else is optional:
+**Start a story.** Tap **+ Add new**. Give it a **Title** (a few words, the line the list shows) or say
+what you did in **What did you do?**, and tap **Save**, or press **Ctrl+Enter**. Either box alone is a
+whole story: it starts the moment you save. Everything else is optional:
 
 - **Who for**: pick a contact, as many as you like; each one shows as a chip (tap its x to take it off).
   Someone new? Type the name in the dropdown's box and tap **+ Add contact**.
 - **Team**: fills itself from the first contact you pick who has a team, unless you already chose one.
   Pick a team once with a contact and Echo remembers that contact's team. **+ Add team** makes a new one.
-- **More** holds the rest, and is open whenever the form is (fold it if you like): the **Story** (a key such as ABC-123, or its link),
-  **Kind of work** (Jira, support call, meeting ... with **+ Add kind**), **Confluence links** (paste one
-  per line), the **Date** and **Time** (change them to log something from earlier), **Minutes spent**,
-  **Needs a follow-up**, and **Notes**. Folded, More says what it holds.
+- **Notes**: **+ Add note** starts a note dated today. Change its day if it belongs to another one.
+  Add as many as the story needs; the x takes one off (it asks when the note has words, and the note
+  goes when you save).
+- **Web links**: **+ Add link** gives a row for a name (optional) and the address. The list shows the
+  name, or the page name taken from a Confluence address.
+- **More** is open whenever the form is (fold it if you like): the **Jira key or link** (ABC-123, or
+  its link), **Kind of work** (with **+ Add kind**), when the story **Started** (change it to log
+  something from earlier), **Minutes spent**, and **Needs a follow-up**. Folded, More says what it holds.
 
-**The list.** Entries show newest first, a band per day (Today, Yesterday, then the date), with the
-day's count and minutes. Each entry rolls up to its time and title (an entry with no title shows the
-first line of what you did); tap it to roll it down and see what you did, who it was for, the team,
-the kind, the story, and the Confluence links by their page names (they open in a new tab). Echo
-remembers which entries you rolled down. A new entry shows rolled down after you save it.
+While the form is up, the list, the filters and Print are out of sight; **Save** or **Cancel** brings
+them back. **Cancel** (or Escape) asks first when you have typed or changed something.
 
-- **Search** finds words in the title, what you did, the story, a person, a team, a kind or a link (every word
-  must match; notes are not searched). **When** picks the span: this week, the last two weeks, this
-  month, the last 90 days, this year, or everything. **Follow-ups only** shows just the flagged ones.
-- **Follow up** on a row flags it (an amber edge); tap it again when it is dealt with.
-- **View** shows the whole entry, notes and all, with **Edit** and **Print**. **Edit** opens it in the
-  form (the list steps aside): change it and **Save**, **Cancel**, or **Delete** (asks first).
-- **Cancel** (or Escape) closes the form and brings the list back. It asks first when you have typed
-  or changed something.
-- Every heading folds, and Echo remembers what you folded. **Fold all** steps through three levels:
-  from all folded, **Open days** opens every day with its entries rolled up; then **Open all** rolls
-  every entry down; then **Fold all** folds everything again.
-- **Print** prints what the list shows now: the span, search and filter, the count, then a table per day.
+**Add to a story later.** On a story in the list, tap **+ Note**: it opens with a new note dated today
+and the cursor in it. Type and Save. **Edit** opens the whole story; **Delete** is there too (it asks,
+and takes the story's notes and links with it).
+
+**The filters** are in the header's roll-up: tap **Filters** to show or hide them. Rolled up, the
+header still says what is showing (for example "Days | Week of 11/30/2026 to 12/06/2026").
+
+- **View**: **Stories** shows one card per story, the most recently worked first, with all its notes
+  in order. **Days** shows what you did each day: the stories you started that day and every note dated
+  that day (a story worked on three days shows on all three, each time with just that day's notes).
+- **When**: Today, **A day**, This week, **A week**, the last two weeks, this month, the last 90 days,
+  this year, or everything. For a day or a week, pick the date, or step with the arrows (stepping from
+  Today or This week moves to the day or week before). A story counts in a span when it started there
+  or has a note dated there.
+- **Search** finds words in the title, what you did, the Jira key, a person, a team, a kind or a link
+  (every word must match; the notes are not searched). **Follow-ups only** shows just the flagged ones.
+
+**Each story rolls up** to its title (a story with no title shows the first line of what you did), with
+the day of its last activity (Stories) or its time or "note" (Days), and how many notes it has. Tap it
+to see the rest. Echo remembers which ones you rolled down. **Fold all** steps through the levels: in
+the Days view, from all folded, **Open days** opens the days with the stories rolled up, **Open all**
+opens everything, **Fold all** folds it all again.
+
+- **Follow up** on a story flags it (an amber edge); tap it again when it is dealt with.
+- **View** shows the whole story, every note and link, with **Edit** and **Print**.
+- **Print** prints exactly what the filters show: a day prints that day, a week that week. The Days view
+  prints a table per day (what you did that day); the Stories view prints each story with all its notes.
+  The top line names the view, the span with its dates, the search, and the count.
 
 ### The Print menu
 

@@ -11,29 +11,77 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Echo">
     <link rel="apple-touch-icon" href="/icons/icon-192.png">
-    <!-- Story 6852 (Daily Work): a quick log of what I did at work. -->
+    <!-- Story 6852 (Daily Work): a quick log of what I did at work.
+         Story 6933: a Title, rows that roll up to it, edit mode hides the list.
+         Story 6934: each entry is a story of its own, with many dated notes and named links; a Stories
+         view and a Days view; the filters live in the header's roll-up, and Print follows them. -->
     <link rel="stylesheet" href="/picasso-base.css?v=6">
     <link rel="stylesheet" href="/picasso-select.css?v=5">
     <link rel="stylesheet" href="/contacts/entity-detail.css?v=23">
-    <link rel="stylesheet" href="daily-work.css?v=3">
+    <link rel="stylesheet" href="daily-work.css?v=4">
 </head>
 <body>
 <div class="dw-shell" data-testid="daily-work-page">
 
     <div class="ct-header" data-testid="daily-work-header">
         <h1 data-testid="page-title">Daily Work</h1>
+        <button type="button" class="dw-tools-toggle" id="btnTools" data-testid="dw-tools-toggle" aria-expanded="true"
+                title="Show or hide the filters">
+            <span class="ef-caret" aria-hidden="true">&#9662;</span> Filters
+            <span class="dw-filter-summary" id="dwFilterSummary" data-testid="dw-filter-summary"></span>
+        </button>
         <button type="button" id="btnPrint" data-testid="daily-work-print">Print</button>
+    </div>
+
+    <!-- The header's roll-up: what the list shows, and what Print prints. -->
+    <div class="dw-headtools" id="dwHeadTools" data-testid="dw-head-tools">
+        <div class="dw-headtools-in">
+            <div class="dw-fld">
+                <label>View</label>
+                <div class="dw-seg" role="group" aria-label="View">
+                    <button type="button" data-view="stories" data-testid="dw-view-stories" title="One card per story, with all its notes">Stories</button>
+                    <button type="button" data-view="days" data-testid="dw-view-days" title="What I did each day: the stories started and the notes written that day">Days</button>
+                </div>
+            </div>
+            <div class="dw-fld">
+                <label for="fldRange">When</label>
+                <select id="fldRange" data-testid="dw-range">
+                    <option value="today">Today</option>
+                    <option value="day">A day</option>
+                    <option value="week">This week</option>
+                    <option value="aweek">A week</option>
+                    <option value="2weeks">Last two weeks</option>
+                    <option value="month">This month</option>
+                    <option value="90">Last 90 days</option>
+                    <option value="year">This year</option>
+                    <option value="all">Everything</option>
+                </select>
+            </div>
+            <div class="dw-fld dw-daynav" id="dwDayNav" data-testid="dw-day-nav">
+                <label for="fldAnchor" id="lblAnchor">Day</label>
+                <div class="dw-daynav-row">
+                    <button type="button" class="dw-btn dw-step" id="btnPrev" data-testid="dw-prev" title="Earlier">&#8249;</button>
+                    <input type="date" id="fldAnchor" data-testid="dw-anchor">
+                    <button type="button" class="dw-btn dw-step" id="btnNext" data-testid="dw-next" title="Later">&#8250;</button>
+                </div>
+            </div>
+            <div class="dw-fld grow">
+                <label for="fldSearch">Search</label>
+                <input type="search" id="fldSearch" autocomplete="off" data-testid="dw-search"
+                       placeholder="Words in a title, what you did, a Jira key, a person, a team, a link">
+            </div>
+            <label class="dw-check"><input type="checkbox" id="chkFollowUp" data-testid="dw-follow-up-only"> Follow-ups only</label>
+        </div>
     </div>
 
     <div class="dw-body" id="dwBody" data-testid="daily-work-body">
         <div class="dw-wrap">
 
-            <!-- Story 6933: the form shows only in edit mode (Add new, or Edit on an entry), and then the
-                 list is hidden until it is saved or canceled. A title or "What did you do?" is enough.
-                 The date and time fill themselves. -->
+            <!-- The form shows only in edit mode (+ Add new, or Edit / + Note on a story), and then the
+                 list is hidden until it is saved or canceled. A title or "What did you do?" is enough. -->
             <section class="dw-card" id="dwFormCard" data-testid="dw-form-card" hidden>
                 <h2 data-testid="dw-form-head">
-                    <span id="dwFormTitle">New entry</span>
+                    <span id="dwFormTitle">New story</span>
                     <span class="dw-sub" id="dwFormSub"></span>
                 </h2>
                 <div class="dw-fold-body">
@@ -41,7 +89,7 @@
                     <div class="dw-fld">
                         <label for="fldTitle">Title</label>
                         <input type="text" id="fldTitle" maxlength="200" autocomplete="off" data-testid="dw-title"
-                               placeholder="A few words, shown when the entry is rolled up">
+                               placeholder="A few words, shown when the story is rolled up">
                     </div>
                     <div class="dw-fld">
                         <label for="fldWorkDone">What did you do?</label>
@@ -60,6 +108,28 @@
                         </div>
                     </div>
 
+                    <!-- Story 6934: many notes, each with the day it belongs to. -->
+                    <div class="dw-section" data-testid="dw-notes-section">
+                        <div class="dw-section-head">
+                            <span>Notes</span>
+                            <span class="dw-sub" id="dwNotesCount"></span>
+                            <span class="dw-spacer"></span>
+                            <button type="button" class="dw-btn" id="btnAddNote" data-testid="dw-add-note">+ Add note</button>
+                        </div>
+                        <div id="dwNotes" data-testid="dw-notes"></div>
+                    </div>
+
+                    <!-- Story 6934: web links, each with an optional name. -->
+                    <div class="dw-section" data-testid="dw-links-section">
+                        <div class="dw-section-head">
+                            <span>Web links</span>
+                            <span class="dw-sub" id="dwLinksCount"></span>
+                            <span class="dw-spacer"></span>
+                            <button type="button" class="dw-btn" id="btnAddLink" data-testid="dw-add-link">+ Add link</button>
+                        </div>
+                        <div id="dwLinks" data-testid="dw-links"></div>
+                    </div>
+
                     <div class="dw-more">
                         <div class="dw-fold-head dw-band" data-fold="more" data-testid="dw-more-toggle" role="button" tabindex="0">
                             <span>More</span>
@@ -69,7 +139,7 @@
                         <div class="dw-fold-body" data-testid="dw-more">
                             <div class="dw-row2">
                                 <div class="dw-fld">
-                                    <label for="fldStory">Story</label>
+                                    <label for="fldStory">Jira key or link</label>
                                     <input type="text" id="fldStory" maxlength="400" autocomplete="off" data-testid="dw-story"
                                            placeholder="A key such as ABC-123, or its link">
                                 </div>
@@ -78,14 +148,9 @@
                                     <select id="fldKind" data-testid="dw-kind" data-ps-add="Add kind" data-ps-placeholder="Any"></select>
                                 </div>
                             </div>
-                            <div class="dw-fld">
-                                <label for="fldLinks">Confluence links</label>
-                                <textarea id="fldLinks" rows="2" data-testid="dw-links"
-                                          placeholder="Paste a link per line"></textarea>
-                            </div>
                             <div class="dw-row3">
                                 <div class="dw-fld">
-                                    <label for="fldDate">Date</label>
+                                    <label for="fldDate">Started</label>
                                     <input type="date" id="fldDate" data-testid="dw-date">
                                 </div>
                                 <div class="dw-fld">
@@ -99,10 +164,6 @@
                             </div>
                             <div class="dw-hint" id="dwWhenHint" data-testid="dw-when-hint">Leave the date and time alone and they are the moment you save.</div>
                             <label class="dw-check"><input type="checkbox" id="fldFollowUp" data-testid="dw-follow-up"> Needs a follow-up</label>
-                            <div class="dw-fld">
-                                <label for="fldNotes">Notes</label>
-                                <textarea id="fldNotes" rows="4" data-testid="dw-notes"></textarea>
-                            </div>
                         </div>
                     </div>
 
@@ -115,35 +176,16 @@
                 </div>
             </section>
 
-            <!-- The log, newest first, a band per day. -->
+            <!-- The list: Stories (one card per story) or Days (what I did each day). -->
             <section class="dw-card" id="dwListCard" data-testid="dw-list-card">
                 <h2 class="dw-fold-head" data-fold="list" data-testid="dw-list-head">
-                    <span>Entries</span>
+                    <span id="dwListTitle">Stories</span>
                     <span class="dw-sub" id="dwCount" data-testid="dw-count"></span>
                     <button type="button" class="dw-btn primary dw-add" id="btnAddNew" data-testid="dw-add-new">+ Add new</button>
+                    <button type="button" class="dw-btn dw-add" id="btnFoldAll" data-testid="dw-fold-all" title="Fold every day and story">Fold all</button>
                     <span class="dw-chev" aria-hidden="true">&#9662;</span>
                 </h2>
                 <div class="dw-fold-body">
-                    <div class="dw-tools" data-testid="dw-tools">
-                        <div class="dw-fld grow">
-                            <label for="fldSearch">Search</label>
-                            <input type="search" id="fldSearch" autocomplete="off" data-testid="dw-search"
-                                   placeholder="Words in a title, what you did, a story, a person, a team">
-                        </div>
-                        <div class="dw-fld">
-                            <label for="fldRange">When</label>
-                            <select id="fldRange" data-testid="dw-range">
-                                <option value="week">This week</option>
-                                <option value="2weeks">Last two weeks</option>
-                                <option value="month">This month</option>
-                                <option value="90">Last 90 days</option>
-                                <option value="year">This year</option>
-                                <option value="all">Everything</option>
-                            </select>
-                        </div>
-                        <label class="dw-check"><input type="checkbox" id="chkFollowUp" data-testid="dw-follow-up-only"> Follow-ups only</label>
-                        <button type="button" class="dw-btn" id="btnFoldAll" data-testid="dw-fold-all" title="Fold every day and entry">Fold all</button>
-                    </div>
                     <div id="dwList" data-testid="dw-list"><div class="dw-empty">Loading&hellip;</div></div>
                 </div>
             </section>
@@ -162,6 +204,6 @@
 <script src="/picasso-select.js?v=5"></script>
 <script src="/contacts/entity-detail.js?v=126"></script>
 <script src="/contacts/entity-detail-echo.js?v=2"></script>
-<script src="daily-work.js?v=2"></script>
+<script src="daily-work.js?v=3"></script>
 </body>
 </html>
