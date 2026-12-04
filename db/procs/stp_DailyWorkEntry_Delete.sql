@@ -26,6 +26,7 @@ Date        Developer    Description
 2026-11-25  Felix        New (Story 6852).
 2026-12-03  Felix        Story 6934: its dated notes go too.
 2026-12-04  Felix        Story 6936: its checklist goes too (notes first: they point at items).
+2026-12-04  Felix        Story 6949: its files' rows go too (the service moves their bytes to the trash first).
 
 */
 
@@ -41,6 +42,10 @@ BEGIN TRAN
     -- Story 6936: the checklist; children before parents (ParentItemID is a foreign key).
     UPDATE dbo.DailyWorkItem SET ParentItemID = NULL WHERE DailyWorkEntryID = @prmDailyWorkEntryID AND ParentItemID IS NOT NULL
     DELETE FROM dbo.DailyWorkItem         WHERE DailyWorkEntryID = @prmDailyWorkEntryID
+    -- Story 6949: its files (filing and earlier versions first; the bytes are moved by the service)
+    DELETE fl FROM dbo.DailyWorkFileFiling fl INNER JOIN dbo.DailyWorkFile f ON f.DailyWorkFileID = fl.DailyWorkFileID WHERE f.DailyWorkEntryID = @prmDailyWorkEntryID
+    DELETE v FROM dbo.DailyWorkFileVersion v INNER JOIN dbo.DailyWorkFile f ON f.DailyWorkFileID = v.DailyWorkFileID WHERE f.DailyWorkEntryID = @prmDailyWorkEntryID
+    DELETE FROM dbo.DailyWorkFile         WHERE DailyWorkEntryID = @prmDailyWorkEntryID
     DELETE FROM dbo.DailyWorkEntry        WHERE DailyWorkEntryID = @prmDailyWorkEntryID
     SET @n = @@ROWCOUNT
 COMMIT

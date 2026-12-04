@@ -34,6 +34,7 @@
     function monday(d) { return addDays(d, -((d.getDay() + 6) % 7)); }
     function today() { var d = new Date(); d.setHours(0, 0, 0, 0); return d; }
     function num(e) { return 'W-' + e.id; }
+    function kb(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : n >= 1024 ? Math.round(n / 1024) + ' KB' : (n || 0) + ' bytes'; }   // Story 6949
     function titleOf(e) { return String(e.title || '').trim() || String(e.workDone || '').split(/\r?\n/)[0].trim() || '(no title)'; }
     function fail(r, f) { return window.LWAuth.errorText(r, f); }
     function vsGet(k) { try { return window.PicassoViewState ? window.PicassoViewState.get(k) : null; } catch (e) { return null; } }
@@ -251,7 +252,7 @@
      * tab = details | checklist | notes | links.
      */
     async function storyTabHtml(id, tab) {
-        if (tab !== 'checklist' && tab !== 'notes' && tab !== 'links') return storyHtml(id);
+        if (tab !== 'checklist' && tab !== 'notes' && tab !== 'links' && tab !== 'files') return storyHtml(id);
         var e = await get('/api/daily-work/entries/' + id, 'the story');
         var head = num(e) + ' ' + titleOf(e), body = '', sub;
         if (tab === 'checklist') {
@@ -263,6 +264,22 @@
             var notes = (e.noteItems || []).slice().sort(function (a, b) { return a.noteDate < b.noteDate ? 1 : (a.noteDate > b.noteDate ? -1 : b.id - a.id); });
             sub = 'Notes, newest first | ' + notes.length + (notes.length === 1 ? ' note' : ' notes');
             body = notes.length ? notes.map(function (n) { return '<div style="margin-bottom:7px">' + notesHtml([n], true) + '</div>'; }).join('') : '<p>No notes.</p>';
+        } else if (tab === 'files') {
+            // Story 6949: the Files tab -- each file with its category (or Staging), size, dates, version and notes
+            var files = await get('/api/daily-work/entries/' + id + '/files/filed?group=category&sort=added&desc=true&size=500', 'the files');
+            var rows = files.rows || [];
+            sub = 'Files | ' + rows.length + (rows.length === 1 ? ' file' : ' files') + (files.staged ? ', ' + files.staged + ' in Staging' : '');
+            var lastGroup = null;
+            body = rows.length ? rows.map(function (f) {
+                var g = f.groupLabel || 'Staging', h = '';
+                if (g !== lastGroup) { lastGroup = g; h = '<div ' + S.label + '>' + esc(g) + '</div>'; }
+                var bits = [f.originalFileName, kb(f.sizeBytes), 'added ' + us(parse(f.createdDate))];
+                if (f.documentDate) bits.push('dated ' + us(parse(f.documentDate)));
+                if (f.currentVersion > 1) bits.push('version ' + f.currentVersion);
+                return h + '<div ' + S.note + '>' + (f.important ? '<b style="color:#B45309">&#9733;</b> ' : '') + '<b>' + esc(f.title) + '</b>' +
+                    '<div style="color:#555;font-size:9.5pt">' + esc(bits.join(' | ')) + '</div>' +
+                    (f.notesPreview ? '<div style="white-space:pre-wrap;font-size:9.5pt">' + esc(f.notesPreview) + '</div>' : '') + '</div>';
+            }).join('') : '<p>No files.</p>';
         } else {
             var links = e.webLinks || [];
             sub = 'Links | ' + (links.length + (e.storyRef ? 1 : 0)) + ((links.length + (e.storyRef ? 1 : 0)) === 1 ? ' link' : ' links');

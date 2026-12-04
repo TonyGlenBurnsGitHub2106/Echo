@@ -97,6 +97,21 @@
                 </div>
             </div>
 
+            <!-- Story 6949 (Tony: "We will need a place to save the files, so this should be configurable.") -->
+            <div class="st-card" data-card="dwfiles" data-testid="settings-dwfiles-card">
+                <h2>Daily Work files <span class="chev">&#9662;</span></h2>
+                <div class="st-body">
+                    <p style="margin:0 0 10px">Where the files you add to a Daily Work story's Files tab are saved. Give a whole folder,
+                        like D:\Work\Daily Work Files. Echo makes it when it is missing and checks it can write there.
+                        Files already saved keep their place and still open; new files go to the new folder.
+                        Leave it blank to use the default.</p>
+                    <div class="fld"><label for="dwFolder">Daily Work files folder</label>
+                        <input type="text" id="dwFolder" data-testid="settings-dwfiles-folder" autocomplete="off" spellcheck="false"></div>
+                    <div class="st-dw-default" id="dwFolderDefault" data-testid="settings-dwfiles-default" style="color:#666;font-size:10pt;margin:0 0 10px"></div>
+                    <button type="button" class="sl-btn primary" id="btnDwFolder" data-testid="settings-dwfiles-save">Save</button>
+                </div>
+            </div>
+
             <div class="st-card" data-card="about" data-testid="settings-about-card">
                 <h2>About Echo <span class="chev">&#9662;</span></h2>
                 <div class="st-body">
@@ -174,6 +189,29 @@
         window.location.href = '/';
     });
 
+    // ---- Daily Work files folder (Story 6949) ---------------------------------------------------
+    async function loadDwFolder() {
+        var r = await window.LWAuth.apiGet('/api/daily-work/settings/files-folder');
+        if (!r || !r.ok || !r.data) { $('dwFolderDefault').textContent = window.LWAuth.errorText(r, 'The Daily Work files folder could not be read.'); return; }
+        $('dwFolder').value = r.data.custom ? r.data.folder : '';
+        $('dwFolder').placeholder = r.data.defaultFolder;
+        $('dwFolderDefault').textContent = (r.data.custom ? 'New files go here. ' : 'Using the default. ') + 'The default is ' + r.data.defaultFolder + '.';
+    }
+    $('btnDwFolder').addEventListener('click', async function () {
+        var btn = this, folder = $('dwFolder').value.trim();
+        btn.disabled = true;
+        var r = await window.LWAuth.apiPost('/api/daily-work/settings/files-folder', { folder: folder }, 'PUT');
+        btn.disabled = false;
+        if (!r || !r.ok) {
+            await window.Picasso.error(window.LWAuth.errorText(r, 'Echo cannot save files in ' + (folder || 'the default folder') + '.'),
+                { title: 'Daily Work files folder' });
+            return;
+        }
+        await loadDwFolder();
+        await window.Picasso.message('New Daily Work files go to ' + r.data.folder + '. Files already saved stay where they are.',
+            { title: 'Daily Work files folder' });
+    });
+
     // ---- about --------------------------------------------------------------------------------
     async function loadAbout() {
         var r = await window.LWAuth.apiGet('/api/system/about');
@@ -208,6 +246,7 @@
         applyFolds();
         if (VS) { try { await VS.sync(PREFIX); } catch (e) { /* the cache holds */ } applyFolds(); }
         loadAbout();
+        loadDwFolder();   // Story 6949
         window.EchoUpdate.loadStatus();
     })();
 })();

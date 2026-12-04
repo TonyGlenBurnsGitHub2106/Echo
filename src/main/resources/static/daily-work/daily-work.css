@@ -38,6 +38,7 @@ html, body { margin: 0; height: 100%; background: #F3F4F6; font-family: "Segoe U
 #fldWorkDone { font-size: 15px; min-height: 52px; }
 .dw-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
 .dw-row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0 12px; }
+.dw-req { color: #DC2626; font-weight: 700; }   /* Story 6949: a required field */
 @media (max-width: 620px) { .dw-row2, .dw-row3 { grid-template-columns: 1fr; } }
 
 .dw-hint { font-size: 12px; color: #6B7280; margin: -4px 0 10px; }

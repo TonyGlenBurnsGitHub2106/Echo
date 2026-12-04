@@ -45,6 +45,7 @@ import spock.lang.Unroll
 class DailyWorkControllerSpec extends EchoWebSpec {
 
     @SpringBean DailyWorkService service = Mock()
+    @SpringBean DailyWorkFileService files = Mock()   // Story 6949: a deleted story's files go to the trash
 
     static final String DRAFT = '{"workDone":"Fixed the batch"}'
 
@@ -881,7 +882,10 @@ class DailyWorkControllerSpec extends EchoWebSpec {
 
     // ---- DELETE /entries/{id} ------------------------------------------------------------------
 
-    def "delete should remove the entry and answer ok when it exists"() {
+    def "delete should remove the entry, then move its files' bytes to the trash, and answer ok when it exists"() {
+
+        given: 'Story 6949: where the files of the story are, read before the rows go'
+        List<String[]> bytes = [['C:/F', '9/a-x.txt'] as String[]]
 
         when:
         mvc.perform(asUser(delete('/api/daily-work/entries/9')))
@@ -889,7 +893,13 @@ class DailyWorkControllerSpec extends EchoWebSpec {
             .andExpect(content().json('{"ok":true}', true))
 
         then:
+        1 * files.bytesOf(9) >> bytes
+
+        then:
         1 * service.delete(9) >> true
+
+        then:
+        1 * files.trash(bytes)
     }
 
     @Unroll
@@ -902,6 +912,7 @@ class DailyWorkControllerSpec extends EchoWebSpec {
 
         then:
         1 * service.delete(id) >> false
+        0 * files.trash(_)
 
         where:
         scenario          | id

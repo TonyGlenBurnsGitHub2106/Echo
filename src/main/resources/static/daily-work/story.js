@@ -44,6 +44,14 @@
         });
         Array.prototype.forEach.call(document.querySelectorAll('[data-pane]'), function (p) { p.hidden = p.getAttribute('data-pane') !== t; });
         vsSet(KEY_TAB, t);
+        if (t === 'files' && window.DWFiles && mId) window.DWFiles.show();   // Story 6949: the Files tab draws when it is picked
+    }
+
+    /** Story 6949: the Files tab's count, on its label (the tab itself loads only when it is picked). */
+    async function countFiles() {
+        var r = await window.LWAuth.apiGet('/api/daily-work/entries/' + mId + '/files/counts');
+        var n = r && r.ok && r.data ? r.data.total || 0 : 0;
+        document.querySelector('[data-tab="files"]').textContent = 'Files' + (n ? ' (' + n + ')' : '');
     }
 
     // ---- load and draw ------------------------------------------------------------------------
@@ -61,6 +69,8 @@
         mStory = r.data;
         window.DWChecklist.setItems(mStory.items || []);
         draw();
+        if (window.DWFiles) window.DWFiles.setName('W-' + mStory.id + ' ' + titleOf(mStory));   // Story 6949
+        countFiles();
         var after = anchorSel ? document.querySelector(anchorSel) : null;
         if (after && top != null) body.scrollTop += after.getBoundingClientRect().top - top;
         else body.scrollTop = scroll;
@@ -265,8 +275,13 @@
         Array.prototype.forEach.call(document.querySelectorAll('[data-tab]'), function (b) {
             b.addEventListener('click', function () { setTab(b.getAttribute('data-tab')); });
         });
+        // Story 6949: the Files tab (Solutions' Files tab, on Daily Work's own tables)
+        if (window.DWFiles && mId) {
+            window.DWFilesHost = { reload: countFiles };
+            window.DWFiles.init();
+        }
         var saved = vsGet(KEY_TAB);
-        setTab(saved === 'notes' || saved === 'links' || saved === 'checklist' ? saved : 'details');   // Story 6949: Details first
+        setTab(saved === 'notes' || saved === 'links' || saved === 'checklist' || saved === 'files' ? saved : 'details');   // Story 6949: Details first
         $('btnStEdit').addEventListener('click', edit);
         $('btnStEdit2').addEventListener('click', edit);
         $('btnStLinks').addEventListener('click', edit);

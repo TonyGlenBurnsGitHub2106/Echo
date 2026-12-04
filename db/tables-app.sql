@@ -845,3 +845,158 @@ GO
 IF COL_LENGTH('dbo.DailyWorkNote_LOG', 'NoteLabel') IS NULL
     ALTER TABLE dbo.DailyWorkNote_LOG ADD NoteLabel NVARCHAR(200) NULL;
 GO
+
+-- ---- Story 6949 (2026-12-04): a story's Files tab, with everything Solutions' Files tab has ----
+-- Tony: "We need a files tab also, much like solutions has, with the same features." Its own tables, never
+-- Solutions' (SolutionFile / FileCategory): DailyWorkFile (the file, its current bytes), DailyWorkFileVersion
+-- (the earlier bytes), DailyWorkFileFiling (category or Staging, Important, document date) and
+-- DailyWorkFileCategory (Daily Work's own category list). Tony: "We will need a place to save the files, so
+-- this should be configurable." -- the folder is a setting (DailyWorkSetting, key 'FilesFolder'), and every
+-- file and version records the folder its bytes went to (StoredFolder), so a changed folder never orphans one.
+IF OBJECT_ID('dbo.DailyWorkFileCategory') IS NULL
+BEGIN
+    CREATE TABLE dbo.DailyWorkFileCategory (
+        DailyWorkFileCategoryID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_DailyWorkFileCategory PRIMARY KEY CLUSTERED,
+        CategoryName  NVARCHAR(100) NOT NULL,
+        ColorHex      VARCHAR(7)    NULL,
+        SortOrder     INT           NOT NULL CONSTRAINT DF_DailyWorkFileCategory_SortOrder DEFAULT (0),
+        CreatedDate   DATETIME      NOT NULL CONSTRAINT DF_DailyWorkFileCategory_CreatedDate DEFAULT (GETDATE()),
+        ModifiedDate  DATETIME      NULL
+    );
+    CREATE UNIQUE INDEX UX_DailyWorkFileCategory_Name ON dbo.DailyWorkFileCategory (CategoryName);
+END;
+GO
+IF OBJECT_ID('dbo.DailyWorkFileCategory_LOG') IS NULL
+BEGIN
+    CREATE TABLE dbo.DailyWorkFileCategory_LOG (
+        DailyWorkFileCategory_LOGID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_DailyWorkFileCategory_LOG PRIMARY KEY CLUSTERED,
+        LogCreatedDate DATETIME NOT NULL CONSTRAINT DF_DailyWorkFileCategory_LOG_LCD DEFAULT (GETDATE()),
+        IsInsertion    BIT      NOT NULL CONSTRAINT DF_DailyWorkFileCategory_LOG_INS DEFAULT (0),
+        DeletedDate    DATETIME NULL,
+        DailyWorkFileCategoryID INT NULL, CategoryName NVARCHAR(100) NULL, ColorHex VARCHAR(7) NULL, SortOrder INT NULL,
+        CreatedDate DATETIME NULL, ModifiedDate DATETIME NULL
+    );
+END;
+GO
+IF OBJECT_ID('dbo.DailyWorkFile') IS NULL
+BEGIN
+    CREATE TABLE dbo.DailyWorkFile (
+        DailyWorkFileID      INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_DailyWorkFile PRIMARY KEY CLUSTERED,
+        DailyWorkEntryID     INT NOT NULL CONSTRAINT FK_DailyWorkFile_Entry REFERENCES dbo.DailyWorkEntry (DailyWorkEntryID),
+        FileTitle            NVARCHAR(300)  NOT NULL,
+        OriginalFileName     NVARCHAR(300)  NOT NULL,
+        StoredFolder         NVARCHAR(400)  NOT NULL,
+        StoredFileName       NVARCHAR(400)  NOT NULL,
+        ContentType          NVARCHAR(200)  NULL,
+        FileSizeBytes        BIGINT         NOT NULL CONSTRAINT DF_DailyWorkFile_Size DEFAULT (0),
+        FileNotes            NVARCHAR(1000) NULL,
+        CurrentVersionNumber INT            NOT NULL CONSTRAINT DF_DailyWorkFile_Version DEFAULT (1),
+        UploadedBy           NVARCHAR(100)  NULL,
+        CreatedBy            NVARCHAR(100)  NULL,
+        CreatedDate          DATETIME       NOT NULL CONSTRAINT DF_DailyWorkFile_CreatedDate DEFAULT (GETDATE()),
+        ModifiedBy           NVARCHAR(100)  NULL,
+        ModifiedDate         DATETIME       NULL
+    );
+    CREATE INDEX IX_DailyWorkFile_Entry ON dbo.DailyWorkFile (DailyWorkEntryID);
+END;
+GO
+IF OBJECT_ID('dbo.DailyWorkFile_LOG') IS NULL
+BEGIN
+    CREATE TABLE dbo.DailyWorkFile_LOG (
+        DailyWorkFile_LOGID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_DailyWorkFile_LOG PRIMARY KEY CLUSTERED,
+        LogCreatedDate DATETIME NOT NULL CONSTRAINT DF_DailyWorkFile_LOG_LCD DEFAULT (GETDATE()),
+        IsInsertion    BIT      NOT NULL CONSTRAINT DF_DailyWorkFile_LOG_INS DEFAULT (0),
+        DeletedDate    DATETIME NULL,
+        DailyWorkFileID INT NULL, DailyWorkEntryID INT NULL, FileTitle NVARCHAR(300) NULL, OriginalFileName NVARCHAR(300) NULL,
+        StoredFolder NVARCHAR(400) NULL, StoredFileName NVARCHAR(400) NULL, ContentType NVARCHAR(200) NULL, FileSizeBytes BIGINT NULL,
+        FileNotes NVARCHAR(1000) NULL, CurrentVersionNumber INT NULL, UploadedBy NVARCHAR(100) NULL,
+        CreatedBy NVARCHAR(100) NULL, CreatedDate DATETIME NULL, ModifiedBy NVARCHAR(100) NULL, ModifiedDate DATETIME NULL
+    );
+END;
+GO
+IF OBJECT_ID('dbo.DailyWorkFileVersion') IS NULL
+BEGIN
+    CREATE TABLE dbo.DailyWorkFileVersion (
+        DailyWorkFileVersionID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_DailyWorkFileVersion PRIMARY KEY CLUSTERED,
+        DailyWorkFileID  INT NOT NULL CONSTRAINT FK_DailyWorkFileVersion_File REFERENCES dbo.DailyWorkFile (DailyWorkFileID),
+        VersionNumber    INT            NOT NULL,
+        OriginalFileName NVARCHAR(300)  NOT NULL,
+        StoredFolder     NVARCHAR(400)  NOT NULL,
+        StoredFileName   NVARCHAR(400)  NOT NULL,
+        ContentType      NVARCHAR(200)  NULL,
+        FileSizeBytes    BIGINT         NOT NULL CONSTRAINT DF_DailyWorkFileVersion_Size DEFAULT (0),
+        ChangeNote       NVARCHAR(500)  NULL,
+        UploadedBy       NVARCHAR(100)  NULL,
+        UploadedDate     DATETIME       NULL,
+        CreatedDate      DATETIME       NOT NULL CONSTRAINT DF_DailyWorkFileVersion_CreatedDate DEFAULT (GETDATE())
+    );
+    CREATE UNIQUE INDEX UX_DailyWorkFileVersion_Number ON dbo.DailyWorkFileVersion (DailyWorkFileID, VersionNumber);
+END;
+GO
+IF OBJECT_ID('dbo.DailyWorkFileVersion_LOG') IS NULL
+BEGIN
+    CREATE TABLE dbo.DailyWorkFileVersion_LOG (
+        DailyWorkFileVersion_LOGID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_DailyWorkFileVersion_LOG PRIMARY KEY CLUSTERED,
+        LogCreatedDate DATETIME NOT NULL CONSTRAINT DF_DailyWorkFileVersion_LOG_LCD DEFAULT (GETDATE()),
+        IsInsertion    BIT      NOT NULL CONSTRAINT DF_DailyWorkFileVersion_LOG_INS DEFAULT (0),
+        DeletedDate    DATETIME NULL,
+        DailyWorkFileVersionID INT NULL, DailyWorkFileID INT NULL, VersionNumber INT NULL, OriginalFileName NVARCHAR(300) NULL,
+        StoredFolder NVARCHAR(400) NULL, StoredFileName NVARCHAR(400) NULL, ContentType NVARCHAR(200) NULL, FileSizeBytes BIGINT NULL,
+        ChangeNote NVARCHAR(500) NULL, UploadedBy NVARCHAR(100) NULL, UploadedDate DATETIME NULL, CreatedDate DATETIME NULL
+    );
+END;
+GO
+IF OBJECT_ID('dbo.DailyWorkFileFiling') IS NULL
+BEGIN
+    CREATE TABLE dbo.DailyWorkFileFiling (
+        DailyWorkFileFilingID   INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_DailyWorkFileFiling PRIMARY KEY CLUSTERED,
+        DailyWorkFileID         INT NOT NULL CONSTRAINT FK_DailyWorkFileFiling_File REFERENCES dbo.DailyWorkFile (DailyWorkFileID),
+        DailyWorkFileCategoryID INT NULL CONSTRAINT FK_DailyWorkFileFiling_Category REFERENCES dbo.DailyWorkFileCategory (DailyWorkFileCategoryID),
+        DocumentDate            DATE          NULL,
+        IsImportant             BIT           NOT NULL CONSTRAINT DF_DailyWorkFileFiling_Important DEFAULT (0),
+        FiledDate               DATETIME      NULL,
+        CreatedDate             DATETIME      NOT NULL CONSTRAINT DF_DailyWorkFileFiling_CreatedDate DEFAULT (GETDATE()),
+        ModifiedBy              NVARCHAR(100) NULL,
+        ModifiedDate            DATETIME      NULL
+    );
+    CREATE UNIQUE INDEX UX_DailyWorkFileFiling_File ON dbo.DailyWorkFileFiling (DailyWorkFileID);
+END;
+GO
+IF OBJECT_ID('dbo.DailyWorkFileFiling_LOG') IS NULL
+BEGIN
+    CREATE TABLE dbo.DailyWorkFileFiling_LOG (
+        DailyWorkFileFiling_LOGID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_DailyWorkFileFiling_LOG PRIMARY KEY CLUSTERED,
+        LogCreatedDate DATETIME NOT NULL CONSTRAINT DF_DailyWorkFileFiling_LOG_LCD DEFAULT (GETDATE()),
+        IsInsertion    BIT      NOT NULL CONSTRAINT DF_DailyWorkFileFiling_LOG_INS DEFAULT (0),
+        DeletedDate    DATETIME NULL,
+        DailyWorkFileFilingID INT NULL, DailyWorkFileID INT NULL, DailyWorkFileCategoryID INT NULL, DocumentDate DATE NULL,
+        IsImportant BIT NULL, FiledDate DATETIME NULL, CreatedDate DATETIME NULL, ModifiedBy NVARCHAR(100) NULL, ModifiedDate DATETIME NULL
+    );
+END;
+GO
+-- Daily Work's own settings (Echo has no settings table; the first is FilesFolder). One row per key.
+IF OBJECT_ID('dbo.DailyWorkSetting') IS NULL
+BEGIN
+    CREATE TABLE dbo.DailyWorkSetting (
+        DailyWorkSettingID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_DailyWorkSetting PRIMARY KEY CLUSTERED,
+        SettingKey    VARCHAR(100)   NOT NULL,
+        SettingValue  NVARCHAR(1000) NULL,
+        CreatedDate   DATETIME       NOT NULL CONSTRAINT DF_DailyWorkSetting_CreatedDate DEFAULT (GETDATE()),
+        ModifiedBy    NVARCHAR(100)  NULL,
+        ModifiedDate  DATETIME       NULL
+    );
+    CREATE UNIQUE INDEX UX_DailyWorkSetting_Key ON dbo.DailyWorkSetting (SettingKey);
+END;
+GO
+IF OBJECT_ID('dbo.DailyWorkSetting_LOG') IS NULL
+BEGIN
+    CREATE TABLE dbo.DailyWorkSetting_LOG (
+        DailyWorkSetting_LOGID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_DailyWorkSetting_LOG PRIMARY KEY CLUSTERED,
+        LogCreatedDate DATETIME NOT NULL CONSTRAINT DF_DailyWorkSetting_LOG_LCD DEFAULT (GETDATE()),
+        IsInsertion    BIT      NOT NULL CONSTRAINT DF_DailyWorkSetting_LOG_INS DEFAULT (0),
+        DeletedDate    DATETIME NULL,
+        DailyWorkSettingID INT NULL, SettingKey VARCHAR(100) NULL, SettingValue NVARCHAR(1000) NULL,
+        CreatedDate DATETIME NULL, ModifiedBy NVARCHAR(100) NULL, ModifiedDate DATETIME NULL
+    );
+END;
+GO

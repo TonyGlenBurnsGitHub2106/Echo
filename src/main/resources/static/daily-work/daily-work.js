@@ -631,6 +631,17 @@
         if (bad.length) { warn('A link should start with http:// or https:// (' + bad[0].url + ')'); return; }
         var undated = body.noteItems.filter(function (n) { return n.text.trim() && !n.noteDate; });
         if (undated.length) { warn('Each note needs its day.'); return; }
+        // Story 6949 (Tony: "do not allow me to save a story without a who for, team, and kind of work supplied")
+        var missing = [];
+        if (!body.contactIds.length) missing.push('Who for');
+        if (!body.teamId) missing.push('Team');
+        if (!body.kindId) missing.push('Kind of work');
+        if (missing.length) {
+            warn('Fill in ' + (missing.length === 1 ? missing[0] : missing.slice(0, -1).join(', ') + ' and ' + missing[missing.length - 1]) + ' before saving.');
+            var first = { 'Who for': 'fldContact', 'Team': 'fldTeam', 'Kind of work': 'fldKind' }[missing[0]];
+            try { $(first).focus(); } catch (e) { /* the Picasso dropdown may hide it */ }
+            return;
+        }
         var r = mEditId
             ? await window.LWAuth.apiPost('/api/daily-work/entries/' + mEditId, body, 'PUT')
             : await window.LWAuth.apiPost('/api/daily-work/entries', body, 'POST');
@@ -1296,13 +1307,15 @@
                 sel.addEventListener('ps-add', async function (ev) {
                     var title = String((ev.detail && ev.detail.text) || '').trim();
                     if (!title) { window.DWSheet.warn('Type the new story\'s title in the box, then + Add new story.'); return; }
-                    var c = await window.LWAuth.apiPost('/api/daily-work/entries', { title: title }, 'POST');
-                    if (!c || !c.ok || !c.data) { window.DWSheet.warn(fail(c, 'The story was not made.')); return; }
-                    made = c.data.id;
-                    window.PicassoSelect.addOption(sel, made, 'W-' + made + ' ' + title);
-                    sel.value = String(made);
-                    refreshSelect(sel);
-                    sh.querySelector('#dwLwText').focus();
+                    // Story 6949: a story needs Who for, Team and Kind of work, so a new one opens in the full
+                    // form (title and what you typed carried over) instead of being made bare here.
+                    var did = sh.querySelector('#dwLwText').value;
+                    window.DWSheet.close();
+                    addNew();
+                    $('fldTitle').value = title;
+                    if (did.trim()) $('fldWorkDone').value = did;
+                    warn('A new story needs Who for, Team and Kind of work.');
+                    try { $('fldContact').focus(); } catch (e) { /* the Picasso dropdown may hide it */ }
                 });
             },
             onSave: async function (sh, warn) {

@@ -16,12 +16,17 @@
          content as the modal had and features, but with a breadcrumb you can click to get back?"
          Tabs, one kind of thing each: Checklist, Notes, Links, Details. -->
     <link rel="stylesheet" href="/picasso-base.css?v=6">
+    <!-- Story 6949: the Files tab is Solutions' Files tab (its sheets, chips and cards), so its styles come first -->
+    <link rel="stylesheet" href="/solutions/solutions.css?v=54">
+    <link rel="stylesheet" href="/files/file-kit.css?v=6">
+    <link rel="stylesheet" href="/contacts/entity-files.css?v=10">
+    <link rel="stylesheet" href="/picasso-picker.css?v=2">
     <link rel="stylesheet" href="/picasso-select.css?v=5">
     <link rel="stylesheet" href="/contacts/entity-detail.css?v=23">
     <link rel="stylesheet" href="/picasso-crumbs.css?v=2">
     <link rel="stylesheet" href="daily-work-items.css?v=5">
-    <link rel="stylesheet" href="daily-work.css?v=11">
-    <link rel="stylesheet" href="story.css?v=2">
+    <link rel="stylesheet" href="daily-work.css?v=12">
+    <link rel="stylesheet" href="story.css?v=3">
     <script src="/theme-concepts/theme-concepts-data.js?v=1"></script>
     <script src="/theme-concepts/theme-concepts-more.js?v=1"></script>
     <script src="/page-themes/page-themes.js?v=2"></script>
@@ -52,6 +57,8 @@
         <button type="button" role="tab" data-tab="checklist" data-testid="story-tab-checklist">Checklist</button>
         <button type="button" role="tab" data-tab="notes" data-testid="story-tab-notes">Notes</button>
         <button type="button" role="tab" data-tab="links" data-testid="story-tab-links">Links</button>
+        <!-- Story 6949 (Tony: "We need a files tab also, much like solutions has, with the same features.") -->
+        <button type="button" role="tab" data-tab="files" data-testid="story-tab-files">Files</button>
     </div>
 
     <div class="dw-body" id="dwBody" data-testid="story-body">
@@ -76,6 +83,15 @@
                 </div>
                 <div id="stLinks" class="st-pane-body"></div>
             </section>
+            <section class="dw-card st-pane st-files" data-pane="files" data-testid="story-pane-files" hidden>
+                <div class="sl-toolbar st-files-bar" data-testid="story-toolbar-files">
+                    <input type="file" id="fileInput" multiple hidden data-testid="files-input">
+                    <span class="sl-chip" id="fileStorageChip" data-testid="files-storage-chip"></span>
+                    <span class="grow"></span>
+                    <button type="button" class="sl-btn" id="btnFileView" data-testid="files-view-toggle">Cards</button>
+                </div>
+                <div id="pane-files" data-testid="story-files"></div>
+            </section>
             <section class="dw-card st-pane" data-pane="details" data-testid="story-pane-details" hidden>
                 <div class="st-pane-head">
                     <span class="st-pane-name">Details</span>
@@ -91,20 +107,77 @@
 
 <div id="dwReport" hidden data-testid="story-report"></div>
 
+<!-- Story 6949: the Files tab's sheets, as Solutions has them. Edit a file (title, filing, notes). -->
+<div class="sl-overlay" id="fileOverlay" data-testid="file-overlay">
+    <div class="sl-modal">
+        <h2>Edit file</h2>
+        <div class="warn" id="fileWarn"></div>
+        <div class="fld"><label for="fTitle">Title</label><input type="text" id="fTitle" data-testid="file-title" autocomplete="off"></div>
+        <div class="fld"><label for="fCategory">Category (blank = Staging)</label>
+            <div class="picker-wrap"><input type="text" id="fCategory" class="picker-input" data-testid="file-category" autocomplete="off" placeholder="Type to find or add a category" data-voice-skip="true"><div class="picker-dropdown" id="fCategoryList"></div></div></div>
+        <div class="fld"><label for="fDocDate">Document date</label><input type="date" id="fDocDate" data-testid="file-docdate"></div>
+        <div class="fld sl-check-fld"><label><input type="checkbox" id="fImportant" data-testid="file-important"> Important</label></div>
+        <div class="fld"><label for="fNotes">Notes</label><textarea id="fNotes" data-testid="file-notes" style="min-height:80px"></textarea></div>
+        <div class="foot">
+            <button type="button" class="sl-btn" id="fileCancel" data-testid="file-cancel">Cancel</button>
+            <button type="button" class="sl-btn primary" id="fileSave" data-testid="file-save">Save</button>
+        </div>
+    </div>
+</div>
+
+<!-- Read a file here. An HTML file is drawn in a sandboxed frame: nothing in it can run. -->
+<div class="sl-overlay" id="fileViewOverlay" data-testid="file-view-overlay">
+    <div class="sl-modal sl-fileview" role="dialog" aria-labelledby="fvTitle">
+        <h2 id="fvTitle" data-testid="file-view-title"></h2>
+        <div class="sl-muted" id="fvMeta" data-testid="file-view-meta" style="margin:-8px 0 10px"></div>
+        <div class="sl-fileview-body" id="fvBody" data-testid="file-view-body"></div>
+        <div class="sl-fileview-links" id="fvLinks" data-testid="file-view-links"></div>
+        <div id="fvVersions" data-testid="file-view-versions-host"></div>
+        <div class="foot">
+            <span class="left">
+                <button type="button" class="sl-btn" id="fvDownload" data-testid="file-view-download">Download</button>
+                <button type="button" class="sl-btn" id="fvFolder" data-testid="file-view-open-folder">Open folder</button>
+                <button type="button" class="sl-btn" id="fvNewVersion" title="Upload a new version of this file. The old one is kept." data-testid="file-view-new-version">New version</button>
+                <button type="button" class="sl-btn" id="fvReader" hidden data-testid="file-view-reader">Reader</button>
+                <button type="button" class="sl-btn" id="fvPrint" hidden data-testid="file-view-print">Print</button>
+            </span>
+            <button type="button" class="sl-btn primary" id="fvClose" data-testid="file-view-close">Close</button>
+        </div>
+    </div>
+</div>
+
+<!-- A new version of a file: it keeps its title and filing; the old bytes stay, under Earlier versions. -->
+<div class="sl-overlay" id="newVersionOverlay" data-testid="new-version-overlay">
+    <div class="sl-modal" style="width:min(520px,100%)">
+        <h2>New version</h2>
+        <div class="sl-muted" style="margin:-8px 0 8px">The file keeps its title and filing. The version it has now stays, under Earlier versions.</div>
+        <div class="warn" id="nvWarn" data-testid="new-version-warn"></div>
+        <div class="fld"><label for="nvFile">The new file</label><input type="file" id="nvFile" data-testid="new-version-file"></div>
+        <div class="fld"><label for="nvNote">What changed</label><input type="text" id="nvNote" maxlength="500" data-testid="new-version-note" placeholder="QA numbers added"></div>
+        <div class="foot">
+            <button type="button" class="sl-btn" id="nvCancel" data-testid="new-version-cancel">Cancel</button>
+            <button type="button" class="sl-btn primary" id="nvSave" data-testid="new-version-save">Upload</button>
+        </div>
+    </div>
+</div>
+
 <script src="/picasso-utils.js?v=64"></script>
 <script src="/auth.js?v=37"></script>
 <script src="/picasso-view-state.js?v=4"></script>
 <script src="/picasso-select.js?v=5"></script>
+<script src="/picasso-picker.js?v=4"></script>
 <script src="/picasso-crumbs.js?v=1"></script>
 <script src="daily-work-sheet.js?v=2"></script>
 <script src="daily-work-checklist.js?v=4"></script>
 <script src="daily-work-notes.js?v=2"></script>
-<script src="daily-work-reports.js?v=6"></script>
+<script src="daily-work-reports.js?v=7"></script>
 <script src="/marked.min.js?v=1"></script>
 <script src="/solutions/solutions-common.js?v=13"></script>
 <script src="/contacts/entity-detail.js?v=126"></script>
 <script src="/contacts/entity-detail-echo.js?v=2"></script>
 <script src="daily-work-items.js?v=5"></script>
-<script src="story.js?v=8"></script>
+<script src="/files/file-kit.js?v=8"></script>
+<script src="daily-work-files.js?v=1"></script>
+<script src="story.js?v=9"></script>
 </body>
 </html>

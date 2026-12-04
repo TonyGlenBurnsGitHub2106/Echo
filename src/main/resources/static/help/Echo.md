@@ -216,6 +216,26 @@ form's notes (`l="..."` in `@prmNoteItems`; a note sent with no `l` keeps its la
 `atTop` on `POST .../items`, view-state `echo.dw.items.addTop.<story>`) (only the form shows; it posts saved / cancelled / deleted back). Pages: `daily-work-items.js` / `.css` (the items
 view, Solutions' design on Daily Work's tables, no shared schema), `daily-work-notes.js` (a note's Edit / Delete); `picasso-utils.js`
 gains the Print menu's Clipboard. The To Do tab no longer uses `daily-work-todo.js`.
+Story 6949, a story's Files tab (Solutions' Files tab duplicated, never its schema). Tables:
+`DailyWorkFile` (`StoredFolder` + `StoredFileName`: every file records the folder its bytes went to),
+`DailyWorkFileVersion`, `DailyWorkFileFiling` (category or Staging, `IsImportant`, `DocumentDate`), `DailyWorkFileCategory`
+(Daily Work's own list) and `DailyWorkSetting` (key `FilesFolder`), each with its `_LOG` mirror and triggers. The view is
+`vw_DailyWorkFileFiled`. Procs: `stp_DailyWorkFile_Save` / `_Get` / `_ListForEntry` / `_Delete` / `_NewVersion` /
+`_ListFiled` / `_CountsFiled`, `stp_DailyWorkFileVersion_ListForFile` / `_ListForEntry` / `_Get`,
+`stp_DailyWorkFileFiling_Set` / `_SetImportant` / `_FileMany`, `stp_DailyWorkFileCategory_List` / `_Save` /
+`_FindOrCreate` / `_Delete` / `_Reorder` and `stp_DailyWorkSetting_Get` / `_Save`. `stp_DailyWorkEntry_Delete` removes a
+story's file rows, and the controller first moves their bytes to `<folder>\trash`.
+The API, behind the sign-in and outside an agent's paths (`DailyWorkFileController`):
+- `GET|POST /api/daily-work/entries/{id}/files`, `.../files/filed`, `.../files/counts`
+- `PUT .../files/{fileId}/filing|important`, `POST .../files/file`
+- `GET|PUT|DELETE /api/daily-work/files/{fileId}`, `.../content`, `POST|GET .../versions`,
+  `GET /api/daily-work/files/versions/{versionId}/content`, `POST .../open-folder`
+- `/api/daily-work/file-categories`
+- `GET|PUT /api/daily-work/settings/files-folder`
+
+The default folder is `echo.dailywork.files.path`, or `<echo.files.path>\DailyWork` when that is blank. Page:
+`daily-work-files.js` (from `solutions/solution-files.js`, folds under `echo.dw.files.*`). Settings has the
+**Daily Work files** card.
 Story 6936: `DailyWorkItem` (the checklist; `ParentItemID` nests it, `StatusCode` open / done / skipped,
 `DoneNoteID` the note a tick wrote), `DailyWorkEntry.ResolvedDate` / `Resolution`, `DailyWorkNote.DailyWorkItemID`
 (a note on an item); procs `stp_DailyWorkItem_List` / `_Save` / `_SetStatus` / `_Delete` / `_Arrange`, the helpers
@@ -517,21 +537,46 @@ its own page** on the story form. The way back is over the title (Echo > Daily W
 story's status and **Edit**, **Follow up** and **Resolve**, then a tab for each kind of thing: **Details**
 (first, and where a story opens until you pick another), **Checklist** (the story's items, laid out as on the
 To Do tab), **Notes** (newest first, rolled up to their labels, **+ Add note**, **Open all**, and each note's own
-Edit and Delete) and **Links**. **Edit** opens the story form right over the page (since 12/04/2026, Story
+Edit and Delete), **Links** and **Files**. **Edit** opens the story form right over the page (since 12/04/2026, Story
 6949): the page stays where it was behind it, and Save or Cancel leaves you on the same tab. **Print** follows
-the tab: on **Details** it prints the whole story; on **Checklist**, **Notes** or **Links** it prints only that
+the tab: on **Details** it prints the whole story; on **Checklist**, **Notes**, **Links** or **Files** it prints only that
 tab's content, under the story's number and title (the checklist with each item's status, person, priority,
-due day and detail; the notes newest first with their labels; the links with their addresses). Edit opens the same story form and
-comes back to the page when you Save or Cancel. **Print** prints the whole story.
+due day and detail; the notes newest first with their labels; the links with their addresses; the files by
+category, each with its size, dates and version).
+
+**A story's files.** The **Files** tab (since 12/04/2026, Story 6949) works just like a solution's Files tab.
+The tab's label shows how many files the story has.
+
+- **+ Add Files** (or drop files from the desktop onto the tab) uploads them. They land in **Staging**.
+- **File to** puts a file under a category, and so does tapping one of the category chips on its card.
+  **Select** files several at once, and **File all** on the Staging band files everything waiting there.
+  **Categories** adds, renames, colors, reorders and deletes categories. Daily Work keeps its own list of
+  categories, apart from Solutions'. Deleting a category sends its files back to Staging.
+- The flag marks a file **Important**, and important files come first.
+- **Edit** changes a file's title, category, document date, Important and notes.
+- Group the files by **Category**, **Type**, **Year** or **All**, sort them, and search names and categories.
+  Each band folds, and **Expand all** / **Collapse all** work them all. Arrange drags the category bands.
+  The preview view shows the list and the file side by side, and **Rows** or **Cards** changes the layout.
+  Echo remembers all of this.
+- **View** reads a file right there without letting anything in it run. **Reader**, **Download**,
+  **Print** and **Open folder** (Explorer at the file, on the computer Echo runs on) are on each card.
+- **New version** (in View) uploads a newer copy. The file keeps its title and filing, and the copy it had
+  is kept under **Earlier versions**, which you can download.
+- **Delete** asks first, naming the file. The file comes off the story, and its saved copy, with every
+  earlier version, moves to a **trash** folder inside the folder that holds it.
+
+Deleting a story moves its files to the trash the same way.
 
 **Log work.** The quickest way in: tap **+ Log work**, pick the story (type a few letters or its number
 to find it), or type a new title and tap **+ Add new story**, then say what you did and **Save**. It is
-a note on that story, dated today (change the day if it was another one).
+a note on that story, dated today (change the day if it was another one). A new story opens the full story
+form instead, with the title and what you typed carried over, because it needs Who for, Team and Kind of work.
 
 **Start a story.** Tap **+ Add new**. The story opens in its own window over the list (since 12/04/2026,
 Story 6935); it closes only by **Save**, **Cancel** or its **x** (a tap outside does nothing). Give it a **Title** (a few words, the line the list shows) or say
-what you did in **What did you do?**, and tap **Save**. Either box alone is a
-whole story: it starts the moment you save. Everything else is optional:
+what you did in **What did you do?**, fill in **Who for**, **Team** and **Kind of work** (each marked
+with a red star), and tap **Save**. A story will not save without those three (since 12/04/2026,
+Story 6949): Echo names what is missing. The rest is optional:
 
 - **Who for**: pick a contact, as many as you like; each one shows as a chip (tap its x to take it off).
   Someone new? Type the name in the dropdown's box and tap **+ Add contact**.
@@ -544,8 +589,9 @@ whole story: it starts the moment you save. Everything else is optional:
   words, and the note goes when you save).
 - **Web links**: **+ Add link** gives a row for a name (optional) and the address. The list shows the
   name, or the page name taken from a Confluence address.
+- **Kind of work** sits beside Team; **+ Add kind** makes a new one.
 - **More** is open whenever the form is (fold it if you like): the **Jira key or link** (ABC-123, or
-  its link), **Kind of work** (with **+ Add kind**), when the story **Started** (change it to log
+  its link), when the story **Started** (change it to log
   something from earlier), and **Needs a follow-up**. Folded, More says what it holds. (**Minutes spent**
   is hidden for now, Story 6949: a story that already has minutes keeps them.)
 
@@ -718,6 +764,15 @@ Main menu -> Echo -> Settings:
   changes anything. An update that is not signed, is signed by anyone else, or is not newer than the
   Echo you have is refused, and the page says why. Nothing is changed when that happens.
 - **Page themes.** Opens the Page Themes window (see *Page themes*), or resets every page to Default.
+- **Daily Work files** (since 12/04/2026, Story 6949). This sets the **Daily Work files folder**, where
+  the files you add to a story's Files tab are saved. Give a whole folder, like `D:\Work\Daily Work Files`,
+  and tap **Save**.
+  - Echo makes the folder if it is missing, then writes a small note file there
+    (`echo-daily-work-files.txt`) to prove it can.
+  - If it cannot, nothing changes and Echo says which folder it could not use.
+  - Files already saved stay where they are and still open. New files go to the new folder.
+  - Leave the box blank to go back to the default, a `DailyWork` folder inside Echo's files folder. The
+    installer's `echo.dailywork.files.path` setting can change that default.
 - **About Echo.** The version, the release it is running, how long it has been running, the
   database it uses, and the folder that holds its files.
 

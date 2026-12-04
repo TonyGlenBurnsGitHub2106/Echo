@@ -66,8 +66,9 @@ import java.util.function.Supplier;
 public class DailyWorkController {
 
     private final DailyWorkService service;
+    private final DailyWorkFileService files;   // Story 6949: a deleted story's files go to the trash
 
-    public DailyWorkController(DailyWorkService service) { this.service = service; }
+    public DailyWorkController(DailyWorkService service, DailyWorkFileService files) { this.service = service; this.files = files; }
 
     @GetMapping("/lookups")
     public ResponseEntity<?> lookups() {
@@ -267,8 +268,11 @@ public class DailyWorkController {
 
     @DeleteMapping("/entries/{id}")
     public ResponseEntity<?> delete(@PathVariable int id) {
+        // Story 6949: where its files' bytes are, read before the rows go; moved to the trash after
+        List<String[]> bytes = files.bytesOf(id);
         if (!service.delete(id))
             return ResponseEntity.status(404).body(Map.of("error", "That entry is not in Echo."));
+        files.trash(bytes);
         return ResponseEntity.ok(Map.of("ok", true));
     }
 
