@@ -72,18 +72,32 @@
         note: 'style="font-size:10pt;margin:2px 0;white-space:pre-wrap"'
     };
 
-    function checklistHtml(items, onlyOpen) {
+    /** full (Story 6949, the story page's Checklist print): also the person, priority, closed day and detail. */
+    function checklistHtml(items, onlyOpen, full) {
         var byParent = {};
         items.forEach(function (i) { var k = i.parentId || 0; (byParent[k] = byParent[k] || []).push(i); });
         Object.keys(byParent).forEach(function (k) { byParent[k].sort(function (a, b) { return a.sortOrder - b.sortOrder || a.id - b.id; }); });
+        // Story 6949: closed = done or skipped; Not started, In progress and Blocked are all still open.
+        function closed(i) { return i.status === 'done' || i.status === 'skipped'; }
         function level(parent, depth) {
-            return (byParent[parent] || []).filter(function (i) { return !onlyOpen || i.status === 'open'; }).map(function (i) {
+            return (byParent[parent] || []).filter(function (i) { return !onlyOpen || !closed(i); }).map(function (i) {
                 var mark = i.status === 'done' ? '<span style="color:#1E7B34;font-weight:700">&#10003;</span>'
                     : (i.status === 'skipped' ? '<span style="color:#777">&#8211;</span>' : '<span style="color:#999">&#9675;</span>');
-                return '<div style="margin-left:' + (depth * 16) + 'px;font-size:10pt">' + mark + ' ' +
-                    '<span style="' + (i.status === 'open' ? '' : 'color:#555') + '">' + esc(i.title) + '</span>' +
+                var bits = [];
+                if (full) {
+                    if (i.assigneeName) bits.push(esc(i.assigneeName));
+                    if (i.priority && i.priority !== 3) bits.push('P' + i.priority);
+                    if (i.completedDate) bits.push('closed ' + esc(us(parse(i.completedDate))));
+                }
+                return '<div style="margin-left:' + (depth * 16) + 'px;font-size:10pt;' + (full ? 'margin-bottom:3px' : '') + '">' + mark + ' ' +
+                    '<span style="' + (closed(i) ? 'color:#555' : '') + '">' + esc(i.title) + '</span>' +
                     (i.status === 'skipped' ? ' <i style="color:#777">(skipped)</i>' : '') +
-                    (i.dueDate && i.status === 'open' ? ' <span style="color:#a00">(due ' + esc(us(parse(i.dueDate))) + ')</span>' : '') +
+                    (i.status === 'inprogress' ? ' <b style="color:#2563EB">(in progress)</b>' : '') +
+                    (i.status === 'blocked' ? ' <b style="color:#DC2626">(blocked)</b>' : '') +
+                    (i.dueDate && !closed(i) ? ' <span style="color:#a00">(due ' + esc(us(parse(i.dueDate))) + ')</span>' : '') +
+                    (bits.length ? ' <span style="color:#555;font-size:9pt">| ' + bits.join(' | ') + '</span>' : '') +
+                    (full && i.detail ? '<div style="margin:1px 0 0 16px;color:#444;font-size:9.5pt;white-space:pre-wrap">' + esc(i.detail) +
+                        (i.detailCut ? '...' : '') + '</div>' : '') +
                     '</div>' + level(i.id, depth + 1);
             }).join('');
         }
@@ -215,6 +229,35 @@
         var e = await get('/api/daily-work/entries/' + id, 'the story');
         return page(num(e) + ' ' + titleOf(e), 'One story, everything on it',
             storyBlock(e, { items: e.items || [], notes: e.noteItems || [] }), null);
+    }
+
+    /**
+     * Story 6949 (Tony: "If I am on the details tab and I print, the story should print. If I am on one of the other
+     * tabs, only the data on that tab should print, with a header that says what story it belongs to."):
+     * tab = details | checklist | notes | links.
+     */
+    async function storyTabHtml(id, tab) {
+        if (tab !== 'checklist' && tab !== 'notes' && tab !== 'links') return storyHtml(id);
+        var e = await get('/api/daily-work/entries/' + id, 'the story');
+        var head = num(e) + ' ' + titleOf(e), body = '', sub;
+        if (tab === 'checklist') {
+            var items = await itemsOf([id]);
+            var done = items.filter(function (i) { return i.status === 'done' || i.status === 'skipped'; }).length;
+            sub = 'Checklist | ' + items.length + (items.length === 1 ? ' item' : ' items') + ', ' + done + ' closed';
+            body = items.length ? checklistHtml(items, false, true) : '<p>No items.</p>';
+        } else if (tab === 'notes') {
+            var notes = (e.noteItems || []).slice().sort(function (a, b) { return a.noteDate < b.noteDate ? 1 : (a.noteDate > b.noteDate ? -1 : b.id - a.id); });
+            sub = 'Notes, newest first | ' + notes.length + (notes.length === 1 ? ' note' : ' notes');
+            body = notes.length ? notes.map(function (n) { return '<div style="margin-bottom:7px">' + notesHtml([n], true) + '</div>'; }).join('') : '<p>No notes.</p>';
+        } else {
+            var links = e.webLinks || [];
+            sub = 'Links | ' + (links.length + (e.storyRef ? 1 : 0)) + ((links.length + (e.storyRef ? 1 : 0)) === 1 ? ' link' : ' links');
+            body = (e.storyRef ? '<div ' + S.note + '><b>Jira:</b> ' + esc(e.storyRef) + '</div>' : '') +
+                links.map(function (l) {
+                    return '<div ' + S.note + '>' + (l.name ? '<b>' + esc(l.name) + '</b><br>' : '') + esc(l.url) + '</div>';
+                }).join('') || '<p>No links.</p>';
+        }
+        return '<div ' + S.meta + '>Daily Work story</div>' + page(head, sub, '<h2 ' + S.h2 + '>' + esc(tab.charAt(0).toUpperCase() + tab.slice(1)) + '</h2>' + body, null);
     }
 
     async function storyReport(kind, p) {
@@ -422,6 +465,7 @@
         KINDS: KINDS,
         mount: mount,
         storyHtml: storyHtml,
+        storyTabHtml: storyTabHtml,   // Story 6949
         lastHtml: function () { return mLastHtml; }
     };
 })();

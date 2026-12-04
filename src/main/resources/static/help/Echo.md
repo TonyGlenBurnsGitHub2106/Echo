@@ -518,7 +518,10 @@ story's status and **Edit**, **Follow up** and **Resolve**, then a tab for each 
 (first, and where a story opens until you pick another), **Checklist** (the story's items, laid out as on the
 To Do tab), **Notes** (newest first, rolled up to their labels, **+ Add note**, **Open all**, and each note's own
 Edit and Delete) and **Links**. **Edit** opens the story form right over the page (since 12/04/2026, Story
-6949): the page stays where it was behind it, and Save or Cancel leaves you on the same tab. Edit opens the same story form and
+6949): the page stays where it was behind it, and Save or Cancel leaves you on the same tab. **Print** follows
+the tab: on **Details** it prints the whole story; on **Checklist**, **Notes** or **Links** it prints only that
+tab's content, under the story's number and title (the checklist with each item's status, person, priority,
+due day and detail; the notes newest first with their labels; the links with their addresses). Edit opens the same story form and
 comes back to the page when you Save or Cancel. **Print** prints the whole story.
 
 **Log work.** The quickest way in: tap **+ Log work**, pick the story (type a few letters or its number

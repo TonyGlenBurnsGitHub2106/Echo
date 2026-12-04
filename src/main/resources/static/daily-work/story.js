@@ -239,8 +239,11 @@
 
     async function print() {
         try {
-            $('dwReport').innerHTML = await window.DWReports.storyHtml(mId);
-            window.Picasso.printThisPage({ selector: '#dwReport', title: 'W-' + mId + ' ' + titleOf(mStory) });
+            // Story 6949: Details prints the whole story; another tab prints only what it holds, under the story's name.
+            var t = tab();
+            $('dwReport').innerHTML = await window.DWReports.storyTabHtml(mId, t);
+            var part = t === 'details' ? '' : ' - ' + t.charAt(0).toUpperCase() + t.slice(1);
+            window.Picasso.printThisPage({ selector: '#dwReport', title: 'W-' + mId + ' ' + titleOf(mStory) + part });
         } catch (e) { window.Picasso.error(e.message || 'The story could not be printed.'); }
     }
 
