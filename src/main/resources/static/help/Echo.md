@@ -232,6 +232,13 @@ Bypass would still stop them.
 <details>
 <summary><strong>Using Echo</strong></summary>
 
+**Page themes (12/04/2026, Story 6946).** LeonardoWeb's `page-themes/page-themes.js` (+ `.css`) and
+`theme-concepts/theme-concepts-data.js`, copied with their names; Echo's edits are marked: the `PAGES` list (Echo's
+pages), the script versions, and `ThemeConcepts.add()` so `theme-concepts/theme-concepts-more.js` (Echo only, keys
+`echo-*`) can add families and concepts. Each themed page loads the three scripts at the end of its `<head>`. The
+choices are one PicassoViewState value, `leo.pagethemes` (no table, no API). Manage Quick Launch is in the list
+but has no icon band, so its palette is not shown there.
+
 ### Signing in
 
 Open Echo in a browser on the computer it runs on: [http://localhost:8770](http://localhost:8770). Type your user name
@@ -253,6 +260,7 @@ Every page has the icon band across the top, exactly as in LeonardoWeb:
 | Quick Launch (lightning) | Your pinned pages, from anywhere |
 | Search (magnifier) | Find a page in the menu by typing part of its name |
 | Pin | Pin the page you are on to Quick Launch |
+| Palette | **Page themes**: dress this page (or any of Echo's pages) in a theme |
 | Print | The Print menu for the page you are on |
 | Logout (right) | Sign out |
 
@@ -565,6 +573,25 @@ Tap **Print** on any page. Echo's Print menu offers **Print on this device**, **
 PDF), **Download**, and **Cancel**. (Leonardo's other destinations -- the home printer, the Reading
 Nook, email, a record -- belong to Leonardo.)
 
+### Page themes
+
+Since 12/04/2026 (Story 6946), as in LeonardoWeb. Tap the **palette** in the icon band on the Dashboard,
+Solutions (and every solution), Daily Work, API Clients, Settings or Help. The Page Themes window lists
+each of those pages with a theme dropdown and a little swatch: pick a theme for a page and it shows at
+once; **Save** keeps it, **Cancel** puts things back. To dress several pages alike, tick them and use
+**Set the checked pages to**. **Default** is the page exactly as it was built.
+
+Every theme LeonardoWeb has is here (71 of them, in the Sepia, Light, Sunny, Dark, Character and
+Metallic families), plus 28 that only Echo has: a **Nature** family (Redwood, Tidepool, Desert Mesa,
+Glacier, Meadow, Slate Quarry, Coral Reef), a **Seasons** family (Cherry Blossom, Midsummer, Autumn
+Harvest, Winter Cabin, Holiday, First Frost), a **City** family (Neon Night, Concrete, Transit Map, Night
+Office, Brownstone), and new ones in the old families (Solar Paper and Solar Ink, Midnight Purple, Polar
+Night, Sticky Notes, Typewriter Desk, Lemon Sorbet, Obsidian, Mother of Pearl, Verdigris).
+
+Echo remembers your choices in its database, so every browser you sign in to shows the same themes.
+**Settings -> Page themes** opens the same window, and **Reset every page to Default** puts every page
+back the way it was built.
+
 ### Settings
 
 Main menu -> Echo -> Settings:
@@ -581,6 +608,7 @@ Main menu -> Echo -> Settings:
   Every update is signed by the person who published it, and Echo checks that signature before it
   changes anything. An update that is not signed, is signed by anyone else, or is not newer than the
   Echo you have is refused, and the page says why. Nothing is changed when that happens.
+- **Page themes.** Opens the Page Themes window (see *Page themes*), or resets every page to Default.
 - **About Echo.** The version, the release it is running, how long it has been running, the
   database it uses, and the folder that holds its files.
 

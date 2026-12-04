@@ -1,0 +1,96 @@
+/* page-themes.css -- the Page Themes sheet (page-themes.js, 2026-11-07).
+
+   The sheet keeps its own plain look on every page (the theme engine leaves this file alone),
+   so it always reads, whatever the page behind it is wearing. It closes only by its own
+   buttons (the X, Cancel, Save) or Escape, never by a tap on the backdrop. The rows scroll;
+   the header, the "Set the checked pages to" bar and the buttons stay in sight. ASCII only. */
+
+.ptm-bg {
+    position: fixed; inset: 0; z-index: 1500; background: rgba(15, 23, 42, .45);
+    display: flex; align-items: flex-start; justify-content: center; padding: 24px 12px;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; color: #1B1B1F;
+}
+.ptm-sheet {
+    background: #fff; border-radius: 12px; width: 100%; max-width: 720px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, .25);
+    display: flex; flex-direction: column; max-height: calc(100dvh - 48px);
+}
+.ptm-head { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px 8px; flex: 0 0 auto; }
+.ptm-head > div { flex: 1 1 auto; min-width: 0; }
+.ptm-head h2 { margin: 0; font-size: 18px; color: #1B1B1F; font-family: inherit; }
+.ptm-sub { margin: 4px 0 0; font-size: 13px; color: #4B5563; }
+.ptm-x {
+    flex: 0 0 auto; width: 34px; height: 34px; border-radius: 8px; border: 1px solid #C9CED8; background: #fff;
+    color: #1B1B1F; font-size: 22px; line-height: 1; cursor: pointer;
+}
+.ptm-x:hover { background: #F1F3F6; }
+
+.ptm-bulk {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 16px;
+    background: #F4F5F8; border-top: 1px solid #E1E4EB; border-bottom: 1px solid #E1E4EB; flex: 0 0 auto;
+}
+.ptm-all { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.ptm-bulk-to { font-size: 13px; color: #4B5563; }
+.ptm-bulk-pick { flex: 1 1 200px; min-width: 180px; }
+.ptm-bulk-pick .ps-select, .ptm-pick .ps-select { width: 100%; }
+
+.ptm-body { overflow: auto; flex: 1 1 auto; padding: 4px 8px; }
+.ptm-row {
+    display: grid; grid-template-columns: 28px 46px minmax(0, 1fr) minmax(170px, 230px) auto; align-items: center; gap: 8px;
+    padding: 8px; border-bottom: 1px solid #EEF0F4; border-radius: 8px;
+}
+.ptm-row:last-child { border-bottom: 0; }
+.ptm-row.is-here { background: #F2F7FF; }
+.ptm-row.is-changed .ptm-name::after { content: 'changed'; margin-left: 6px; font-size: 11px; font-weight: 600; color: #B45309; }
+.ptm-check { display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.ptm-check input, .ptm-all input { width: 18px; height: 18px; margin: 0; cursor: pointer; accent-color: #1B1B1F; }
+.ptm-name { font-size: 14px; font-weight: 600; min-width: 0; }
+.ptm-name em { font-style: normal; font-size: 11px; font-weight: 700; color: #1D4ED8; background: #E8EFFD; border-radius: 10px; padding: 1px 7px; margin-left: 4px; }
+.ptm-name small { display: block; font-size: 12px; font-weight: 400; color: #6B7280; }
+
+.ptm-sw {
+    position: relative; display: inline-flex; align-items: flex-end; gap: 2px; width: 44px; height: 30px; border-radius: 6px;
+    border: 1px solid #C9CED8; padding: 3px; box-sizing: border-box; overflow: hidden;
+}
+.ptm-sw i { display: block; flex: 1 1 0; height: 9px; border-radius: 2px; }
+.ptm-sw i:first-child { position: absolute; left: 0; right: 0; top: 0; height: 8px; border-radius: 0; }
+.ptm-sw b { position: absolute; right: 4px; top: 8px; font-size: 11px; line-height: 1; }
+.ptm-sw-default {
+    align-items: center; justify-content: center; background: repeating-linear-gradient(45deg, #fff 0 4px, #F1F3F6 4px 8px);
+    font-size: 12px; font-weight: 700; color: #4B5563;
+}
+
+.ptm-btn {
+    background: #fff; color: #1B1B1F; border: 1px solid #C9CED8; border-radius: 6px; padding: 7px 12px;
+    font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap;
+}
+.ptm-btn:hover:not([disabled]) { background: #F1F3F6; }
+.ptm-btn[disabled] { opacity: .45; cursor: default; }
+.ptm-btn.primary { background: #1B1B1F; border-color: #1B1B1F; color: #fff; }
+.ptm-btn.primary:hover:not([disabled]) { background: #374151; }
+.ptm-reset { font-size: 13px; padding: 6px 10px; }
+
+.ptm-foot {
+    flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px;
+    border-top: 1px solid #E1E4EB;
+}
+.ptm-count { flex: 1 1 auto; font-size: 13px; color: #4B5563; text-align: right; }
+
+/* a phone: the rows become two lines (name over its dropdown) and the buttons stay in sight */
+@media (max-width: 640px) {
+    .ptm-bg { padding: 8px; }
+    .ptm-sheet { max-height: calc(100dvh - 16px); }
+    .ptm-row { grid-template-columns: 26px 46px minmax(0, 1fr) auto; grid-template-areas: 'c s n r' '. p p p'; row-gap: 6px; }
+    .ptm-check { grid-area: c; }
+    .ptm-sw-slot { grid-area: s; }
+    .ptm-name { grid-area: n; }
+    .ptm-pick { grid-area: p; }
+    .ptm-reset { grid-area: r; }
+    .ptm-foot { gap: 6px; }
+    .ptm-count { order: -1; flex-basis: 100%; text-align: left; }
+    .ptm-foot .ptm-btn { flex: 1 1 auto; padding: 7px 8px; }
+}
+
+/* the dropdowns inside the sheet keep the sheet's plain look too (their own file wears the page's theme) */
+.ptm-sheet .ps-select { background: #fff; color: #1B1B1F; border-color: #C9CED8; font-family: inherit; }
+.ptm-sheet .ps-select .ps-placeholder { color: #6B7280; }

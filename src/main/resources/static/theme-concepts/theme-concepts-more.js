@@ -1,0 +1,285 @@
+/* theme-concepts-more.js -- Echo's own Theme Concepts, added to Leonardo's catalog (Story 6946, 2026-12-04).
+
+   Tony: "Can we add this feature to echo, with all of the same themes (and even more!)". Leonardo's
+   catalog (theme-concepts-data.js) comes across word for word; these are the "even more": three new
+   families (Nature, Seasons, City) and new looks in the old ones. Same shape as a row there (see the
+   comment over CONCEPTS in theme-concepts-data.js): t = colors, f = typefaces, s = shape.
+   Keys start "echo-" so they can never collide with a Leonardo concept carried across later.
+   Load it right after theme-concepts-data.js. ASCII only. */
+(function () {
+    'use strict';
+    var TC = window.ThemeConcepts;
+    if (!TC || !TC.add) return;
+    var F = TC.FONTS;
+
+    var FAMILIES = [
+        { key: 'nature',  name: 'Nature',  blurb: 'Forests, seas, deserts and stone: colors from outdoors.' },
+        { key: 'seasons', name: 'Seasons', blurb: 'Spring, summer, autumn and winter, plus a holiday or two.' },
+        { key: 'city',    name: 'City',    blurb: 'Neon, concrete, transit maps and the office at night.' }
+    ];
+
+    var CONCEPTS = [
+
+        // ======================= NATURE =======================
+        { key: 'echo-redwood', name: 'Redwood', family: 'nature',
+          tagline: 'Bark brown and fern green under tall trees.',
+          mood: ['calm', 'earthy', 'grounded'], suits: 'Long-running work, planning, anything you live in all day',
+          about: 'A forest floor: a deep bark-brown header, warm moss-tinted paper and a fern green accent. Quiet enough for a whole day of work.',
+          t: { page: '#EEF0E6', surface: '#FAFBF5', raised: '#F2F4EA', ink: '#2B2A22', muted: '#5F6352', line: '#D3D8C4',
+               accent: '#3F7D3A', onAccent: '#FFFFFF', head: '#5A3A24', headInk: '#F6EFE4', chip: '#E3ECD9', chipInk: '#2F5E2B' },
+          f: { head: F.human, body: F.sans, weight: 700 },
+          s: { radius: 8, btn: 6, chip: 12, depth: 'soft', texture: 'grain', headStyle: 'solid' } },
+
+        { key: 'echo-tidepool', name: 'Tidepool', family: 'nature',
+          tagline: 'Sea glass and wet stone at low tide.',
+          mood: ['cool', 'fresh', 'clear'], suits: 'Checklists, review queues, anything with many small parts',
+          about: 'The colors of a rock pool: sea-glass green water, a slate header and a coral accent for the one thing that needs you.',
+          t: { page: '#E8F1F0', surface: '#F7FBFA', raised: '#EDF5F4', ink: '#1E2D2F', muted: '#56696B', line: '#C7DAD8',
+               accent: '#D2593F', onAccent: '#FFFFFF', head: '#2F4A50', headInk: '#E8F6F4', chip: '#D8ECE9', chipInk: '#245B58' },
+          f: { head: F.sans, body: F.sans, weight: 700 },
+          s: { radius: 10, btn: 8, chip: 14, depth: 'soft', texture: 'none', headStyle: 'gradient' } },
+
+        { key: 'echo-desert', name: 'Desert Mesa', family: 'nature',
+          tagline: 'Red rock, sage brush and a big sky.',
+          mood: ['warm', 'open', 'dry'], suits: 'Reports, weekly reviews, a page you read more than edit',
+          about: 'Terracotta cliffs over pale sand, with a sky-blue accent. Wide and warm without shouting.',
+          t: { page: '#F3E8DA', surface: '#FCF7F0', raised: '#F5EBDD', ink: '#3A2A1E', muted: '#7A6350', line: '#E2CDB4',
+               accent: '#2F6FA3', onAccent: '#FFFFFF', head: '#A44A2A', headInk: '#FFF4E8', chip: '#EFDCC5', chipInk: '#8A3B1F' },
+          f: { head: F.slab, body: F.sans, weight: 700 },
+          s: { radius: 6, btn: 4, chip: 10, depth: 'flat', texture: 'grain', headStyle: 'band' } },
+
+        { key: 'echo-glacier', name: 'Glacier', family: 'nature', twin: 'echo-polar-night',
+          tagline: 'Blue ice and fresh snow.',
+          mood: ['crisp', 'clean', 'bright'], suits: 'Dashboards, settings, short tasks',
+          about: 'Near-white pages with a glacier-blue header and an ice accent. The cleanest of the Nature looks.',
+          t: { page: '#EEF4F9', surface: '#FFFFFF', raised: '#F4F8FC', ink: '#13202E', muted: '#52657A', line: '#D2DFEB',
+               accent: '#1F78B4', onAccent: '#FFFFFF', head: '#BFD9EE', headInk: '#0F2A44', chip: '#E1EEF8', chipInk: '#1A5D8C' },
+          f: { head: F.geom, body: F.sans, weight: 600 },
+          s: { radius: 12, btn: 10, chip: 14, depth: 'soft', texture: 'none', headStyle: 'gradient' } },
+
+        { key: 'echo-polar-night', name: 'Polar Night', family: 'dark', twin: 'echo-glacier',
+          tagline: 'Glacier after dark, with a hint of aurora.',
+          mood: ['cool', 'quiet', 'evening'], suits: 'Late work, long reading',
+          about: 'Deep navy pages, frosty writing and an aurora-green accent. Easy on the eyes at night.',
+          t: { page: '#0E1621', surface: '#162231', raised: '#1C2B3D', ink: '#DCE8F3', muted: '#93A6BB', line: '#2A3B50',
+               accent: '#4FD1A5', onAccent: '#0B1A14', head: '#0A111A', headInk: '#DCE8F3', chip: '#1E3346', chipInk: '#9FE6CE' },
+          f: { head: F.geom, body: F.sans, weight: 600 },
+          s: { radius: 12, btn: 10, chip: 14, depth: 'glow', texture: 'none', headStyle: 'solid' } },
+
+        { key: 'echo-meadow', name: 'Meadow', family: 'nature',
+          tagline: 'Wildflowers in a green field.',
+          mood: ['cheerful', 'soft', 'light'], suits: 'Personal lists, notes, anything you want to enjoy',
+          about: 'A light grass-green page with a lavender accent and a sunny chip. Friendly without being loud.',
+          t: { page: '#F0F6E9', surface: '#FCFEF8', raised: '#F3F8EC', ink: '#25301F', muted: '#5C6B52', line: '#D5E3C6',
+               accent: '#7A4FB5', onAccent: '#FFFFFF', head: '#6E9E4C', headInk: '#FFFFFF', chip: '#FFF2B8', chipInk: '#6B5400' },
+          f: { head: F.human, body: F.human, weight: 700 },
+          s: { radius: 14, btn: 12, chip: 16, depth: 'soft', texture: 'none', headStyle: 'solid' } },
+
+        { key: 'echo-slate-quarry', name: 'Slate Quarry', family: 'nature',
+          tagline: 'Split slate and wet granite.',
+          mood: ['serious', 'solid', 'calm'], suits: 'Technical work, logs, anything precise',
+          about: 'Cool stone grays with a moss-green accent. Heavy, quiet and very readable.',
+          t: { page: '#E6E8EA', surface: '#F7F8F9', raised: '#EDEFF1', ink: '#1F2427', muted: '#5D666D', line: '#CDD2D6',
+               accent: '#4E7A3C', onAccent: '#FFFFFF', head: '#3B444B', headInk: '#EEF1F3', chip: '#DCE3D6', chipInk: '#3C5E2E' },
+          f: { head: F.narrow, body: F.sans, weight: 700 },
+          s: { radius: 4, btn: 3, chip: 6, border: 1, depth: 'flat', texture: 'linen', headStyle: 'solid' } },
+
+        { key: 'echo-coral-reef', name: 'Coral Reef', family: 'nature',
+          tagline: 'Turquoise water and bright coral.',
+          mood: ['bright', 'playful', 'warm'], suits: 'A board you want to feel lively',
+          about: 'A turquoise header over pale sand, with a coral accent and a reef-yellow chip.',
+          t: { page: '#F5F1E8', surface: '#FFFDF8', raised: '#F8F3E9', ink: '#22302F', muted: '#5D6B69', line: '#E3DACA',
+               accent: '#E2574C', onAccent: '#FFFFFF', head: '#139A9A', headInk: '#FFFFFF', chip: '#FFE9A8', chipInk: '#7A5600' },
+          f: { head: F.treb, body: F.sans, weight: 700 },
+          s: { radius: 14, btn: 18, chip: 18, depth: 'soft', texture: 'none', headStyle: 'gradient' } },
+
+        // ======================= SEASONS =======================
+        { key: 'echo-cherry-blossom', name: 'Cherry Blossom', family: 'seasons',
+          tagline: 'Spring: pale pink petals on dark branches.',
+          mood: ['soft', 'hopeful', 'light'], suits: 'Planning, a fresh start, notes',
+          about: 'Blossom pink on near-white, with a dark-branch header and a leaf-green accent.',
+          t: { page: '#FBF1F3', surface: '#FFFFFF', raised: '#FCF4F6', ink: '#2E2226', muted: '#76616A', line: '#F0D6DD',
+               accent: '#4F8A3B', onAccent: '#FFFFFF', head: '#3D2A30', headInk: '#FCE6EC', chip: '#FADDE5', chipInk: '#9B3553' },
+          f: { head: F.constantia, body: F.sans, weight: 700 },
+          s: { radius: 12, btn: 10, chip: 14, depth: 'soft', texture: 'none', headStyle: 'solid' } },
+
+        { key: 'echo-midsummer', name: 'Midsummer', family: 'seasons',
+          tagline: 'Long light, cut grass and a blue sky.',
+          mood: ['sunny', 'open', 'easy'], suits: 'Anything on a good day',
+          about: 'A sky-blue header, warm white pages and a sunflower accent. The most relaxed of the seasons.',
+          t: { page: '#F4F8FB', surface: '#FFFFFF', raised: '#F7FAFC', ink: '#1C2733', muted: '#566577', line: '#D7E3EE',
+               accent: '#D99A00', onAccent: '#1C1400', head: '#3E8ED0', headInk: '#FFFFFF', chip: '#FFF0C2', chipInk: '#7A5600' },
+          f: { head: F.geom, body: F.sans, weight: 700 },
+          s: { radius: 12, btn: 10, chip: 14, depth: 'soft', texture: 'none', headStyle: 'gradient' } },
+
+        { key: 'echo-autumn-harvest', name: 'Autumn Harvest', family: 'seasons',
+          tagline: 'Pumpkin, maple and wheat.',
+          mood: ['warm', 'cozy', 'rich'], suits: 'Weekly reviews, family records, the end of a project',
+          about: 'A maple-red header over wheat paper, with a pumpkin accent. Cozy, like a kitchen in October.',
+          t: { page: '#F5EDDF', surface: '#FFFBF3', raised: '#F7F0E3', ink: '#33261B', muted: '#7A6450', line: '#E6D5BB',
+               accent: '#D2691E', onAccent: '#FFFFFF', head: '#8E2B1E', headInk: '#FFF2E2', chip: '#F3DFC0', chipInk: '#8A4410' },
+          f: { head: F.book, body: F.serif, weight: 700 },
+          s: { radius: 8, btn: 6, chip: 12, depth: 'raised', texture: 'grain', headStyle: 'solid' } },
+
+        { key: 'echo-winter-cabin', name: 'Winter Cabin', family: 'seasons',
+          tagline: 'Pine boards, wool blankets and snow outside.',
+          mood: ['cozy', 'quiet', 'warm'], suits: 'Evening work, reading, writing',
+          about: 'Snow-white pages with a pine-green header and a wool-red accent, like a cabin with the fire lit.',
+          t: { page: '#EFF1EE', surface: '#FFFFFF', raised: '#F4F5F2', ink: '#20261F', muted: '#5E6858', line: '#D6DCD2',
+               accent: '#A3292B', onAccent: '#FFFFFF', head: '#23402F', headInk: '#F1F6EF', chip: '#F2DEDA', chipInk: '#8A2224' },
+          f: { head: F.serif, body: F.sans, weight: 700 },
+          s: { radius: 6, btn: 4, chip: 10, rule: 'double', depth: 'soft', texture: 'linen', headStyle: 'band' } },
+
+        { key: 'echo-holiday', name: 'Holiday', family: 'seasons',
+          tagline: 'Evergreen, berry red and gold ribbon.',
+          mood: ['festive', 'bright', 'rich'], suits: 'December, gift lists, plans with family',
+          about: 'A deep evergreen header with a gold edge, red-berry buttons and cream paper. For the season, then back to work.',
+          t: { page: '#F6F1E6', surface: '#FFFCF4', raised: '#F8F2E6', ink: '#2A231A', muted: '#6E6250', line: '#E6D9BF',
+               accent: '#B01E2E', onAccent: '#FFFFFF', head: '#14532D', headInk: '#F7E7B4', chip: '#F7E7B4', chipInk: '#6B4E0A',
+               headBg: 'linear-gradient(180deg, #14532D 0%, #14532D 86%, #C9A646 86%, #C9A646 100%)' },
+          f: { head: F.book, body: F.sans, weight: 700 },
+          s: { radius: 8, btn: 18, chip: 14, depth: 'raised', texture: 'none', headStyle: 'solid' } },
+
+        { key: 'echo-first-frost', name: 'First Frost', family: 'seasons',
+          tagline: 'Silver frost on violet late-autumn leaves.',
+          mood: ['cool', 'elegant', 'quiet'], suits: 'Settings, reference pages, slow reading',
+          about: 'A frosted-lavender page with a plum header and a silver-blue accent.',
+          t: { page: '#F1EFF6', surface: '#FFFFFF', raised: '#F5F3F9', ink: '#24202E', muted: '#625C72', line: '#DDD8E8',
+               accent: '#4F6D9A', onAccent: '#FFFFFF', head: '#4B2E5E', headInk: '#F1EAF7', chip: '#E6E0F1', chipInk: '#4B2E5E' },
+          f: { head: F.garamond, body: F.sans, weight: 700 },
+          s: { radius: 10, btn: 8, chip: 12, depth: 'soft', texture: 'none', headStyle: 'gradient' } },
+
+        // ======================= CITY =======================
+        { key: 'echo-neon-tokyo', name: 'Neon Night', family: 'city',
+          tagline: 'Pink and cyan signs on a wet black street.',
+          mood: ['electric', 'bold', 'night'], suits: 'A board you want to feel alive at night',
+          about: 'Black glass pages, hot-pink accent, cyan chips and a soft glow on the raised parts. Loud on purpose.',
+          t: { page: '#0D0B14', surface: '#17131F', raised: '#1F1A2B', ink: '#ECE8F5', muted: '#A69DBB', line: '#2E2740',
+               accent: '#FF3D9A', onAccent: '#14000A', head: '#0A0810', headInk: '#7EF4FF', chip: '#11303A', chipInk: '#7EF4FF' },
+          f: { head: F.narrow, body: F.sans, weight: 700, case: 'uppercase', track: '1px' },
+          s: { radius: 6, btn: 4, chip: 4, depth: 'glow', texture: 'scan', headStyle: 'solid' } },
+
+        { key: 'echo-concrete', name: 'Concrete', family: 'city',
+          tagline: 'Poured concrete, safety yellow and black type.',
+          mood: ['blunt', 'industrial', 'clear'], suits: 'Operations, checklists, anything with a deadline',
+          about: 'Raw gray pages with heavy black type and one safety-yellow accent. Nothing decorative; everything readable.',
+          t: { page: '#D9D9D6', surface: '#EDEDEA', raised: '#E3E3E0', ink: '#111111', muted: '#4A4A47', line: '#B9B9B5',
+               accent: '#F2C200', onAccent: '#111111', head: '#2A2A28', headInk: '#F2C200', chip: '#111111', chipInk: '#F2C200' },
+          f: { head: F.display, body: F.sans, weight: 800, case: 'uppercase' },
+          s: { radius: 0, btn: 0, chip: 0, border: 2, depth: 'flat', texture: 'grain', headStyle: 'solid', density: 'compact' } },
+
+        { key: 'echo-transit-map', name: 'Transit Map', family: 'city',
+          tagline: 'White board, bold lines in line colors.',
+          mood: ['clear', 'orderly', 'modern'], suits: 'Checklists, routes, steps in order',
+          about: 'Clean white with the bright, flat colors of a subway map: a red line header, a blue accent and green chips.',
+          t: { page: '#F4F4F2', surface: '#FFFFFF', raised: '#F7F7F5', ink: '#1A1A1A', muted: '#5C5C5C', line: '#DADAD6',
+               accent: '#0B5FB0', onAccent: '#FFFFFF', head: '#D52B1E', headInk: '#FFFFFF', chip: '#DFF1E4', chipInk: '#00843D' },
+          f: { head: F.verdana, body: F.sans, weight: 700 },
+          s: { radius: 18, btn: 18, chip: 18, border: 2, depth: 'flat', texture: 'none', headStyle: 'solid' } },
+
+        { key: 'echo-night-office', name: 'Night Office', family: 'city',
+          tagline: 'Desk lamp, dark windows and the city behind.',
+          mood: ['focused', 'quiet', 'evening'], suits: 'Late work at the desk',
+          about: 'A charcoal page lit warm like a desk lamp, with an amber accent and steel-blue chips.',
+          t: { page: '#16181C', surface: '#1F2227', raised: '#262A30', ink: '#E9E5DC', muted: '#A39F95', line: '#33373E',
+               accent: '#F0A73A', onAccent: '#1A1200', head: '#111316', headInk: '#F0E6D2', chip: '#24303D', chipInk: '#A9C6E6' },
+          f: { head: F.sans, body: F.sans, weight: 700 },
+          s: { radius: 8, btn: 6, chip: 10, depth: 'soft', texture: 'none', headStyle: 'rule' } },
+
+        { key: 'echo-brownstone', name: 'Brownstone', family: 'city',
+          tagline: 'Brick, ironwork and a green front door.',
+          mood: ['warm', 'solid', 'classic'], suits: 'Records, matters, anything with history',
+          about: 'Brownstone red header, cream pages, black iron rules and a front-door green accent.',
+          t: { page: '#EFE7DD', surface: '#FBF7F1', raised: '#F3ECE2', ink: '#2A211B', muted: '#6E5F52', line: '#DCCDBB',
+               accent: '#1F5E46', onAccent: '#FFFFFF', head: '#7A3B2A', headInk: '#FBEFE6', chip: '#E3EDE7', chipInk: '#1F5E46' },
+          f: { head: F.serif, body: F.sans, weight: 700 },
+          s: { radius: 4, btn: 3, chip: 8, rule: 'double', depth: 'raised', texture: 'none', headStyle: 'band' } },
+
+        // ======================= more in the old families =======================
+        { key: 'echo-solar-paper', name: 'Solar Paper', family: 'light', twin: 'echo-solar-ink',
+          tagline: 'Warm cream with blue, teal and orange markers.',
+          mood: ['calm', 'focused', 'readable'], suits: 'Code, logs, long technical notes',
+          about: 'A warm cream page that is softer than white, with carefully balanced blue, teal and orange accents. Made for hours of reading.',
+          t: { page: '#F6F0DD', surface: '#FDF6E3', raised: '#F4EDD8', ink: '#3A4A50', muted: '#6C7D84', line: '#E3DBC2',
+               accent: '#268BD2', onAccent: '#FFFFFF', head: '#EEE8D5', headInk: '#073642', chip: '#E4F0EC', chipInk: '#1F7F78' },
+          f: { head: F.sans, body: F.sans, mono: F.mono, weight: 700, numbers: 'mono' },
+          s: { radius: 6, btn: 4, chip: 10, depth: 'flat', texture: 'none', headStyle: 'rule' } },
+
+        { key: 'echo-solar-ink', name: 'Solar Ink', family: 'dark', twin: 'echo-solar-paper',
+          tagline: 'Solar Paper at night: deep teal with the same markers.',
+          mood: ['calm', 'focused', 'evening'], suits: 'Code, logs, late reading',
+          about: 'The dark twin of Solar Paper: a deep blue-green page with the same blue, teal and orange accents.',
+          t: { page: '#002B36', surface: '#073642', raised: '#0B3D4A', ink: '#D5DDD6', muted: '#93A1A1', line: '#1B4955',
+               accent: '#2AA198', onAccent: '#00161C', head: '#00212A', headInk: '#EEE8D5', chip: '#123F4B', chipInk: '#E3A24A' },
+          f: { head: F.sans, body: F.sans, mono: F.mono, weight: 700, numbers: 'mono' },
+          s: { radius: 6, btn: 4, chip: 10, depth: 'flat', texture: 'none', headStyle: 'rule' } },
+
+        { key: 'echo-vampire', name: 'Midnight Purple', family: 'dark',
+          tagline: 'Dark violet with pink, green and cyan.',
+          mood: ['moody', 'vivid', 'night'], suits: 'Evening work, developer tools',
+          about: 'A dark violet-gray page with bright pink, green and cyan details. Vivid, but the writing stays calm.',
+          t: { page: '#1E1F29', surface: '#282A36', raised: '#30323F', ink: '#F0EFF4', muted: '#A6A8C0', line: '#3A3C4E',
+               accent: '#BD93F9', onAccent: '#1A1024', head: '#191A21', headInk: '#FF79C6', chip: '#25392E', chipInk: '#7CF2A0' },
+          f: { head: F.sans, body: F.sans, mono: F.mono, weight: 700 },
+          s: { radius: 8, btn: 6, chip: 10, depth: 'soft', texture: 'none', headStyle: 'solid' } },
+
+        { key: 'echo-sticky-notes', name: 'Sticky Notes', family: 'character',
+          tagline: 'Yellow squares on a cork board.',
+          mood: ['playful', 'busy', 'handmade'], suits: 'Checklists, brainstorming, a to-do board',
+          about: 'Cork-brown page, cards the yellow of a sticky note with a soft shadow, handwritten headings and a marker-blue accent.',
+          t: { page: '#C9A77C', surface: '#FFF3A6', raised: '#FFEE85', ink: '#2B2614', muted: '#6B5F2E', line: '#E4D37A',
+               accent: '#1E4FA0', onAccent: '#FFFFFF', head: '#8C6A43', headInk: '#FFF7D1', chip: '#FFD6E0', chipInk: '#8A2445' },
+          f: { head: F.hand, body: F.sans, weight: 700 },
+          s: { radius: 2, btn: 6, chip: 8, depth: 'raised', texture: 'grain', headStyle: 'solid' } },
+
+        { key: 'echo-typewriter-desk', name: 'Typewriter Desk', family: 'sepia',
+          tagline: 'Onionskin paper and a red ribbon.',
+          mood: ['plain', 'nostalgic', 'quiet'], suits: 'Writing, logs, notes to self',
+          about: 'Thin cream onionskin, black typewriter letters and a red ribbon accent. Everything typed, nothing styled.',
+          t: { page: '#E9E4D6', surface: '#F7F3E8', raised: '#EFEADC', ink: '#1E1C18', muted: '#5D584D', line: '#D6CFBD',
+               accent: '#B3261E', onAccent: '#FFFFFF', head: '#F7F3E8', headInk: '#1E1C18', chip: '#EFE1D8', chipInk: '#8E1F18' },
+          f: { head: F.typewriter, body: F.typewriter, weight: 700 },
+          s: { radius: 0, btn: 2, chip: 2, rule: 'dashed', depth: 'flat', texture: 'grain', headStyle: 'rule' } },
+
+        { key: 'echo-lemon-sorbet', name: 'Lemon Sorbet', family: 'sunny',
+          tagline: 'Lemon, lime and a white bowl.',
+          mood: ['fresh', 'bright', 'light'], suits: 'Morning planning, quick lists',
+          about: 'A lemon-yellow header, white pages and a lime accent. Sharp and cheerful.',
+          t: { page: '#FBFAEE', surface: '#FFFFFF', raised: '#FCFBF2', ink: '#242618', muted: '#626646', line: '#ECE9C6',
+               accent: '#5E8F00', onAccent: '#FFFFFF', head: '#F7DC4A', headInk: '#3A3100', chip: '#EAF5C9', chipInk: '#456A00' },
+          f: { head: F.geom, body: F.sans, weight: 800 },
+          s: { radius: 16, btn: 16, chip: 16, depth: 'soft', texture: 'none', headStyle: 'solid' } },
+
+        { key: 'echo-metal-obsidian', name: 'Obsidian', family: 'metallic',
+          tagline: 'Black volcanic glass with a violet sheen.',
+          mood: ['dark', 'polished', 'luxurious'], suits: 'A page that should feel expensive',
+          about: 'A polished black header with a violet glint, smoke-gray pages and a silver-violet accent.',
+          t: { page: '#E9E8EE', surface: '#F7F6FA', raised: '#EFEEF4', ink: '#17151C', muted: '#5D5968', line: '#D4D1DD',
+               accent: '#5B4B8A', onAccent: '#FFFFFF', head: '#121016', headInk: '#E6E1F5', chip: '#E3DFEE', chipInk: '#4A3C75',
+               headBg: 'linear-gradient(135deg, #0B0A0E 0%, #2A2533 45%, #3D3550 55%, #121016 100%)' },
+          f: { head: F.deco, body: F.sans, weight: 700 },
+          s: { radius: 6, btn: 4, chip: 10, depth: 'raised', texture: 'none', headStyle: 'gradient' } },
+
+        { key: 'echo-metal-mother-of-pearl', name: 'Mother of Pearl', family: 'metallic',
+          tagline: 'Iridescent shell: pink, blue and cream in one sheen.',
+          mood: ['soft', 'elegant', 'light'], suits: 'Personal pages, gifts, celebrations',
+          about: 'A shimmering header that runs from pink through cream to blue, over pearl-white pages, with a deep teal accent.',
+          t: { page: '#F4F2F1', surface: '#FFFFFF', raised: '#F8F6F5', ink: '#26222A', muted: '#68616E', line: '#E2DDE0',
+               accent: '#1F6F78', onAccent: '#FFFFFF', head: '#E9E1EA', headInk: '#2D2533', chip: '#E3F0F1', chipInk: '#1F5F67',
+               headBg: 'linear-gradient(120deg, #F3D9E3 0%, #FBF4EA 35%, #DDEBF5 65%, #EBDDF2 100%)' },
+          f: { head: F.garamond, body: F.sans, weight: 700 },
+          s: { radius: 12, btn: 10, chip: 14, depth: 'soft', texture: 'none', headStyle: 'gradient' } },
+
+        { key: 'echo-metal-verdigris', name: 'Verdigris', family: 'metallic',
+          tagline: 'Old copper gone green in the weather.',
+          mood: ['aged', 'calm', 'distinctive'], suits: 'History, archives, long-lived projects',
+          about: 'A weathered blue-green header with copper showing through, warm stone pages and a copper accent.',
+          t: { page: '#ECEDE8', surface: '#F9F9F6', raised: '#F0F1EC', ink: '#1F2723', muted: '#5B6760', line: '#D3D9D3',
+               accent: '#A4512C', onAccent: '#FFFFFF', head: '#43B3AE', headInk: '#0E2B29', chip: '#D9F0EE', chipInk: '#1F6B67',
+               headBg: 'linear-gradient(135deg, #2E8C87 0%, #5CC2BC 45%, #8BD3CB 55%, #A4512C 100%)' },
+          f: { head: F.serif, body: F.sans, weight: 700 },
+          s: { radius: 8, btn: 6, chip: 12, depth: 'soft', texture: 'grain', headStyle: 'gradient' } }
+    ];
+
+    TC.add(FAMILIES, CONCEPTS);
+})();
