@@ -35,7 +35,7 @@
     function vsSet(k, v) { try { if (window.PicassoViewState) window.PicassoViewState.set(k, v); } catch (e) { /* next time */ } }
 
     // ---- tabs ---------------------------------------------------------------------------------
-    function tab() { var on = document.querySelector('[data-tab].on'); return on ? on.getAttribute('data-tab') : 'checklist'; }
+    function tab() { var on = document.querySelector('[data-tab].on'); return on ? on.getAttribute('data-tab') : 'details'; }
     function setTab(t) {
         Array.prototype.forEach.call(document.querySelectorAll('[data-tab]'), function (b) {
             var on = b.getAttribute('data-tab') === t;
@@ -103,13 +103,11 @@
         var notes = (e.noteItems || []).slice().sort(function (a, b) { return a.noteDate < b.noteDate ? 1 : (a.noteDate > b.noteDate ? -1 : b.id - a.id); });
         $('stNoteCount').textContent = notes.length ? '(' + notes.length + ')' : '';
         document.querySelector('[data-tab="notes"]').textContent = 'Notes' + (notes.length ? ' (' + notes.length + ')' : '');
+        // Story 6949: each note rolled up to its label (or its first line); a tap rolls it down. Edit / Delete on each.
         $('stNotes').innerHTML = notes.length ? notes.map(function (n) {
-            var done = n.itemId && /^Done: /.test(n.text || '');
-            return '<div class="st-note' + (done ? ' done' : '') + '" data-testid="story-note">' +
-                '<div class="st-note-day">' + esc(shortDay(n.noteDate)) + (n.itemId && !done ? ' <span class="st-note-on">on ' + esc(n.itemTitle || 'an item') + '</span>' : '') + '</div>' +
-                '<div class="st-note-text">' + (done ? '&#10003; ' : '') + esc(n.text) + '</div>' +
-                window.DWNotes.toolsHtml(n) + '</div>';   // Story 6949: edit or delete it here
+            return '<div class="st-note" data-testid="story-note">' + window.DWNotes.foldHtml(n, { day: true }) + '</div>';
         }).join('') : '<div class="dw-empty">No notes yet.</div>';
+        $('btnStNotesAll').hidden = notes.length < 2;
 
         // Links
         var links = e.webLinks || [];
@@ -140,13 +138,47 @@
     }
 
     // ---- actions ------------------------------------------------------------------------------
-    function edit() { window.location.href = '/daily-work/daily-work.html?edit=' + mId + '&back=story'; }
+    /**
+     * Story 6949: Edit opens the story form OVER this page (Tony: "the story list page shows behind the modal, as if
+     * it left my page ... It is jarring"). The form is Daily Work's own, drawn alone in a frame (?embed=1) that
+     * covers this page; it tells us when it is saved, cancelled or deleted, and we close it and read the story again.
+     */
+    var mEditFrame = null;
+    function edit() {
+        if (mEditFrame) return;
+        var wrap = document.createElement('div');
+        wrap.className = 'st-edit-wrap';
+        wrap.setAttribute('data-testid', 'story-edit-wrap');
+        wrap.innerHTML = '<div class="st-edit-wait" data-testid="story-edit-wait">Opening the story...</div>';
+        var f = document.createElement('iframe');
+        f.className = 'st-edit-frame';
+        f.title = 'Edit the story';
+        f.setAttribute('data-testid', 'story-edit-frame');
+        f.src = '/daily-work/daily-work.html?edit=' + mId + '&back=story&embed=1';
+        wrap.appendChild(f);
+        document.body.appendChild(wrap);
+        mEditFrame = wrap;
+    }
+    window.addEventListener('message', async function (ev) {
+        if (ev.origin !== window.location.origin || !ev.data || !ev.data.dwEmbed || !mEditFrame) return;
+        var what = ev.data.dwEmbed;
+        if (what === 'ready') {
+            mEditFrame.classList.add('ready');
+            var fr = mEditFrame.querySelector('iframe'); try { fr.focus(); } catch (e) { /* fine */ }
+            return;
+        }
+        mEditFrame.remove();
+        mEditFrame = null;
+        if (what === 'deleted') { window.location.href = '/daily-work/daily-work.html'; return; }
+        if (what === 'saved') { await load(null); if (window.DWItems) window.DWItems.reload(); }
+    });
 
     function addNote() {
         window.DWSheet.open({
             badge: 'Note',
             title: 'Add a note to: W-' + mId + ' ' + titleOf(mStory),
-            html: '<label class="dw-nm-label" for="stNoteDay">Day</label>' +
+            html: window.DWNotes.labelFieldHtml('stNoteLabel', '') +
+                '<label class="dw-nm-label" for="stNoteDay">Day</label>' +
                 '<input type="date" id="stNoteDay" class="dw-nm-date" data-testid="story-note-day" value="' + iso(new Date()) + '">' +
                 '<label class="dw-nm-label" for="stNoteText">Note</label>' +
                 '<textarea id="stNoteText" class="dw-nm-text" rows="8" data-testid="story-note-text" placeholder="What happened on this day"></textarea>',
@@ -155,7 +187,8 @@
                 var text = sh.querySelector('#stNoteText').value.trim(), day = sh.querySelector('#stNoteDay').value;
                 if (!text) { warn('Write the note first.'); return false; }
                 if (!day) { warn('A note needs its day.'); return false; }
-                var r = await window.LWAuth.apiPost('/api/daily-work/entries/' + mId + '/notes', { noteDate: day, text: text }, 'POST');
+                var label = sh.querySelector('#stNoteLabel').value.trim();
+                var r = await window.LWAuth.apiPost('/api/daily-work/entries/' + mId + '/notes', { noteDate: day, text: text, label: label }, 'POST');
                 if (!r || !r.ok) { warn(fail(r, 'The note was not saved.')); return false; }
                 await load(null);
                 if (window.DWItems) window.DWItems.reload();
@@ -224,11 +257,17 @@
             b.addEventListener('click', function () { setTab(b.getAttribute('data-tab')); });
         });
         var saved = vsGet(KEY_TAB);
-        setTab(saved === 'notes' || saved === 'links' || saved === 'details' ? saved : 'checklist');
+        setTab(saved === 'notes' || saved === 'links' || saved === 'checklist' ? saved : 'details');   // Story 6949: Details first
         $('btnStEdit').addEventListener('click', edit);
         $('btnStEdit2').addEventListener('click', edit);
         $('btnStLinks').addEventListener('click', edit);
         $('btnStNote').addEventListener('click', addNote);
+        window.DWNotes.wireFolds($('stNotes'));   // Story 6949: a tap on a note's label rolls it down
+        $('btnStNotesAll').addEventListener('click', function () {   // Open all / Fold all
+            var anyShut = !!$('stNotes').querySelector('.dwn.has-more:not(.open)');
+            window.DWNotes.setAll($('stNotes'), anyShut);
+            this.textContent = anyShut ? 'Fold all' : 'Open all';
+        });
         $('stNotes').addEventListener('click', function (ev) {   // Story 6949: a note's Edit / Delete
             var b = ev.target.closest('[data-note-edit], [data-note-delete]'); if (!b) return;
             var id = +(b.getAttribute('data-note-edit') || b.getAttribute('data-note-delete'));

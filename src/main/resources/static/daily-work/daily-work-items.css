@@ -102,10 +102,33 @@ a.dw-title:hover { text-decoration: underline; }
     .dwi-band-head .dw-head-acts { order: 20; }
 }
 
-/* Story 6949: every note has its own Edit and Delete, on the right of the note */
-.dw-tnote, .st-note { position: relative; padding-right: 64px; }
-.dw-note-tools { position: absolute; top: 4px; right: 0; display: inline-flex; gap: 4px; }
+/* Story 6949: every note rolls up to its label (or its first line), with its own Edit and Delete on the right.
+   Tony: "Notes need a label and then rollup to just the label on notes tab and anywhere else they show." */
+.dwn { border-radius: 6px; }
+.dwn-head { display: flex; align-items: center; gap: 6px; min-height: 30px; }
+.dwn.has-more > .dwn-head { cursor: pointer; }
+.dwn.has-more > .dwn-head:hover .dwn-label { text-decoration: underline; }
+.dwn-chev { flex: 0 0 12px; color: #6B7280; font-size: 10px; transition: transform .15s; transform: rotate(-90deg); }
+.dwn.open .dwn-chev { transform: none; }
+.dwn-day { flex: 0 0 auto; font-size: 12px; font-weight: 700; color: #3730A3; }
+.dwn-label { flex: 1 1 auto; min-width: 0; font-size: 13.5px; font-weight: 600; color: #1F2937; overflow-wrap: anywhere; }
+.dwn.done .dwn-label { color: #1E7B34; font-weight: 500; }
+.dwn-on { font-weight: 600; color: #4B5563; }
+.dwn-body { display: none; margin: 2px 0 6px 18px; font-size: 13.5px; white-space: pre-wrap; overflow-wrap: anywhere; color: #374151; }
+.dwn.open > .dwn-body { display: block; }
+.dwn-cut { color: #6B7280; font-size: 12px; }
+.dw-tnote { margin-bottom: 2px; }
+.dw-notes-all { margin-left: 8px; padding: 1px 8px; border: 1px solid #D1D5DB; border-radius: 10px; background: #fff; color: #374151;
+                font: inherit; font-size: 11px; font-weight: 600; text-transform: none; letter-spacing: 0; cursor: pointer; }
+.dwn-view { margin-bottom: 6px; }
+.dwn-view summary { cursor: pointer; }
+.dwn-view-text { margin: 4px 0 4px 16px; }
+.dw-note-main { flex: 1 1 auto; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.dw-note-label { width: 100%; box-sizing: border-box; font-weight: 600; }
+.dw-note-tools { flex: 0 0 auto; display: inline-flex; gap: 4px; }
 .dw-note-tool { width: 26px; height: 24px; padding: 0; border: 1px solid #D1D5DB; border-radius: 4px; background: #fff; color: #374151;
                 font-size: 12px; line-height: 1; cursor: pointer; }
 .dw-note-tool:hover { background: #F3F4F6; }
 .dw-note-tool[data-note-delete]:hover { background: #FEE2E2; border-color: #FCA5A5; color: #991B1B; }
+.dw-note-main .dw-note-text { width: 100%; box-sizing: border-box; }
+.st-note { padding: 3px 0; }

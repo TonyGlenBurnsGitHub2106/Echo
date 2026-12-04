@@ -49,10 +49,10 @@ public interface DailyWorkRepository {
     boolean setFollowUp(int id, boolean followUp, String user);
 
     /** Story 6935: add one dated note to a story; returns the new note's id. Story 6936: itemId = on a checklist item. */
-    int addNote(int entryId, LocalDate noteDate, String text, String user, Integer itemId);
+    int addNote(int entryId, LocalDate noteDate, String text, String user, Integer itemId, String label);
 
     /** Story 6949: change one note's day and text; false when it is not in Echo. */
-    boolean updateNote(int noteId, LocalDate noteDate, String text, String user);
+    boolean updateNote(int noteId, LocalDate noteDate, String text, String user, String label);
 
     /** Story 6949: delete one note; false when it is not in Echo. */
     boolean deleteNote(int noteId, String user);

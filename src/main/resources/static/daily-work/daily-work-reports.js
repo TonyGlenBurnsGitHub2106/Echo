@@ -96,7 +96,7 @@
             return '<div ' + S.note + '>' + (showDay ? '<b>' + esc(dayName(parse(n.noteDate))) + ':</b> ' : '') +
                 (done ? '<span style="color:#1E7B34">&#10003; ' : '') +
                 (n.itemId && !done ? '<i>' + esc(n.itemTitle || 'An item') + ':</i> ' : '') +
-                esc(n.text) + (n.cut ? '...' : '') + (done ? '</span>' : '') + '</div>';
+                (window.DWNotes && !done ? window.DWNotes.printHtml(n) : esc(n.text)) + (n.cut ? '...' : '') + (done ? '</span>' : '') + '</div>';   // Story 6949
         }).join('');
     }
 

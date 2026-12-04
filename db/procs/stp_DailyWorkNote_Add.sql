@@ -9,7 +9,8 @@ CREATE PROCEDURE dbo.stp_DailyWorkNote_Add
     @prmNoteDate         DATE,
     @prmNoteText         NVARCHAR(MAX),
     @prmUser             NVARCHAR(100) = NULL,
-    @prmDailyWorkItemID  INT           = NULL   -- Story 6936: a note written on a checklist item
+    @prmDailyWorkItemID  INT           = NULL,  -- Story 6936: a note written on a checklist item
+    @prmNoteLabel        NVARCHAR(200) = NULL   -- Story 6949: its rolled-up line (blank = the first line shows)
 AS
 
 /*
@@ -30,6 +31,7 @@ Date        Developer    Description
 ----------  -----------  ------------------------------------------------------------
 2026-12-04  Felix        New (Story 6935).
 2026-12-04  Felix        Story 6936: @prmDailyWorkItemID, a note on one of the story's checklist items.
+2026-12-04  Felix        Story 6949: @prmNoteLabel.
 
 */
 
@@ -37,6 +39,7 @@ SET NOCOUNT ON
 SET XACT_ABORT ON
 
 DECLARE @text NVARCHAR(MAX) = LTRIM(RTRIM(ISNULL(@prmNoteText, N'')))
+DECLARE @label NVARCHAR(200) = NULLIF(LTRIM(RTRIM(ISNULL(@prmNoteLabel, N''))), N'')
 
 IF @text = N''
 BEGIN
@@ -72,8 +75,8 @@ DECLARE @id INT
 
 BEGIN TRAN
 
-    INSERT INTO dbo.DailyWorkNote (DailyWorkEntryID, NoteDate, NoteText, CreatedBy, DailyWorkItemID)
-    VALUES (@prmDailyWorkEntryID, @prmNoteDate, @text, @prmUser, @prmDailyWorkItemID)
+    INSERT INTO dbo.DailyWorkNote (DailyWorkEntryID, NoteDate, NoteText, CreatedBy, DailyWorkItemID, NoteLabel)
+    VALUES (@prmDailyWorkEntryID, @prmNoteDate, @text, @prmUser, @prmDailyWorkItemID, @label)
     SET @id = SCOPE_IDENTITY()
 
     UPDATE dbo.DailyWorkEntry

@@ -188,7 +188,7 @@ public class DailyWorkService {
         if (draft == null || draft.text() == null || draft.text().isBlank())
             throw new IllegalArgumentException("Write the note first.");
         LocalDate day = draft.noteDate() == null ? LocalDate.now() : draft.noteDate();
-        return repo.addNote(entryId, day, draft.text().trim(), user, positiveOrNull(draft.itemId()));
+        return repo.addNote(entryId, day, draft.text().trim(), user, positiveOrNull(draft.itemId()), label(draft.label()));
     }
 
     /** Story 6949: change one note (its day and text); false when it is not in Echo. */
@@ -197,8 +197,19 @@ public class DailyWorkService {
         if (draft == null || draft.text() == null || draft.text().isBlank())
             throw new IllegalArgumentException("Write the note first.");
         if (draft.noteDate() == null) throw new IllegalArgumentException("A note needs its day.");
-        return repo.updateNote(noteId, draft.noteDate(), draft.text().trim(), user);
+        return repo.updateNote(noteId, draft.noteDate(), draft.text().trim(), user, label(draft.label()));
     }
+
+    /** Story 6949: a note's label, trimmed; blank = none (the page shows the note's first line). */
+    static String label(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        String t = raw.strip();
+        if (t.length() > MAX_NOTE_LABEL) throw new IllegalArgumentException("A note label is up to " + MAX_NOTE_LABEL + " characters.");
+        return t;
+    }
+
+    /** Story 6949: the longest label a note takes (DailyWorkNote.NoteLabel). */
+    static final int MAX_NOTE_LABEL = 200;
 
     /** Story 6949: delete one note; false when it is not in Echo. */
     public boolean deleteNote(int noteId, String user) {

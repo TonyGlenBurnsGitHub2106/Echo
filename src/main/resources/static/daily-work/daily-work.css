@@ -193,6 +193,11 @@ html, body { margin: 0; height: 100%; background: #F3F4F6; font-family: "Segoe U
 .dw-fm-bg { position: fixed; inset: 0; z-index: 1400; display: none; align-items: center; justify-content: center;
             padding: 16px; box-sizing: border-box; background: rgba(20, 20, 28, 0.55); }
 .dw-fm-bg.open { display: flex; }
+/* Story 6949: embedded in the story page -- nothing but the form; the story page shows through behind it. */
+html.dw-embed, html.dw-embed body, html.dw-embed .dw-shell, html.dw-embed .dw-body { background: transparent !important; }
+html.dw-embed .dw-shell > *:not(.dw-body), html.dw-embed .dw-wrap > *:not(#dwFormModal), html.dw-embed #btnFormOpen,
+html.dw-embed #dwReport { display: none !important; }
+html.dw-embed .dw-fm-bg { background: transparent; }
 .dw-fm { width: min(760px, 100%); max-height: 94vh; max-height: 94dvh; display: flex; flex-direction: column; overflow: hidden;
          background: #f7f0df; color: #3b3323; border: 1px solid #d8c9a6; border-radius: 8px; box-shadow: 0 24px 60px rgba(0,0,0,0.35); }
 .dw-fm-head { flex: 0 0 auto; margin: 0; display: flex; align-items: center; gap: 8px; padding: 12px 14px 10px 18px;

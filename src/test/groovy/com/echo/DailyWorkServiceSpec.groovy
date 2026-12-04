@@ -1154,7 +1154,7 @@ class DailyWorkServiceSpec extends EchoSpockBaseSpec {
         int got = service.addNote(6, new NoteDraft(null, LocalDate.of(2026, 12, 1), '  Called Jill  '), 'tony')
 
         then:
-        1 * repo.addNote(6, LocalDate.of(2026, 12, 1), 'Called Jill', 'tony', null) >> 41
+        1 * repo.addNote(6, LocalDate.of(2026, 12, 1), 'Called Jill', 'tony', null, null) >> 41
         got == 41
     }
 
@@ -1164,7 +1164,7 @@ class DailyWorkServiceSpec extends EchoSpockBaseSpec {
         service.addNote(6, new NoteDraft(null, null, 'N'), 'tony')
 
         then:
-        1 * repo.addNote(6, LocalDate.now(), 'N', 'tony', null) >> 1
+        1 * repo.addNote(6, LocalDate.now(), 'N', 'tony', null, null) >> 1
     }
 
     @Unroll
@@ -1278,7 +1278,7 @@ class DailyWorkServiceSpec extends EchoSpockBaseSpec {
         service.addNote(6, new NoteDraft(null, day, 'N', itemId), 'tony')
 
         then:
-        1 * repo.addNote(6, day, 'N', 'tony', expected) >> 1
+        1 * repo.addNote(6, day, 'N', 'tony', expected, null) >> 1
 
         where:
         scenario      | itemId || expected
@@ -1806,7 +1806,7 @@ class DailyWorkServiceSpec extends EchoSpockBaseSpec {
         def changed = service.updateNote(41, new NoteDraft(null, LocalDate.of(2026, 12, 3), '  Called Jill  '), 'tony')
 
         then:
-        1 * repo.updateNote(41, LocalDate.of(2026, 12, 3), 'Called Jill', 'tony') >> true
+        1 * repo.updateNote(41, LocalDate.of(2026, 12, 3), 'Called Jill', 'tony', null) >> true
         changed
     }
 
@@ -1843,6 +1843,38 @@ class DailyWorkServiceSpec extends EchoSpockBaseSpec {
 
         then:
         thrown(IllegalArgumentException)
+        0 * repo._
+    }
+
+    // ---- Story 6949: a note's label ----------------------------------------------------------------
+
+    @Unroll
+    def "a note's label should reach the repository as #expected when it is #scenario"() {
+
+        when:
+        service.addNote(6, new NoteDraft(null, LocalDate.of(2026, 12, 4), 'N', null, raw), 'tony')
+        service.updateNote(41, new NoteDraft(null, LocalDate.of(2026, 12, 4), 'N', null, raw), 'tony')
+
+        then:
+        1 * repo.addNote(6, LocalDate.of(2026, 12, 4), 'N', 'tony', null, expected) >> 1
+        1 * repo.updateNote(41, LocalDate.of(2026, 12, 4), 'N', 'tony', expected) >> true
+
+        where:
+        scenario           | raw            || expected
+        'given'            | 'Call notes'   || 'Call notes'
+        'padded'           | '  Call  '     || 'Call'
+        'blank'            | '   '          || null
+        'missing'          | null           || null
+    }
+
+    def "a note's label longer than 200 characters should be refused before the repository"() {
+
+        when:
+        service.updateNote(41, new NoteDraft(null, LocalDate.of(2026, 12, 4), 'N', null, 'x' * 201), 'tony')
+
+        then:
+        def ex = thrown(IllegalArgumentException)
+        ex.message == 'A note label is up to 200 characters.'
         0 * repo._
     }
 }

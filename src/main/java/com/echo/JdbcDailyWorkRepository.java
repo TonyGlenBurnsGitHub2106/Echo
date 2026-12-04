@@ -170,12 +170,12 @@ public class JdbcDailyWorkRepository implements DailyWorkRepository {
     }
 
     @Override
-    public int addNote(int entryId, LocalDate noteDate, String text, String user, Integer itemId) {   // Story 6935 / 6936
+    public int addNote(int entryId, LocalDate noteDate, String text, String user, Integer itemId, String label) {   // Story 6935 / 6936 / 6949
         try {
             Map<String, Object> r = jdbc.queryForMap(
                 "EXEC dbo.stp_DailyWorkNote_Add @prmDailyWorkEntryID=?, @prmNoteDate=?, @prmNoteText=?, @prmUser=?,"
-                    + " @prmDailyWorkItemID=?",
-                entryId, java.sql.Date.valueOf(noteDate), text, user, itemId);
+                    + " @prmDailyWorkItemID=?, @prmNoteLabel=?",
+                entryId, java.sql.Date.valueOf(noteDate), text, user, itemId, label);
             return intVal(r.get("DailyWorkNoteID"));
         } catch (DataAccessException ex) {
             throw SaveRefusedException.translate(ex);
@@ -183,11 +183,11 @@ public class JdbcDailyWorkRepository implements DailyWorkRepository {
     }
 
     @Override
-    public boolean updateNote(int noteId, LocalDate noteDate, String text, String user) {   // Story 6949
+    public boolean updateNote(int noteId, LocalDate noteDate, String text, String user, String label) {   // Story 6949
         try {
             Map<String, Object> r = jdbc.queryForMap(
-                "EXEC dbo.stp_DailyWorkNote_Save @prmDailyWorkNoteID=?, @prmNoteDate=?, @prmNoteText=?, @prmUser=?",
-                noteId, java.sql.Date.valueOf(noteDate), text, user);
+                "EXEC dbo.stp_DailyWorkNote_Save @prmDailyWorkNoteID=?, @prmNoteDate=?, @prmNoteText=?, @prmUser=?, @prmNoteLabel=?",
+                noteId, java.sql.Date.valueOf(noteDate), text, user, label);
             return intVal(r.get("Changed")) > 0;
         } catch (DataAccessException ex) {
             throw SaveRefusedException.translate(ex);
@@ -369,7 +369,8 @@ public class JdbcDailyWorkRepository implements DailyWorkRepository {
         return new Note(intVal(r.get("DailyWorkNoteID")), intVal(r.get("DailyWorkEntryID")), day(r.get("NoteDate")),
             str(r.get("NoteText")), bool(r.get("NoteCut")), strOrNull(r.get("CreatedBy")), ts(r.get("CreatedDate")),
             strOrNull(r.get("ModifiedBy")), ts(r.get("ModifiedDate")),
-            intOrNull(r.get("DailyWorkItemID")), strOrNull(r.get("ItemTitle")));   // Story 6936
+            intOrNull(r.get("DailyWorkItemID")), strOrNull(r.get("ItemTitle")),   // Story 6936
+            strOrNull(r.get("NoteLabel")));                                        // Story 6949
     }
 
     /** Story 6936: a checklist item row (stp_DailyWorkItem_List). */
@@ -414,6 +415,7 @@ public class JdbcDailyWorkRepository implements DailyWorkRepository {
             if (n == null || n.text() == null) continue;
             sb.append("<n");
             if (n.id() != null && n.id() > 0) sb.append(" id=\"").append(n.id()).append('"');
+            if (n.label() != null) sb.append(" l=\"").append(xmlText(n.label().strip()).replace("\"", "&quot;")).append('"');   // Story 6949
             sb.append(" d=\"").append(n.noteDate() == null ? "" : n.noteDate().format(YMD)).append("\">");
             sb.append(xmlText(n.text())).append("</n>");
         }

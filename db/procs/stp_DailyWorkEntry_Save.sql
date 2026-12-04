@@ -155,7 +155,8 @@ BEGIN
 END
 
 -- Story 6934: the dated notes, when given.
-DECLARE @notes6934 TABLE (Seq INT IDENTITY(1,1), NoteID INT NULL, DayText NVARCHAR(20), NoteDay DATE NULL, NoteText NVARCHAR(MAX))
+DECLARE @notes6934 TABLE (Seq INT IDENTITY(1,1), NoteID INT NULL, DayText NVARCHAR(20), NoteDay DATE NULL, NoteText NVARCHAR(MAX),
+                          HasLabel BIT NOT NULL DEFAULT 0, NoteLabel NVARCHAR(200) NULL)   -- Story 6949: l="label"
 IF @prmNoteItems IS NOT NULL
 BEGIN
     DECLARE @x XML
@@ -166,10 +167,12 @@ BEGIN
         RAISERROR('The notes could not be read. Nothing was saved.', 16, 1)
         RETURN
     END CATCH
-    INSERT INTO @notes6934 (NoteID, DayText, NoteText)
+    INSERT INTO @notes6934 (NoteID, DayText, NoteText, HasLabel, NoteLabel)
     SELECT NULLIF(t.c.value('@id', 'INT'), 0),
            LTRIM(RTRIM(ISNULL(t.c.value('@d', 'NVARCHAR(20)'), N''))),
-           LTRIM(RTRIM(ISNULL(t.c.value('.', 'NVARCHAR(MAX)'), N'')))
+           LTRIM(RTRIM(ISNULL(t.c.value('.', 'NVARCHAR(MAX)'), N''))),
+           t.c.exist('@l'),
+           NULLIF(LTRIM(RTRIM(ISNULL(t.c.value('@l', 'NVARCHAR(400)'), N''))), N'')
     FROM   @x.nodes('/notes/n') t(c)
     DELETE FROM @notes6934 WHERE NoteText = N''
     -- yyyymmdd, checked by shape and then converted with style 112 (safe on SQL Server 2012).
@@ -179,6 +182,11 @@ BEGIN
         RETURN
     END
     UPDATE @notes6934 SET NoteDay = CONVERT(DATE, DayText, 112)
+    IF EXISTS (SELECT 1 FROM @notes6934 WHERE LEN(NoteLabel) > 200)
+    BEGIN
+        RAISERROR('A note label is longer than 200 characters. Nothing was saved.', 16, 1)
+        RETURN
+    END
     IF (SELECT COUNT(*) FROM @notes6934) > 500
     BEGIN
         RAISERROR('A story can hold up to 500 notes. Nothing was saved.', 16, 1)
@@ -266,15 +274,18 @@ BEGIN TRAN
           AND  n.DailyWorkItemID IS NULL   -- Story 6936: an item's notes are not in the form's set
           AND  NOT EXISTS (SELECT 1 FROM @notes6934 x WHERE x.NoteID = n.DailyWorkNoteID)
 
-        UPDATE n SET NoteDate = x.NoteDay, NoteText = x.NoteText, ModifiedBy = @prmUser, ModifiedDate = GETDATE()
+        UPDATE n SET NoteDate = x.NoteDay, NoteText = x.NoteText,
+                     NoteLabel = CASE WHEN x.HasLabel = 1 THEN x.NoteLabel ELSE n.NoteLabel END,   -- Story 6949
+                     ModifiedBy = @prmUser, ModifiedDate = GETDATE()
         FROM   dbo.DailyWorkNote n
         JOIN   @notes6934 x ON x.NoteID = n.DailyWorkNoteID
         WHERE  n.DailyWorkEntryID = @id
           AND  n.DailyWorkItemID IS NULL
-          AND  (n.NoteDate <> x.NoteDay OR n.NoteText COLLATE Latin1_General_BIN2 <> x.NoteText COLLATE Latin1_General_BIN2)
+          AND  (n.NoteDate <> x.NoteDay OR n.NoteText COLLATE Latin1_General_BIN2 <> x.NoteText COLLATE Latin1_General_BIN2
+                OR (x.HasLabel = 1 AND ISNULL(n.NoteLabel, N'') COLLATE Latin1_General_BIN2 <> ISNULL(x.NoteLabel, N'') COLLATE Latin1_General_BIN2))
 
-        INSERT INTO dbo.DailyWorkNote (DailyWorkEntryID, NoteDate, NoteText, CreatedBy)
-        SELECT @id, x.NoteDay, x.NoteText, @prmUser FROM @notes6934 x WHERE x.NoteID IS NULL ORDER BY x.Seq
+        INSERT INTO dbo.DailyWorkNote (DailyWorkEntryID, NoteDate, NoteText, CreatedBy, NoteLabel)
+        SELECT @id, x.NoteDay, x.NoteText, @prmUser, x.NoteLabel FROM @notes6934 x WHERE x.NoteID IS NULL ORDER BY x.Seq
     END
 
     -- A contact with no team yet joins this entry's team.

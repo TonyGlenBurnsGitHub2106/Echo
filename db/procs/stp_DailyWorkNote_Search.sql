@@ -49,7 +49,8 @@ SELECT TOP (@top)
        CAST(LEFT(n.NoteText, 2000) AS NVARCHAR(2000)) AS NoteText,
        CAST(CASE WHEN LEN(n.NoteText) > 2000 THEN 1 ELSE 0 END AS BIT) AS NoteCut,
        n.CreatedBy, n.CreatedDate, n.ModifiedBy, n.ModifiedDate,
-       n.DailyWorkItemID, i.ItemTitle   -- Story 6936: the checklist item a note was written on (NULL = the story's own)
+       n.DailyWorkItemID, i.ItemTitle,  -- Story 6936: the checklist item a note was written on (NULL = the story's own)
+       n.NoteLabel                      -- Story 6949: its rolled-up line (NULL = the page shows the first line)
 FROM   dbo.DailyWorkNote n
 LEFT JOIN dbo.DailyWorkItem i ON i.DailyWorkItemID = n.DailyWorkItemID
 WHERE  (@prmFromDate IS NULL OR n.NoteDate >= @prmFromDate)

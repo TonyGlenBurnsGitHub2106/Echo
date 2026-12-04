@@ -31,7 +31,8 @@ SET NOCOUNT ON
 
 SELECT n.DailyWorkNoteID, n.DailyWorkEntryID, n.NoteDate, n.NoteText, CAST(0 AS BIT) AS NoteCut,
        n.CreatedBy, n.CreatedDate, n.ModifiedBy, n.ModifiedDate,
-       n.DailyWorkItemID, i.ItemTitle   -- Story 6936: the checklist item a note was written on (NULL = the story's own)
+       n.DailyWorkItemID, i.ItemTitle,  -- Story 6936: the checklist item a note was written on (NULL = the story's own)
+       n.NoteLabel                      -- Story 6949: its rolled-up line (NULL = the page shows the first line)
 FROM   dbo.DailyWorkNote n
 LEFT JOIN dbo.DailyWorkItem i ON i.DailyWorkItemID = n.DailyWorkItemID
 WHERE  n.DailyWorkEntryID = @prmDailyWorkEntryID

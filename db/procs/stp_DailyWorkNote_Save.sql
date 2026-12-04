@@ -8,7 +8,8 @@ CREATE PROCEDURE dbo.stp_DailyWorkNote_Save
     @prmDailyWorkNoteID INT,
     @prmNoteDate        DATE,
     @prmNoteText        NVARCHAR(MAX),
-    @prmUser            NVARCHAR(100) = NULL
+    @prmUser            NVARCHAR(100) = NULL,
+    @prmNoteLabel       NVARCHAR(200) = NULL   -- its rolled-up line; blank = none (the first line shows)
 AS
 
 /*
@@ -27,6 +28,7 @@ VERSION HISTORY
 Date        Developer    Description
 ----------  -----------  ------------------------------------------------------------
 2026-12-04  Felix        New (Story 6949).
+2026-12-04  Felix        Story 6949: @prmNoteLabel (Tony: "Notes need a label").
 
 */
 
@@ -34,6 +36,7 @@ SET NOCOUNT ON
 SET XACT_ABORT ON
 
 DECLARE @text NVARCHAR(MAX) = LTRIM(RTRIM(ISNULL(@prmNoteText, N'')))
+DECLARE @label NVARCHAR(200) = NULLIF(LTRIM(RTRIM(ISNULL(@prmNoteLabel, N''))), N'')
 DECLARE @entry INT = (SELECT DailyWorkEntryID FROM dbo.DailyWorkNote WHERE DailyWorkNoteID = @prmDailyWorkNoteID)
 
 IF @entry IS NULL
@@ -64,7 +67,7 @@ END
 BEGIN TRAN
 
     UPDATE dbo.DailyWorkNote
-    SET    NoteDate = @prmNoteDate, NoteText = @text, ModifiedBy = @prmUser, ModifiedDate = GETDATE()
+    SET    NoteDate = @prmNoteDate, NoteText = @text, NoteLabel = @label, ModifiedBy = @prmUser, ModifiedDate = GETDATE()
     WHERE  DailyWorkNoteID = @prmDailyWorkNoteID
 
     UPDATE dbo.DailyWorkEntry

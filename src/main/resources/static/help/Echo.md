@@ -209,7 +209,10 @@ Story 6947: `DailyWorkEntry.TodoRank` (the To Do order; `stp_DailyWorkEntry_Arra
 Story 6949: `DailyWorkItem` gains `ItemDetail`, `Priority` (1-5, default 3), `AssigneeContactID`, `ReviewedCode` / `QaCode`
 (pass / fail) and `AutomatedCode` (done / wontdo); `StatusCode` adds inprogress and blocked. Procs `stp_DailyWorkItem_Get`,
 `_SetCheck`, `stp_DailyWorkNote_Save` / `_Delete`; `_SetStatus` takes `@prmWithSubItems`. API: `GET /api/daily-work/items/{itemId}`,
-`PUT /api/daily-work/items/{itemId}/check`, `PUT|DELETE /api/daily-work/notes/{noteId}`. Pages: `daily-work-items.js` / `.css` (the items
+`PUT /api/daily-work/items/{itemId}/check`, `PUT|DELETE /api/daily-work/notes/{noteId}`. `DailyWorkNote.NoteLabel` (NVARCHAR(200),
+NULL = the page shows the first line), through `stp_DailyWorkNote_Add` / `_Save` (`@prmNoteLabel`), `_List` / `_Search`, and the story
+form's notes (`l="..."` in `@prmNoteItems`; a note sent with no `l` keeps its label). The story page's Edit draws
+`daily-work.html?edit=N&back=story&embed=1` in a frame over the page (only the form shows; it posts saved / cancelled / deleted back). Pages: `daily-work-items.js` / `.css` (the items
 view, Solutions' design on Daily Work's tables, no shared schema), `daily-work-notes.js` (a note's Edit / Delete); `picasso-utils.js`
 gains the Print menu's Clipboard. The To Do tab no longer uses `daily-work-todo.js`.
 Story 6936: `DailyWorkItem` (the checklist; `ParentItemID` nests it, `StatusCode` open / done / skipped,
@@ -497,6 +500,7 @@ tab you chose is on the page; Echo remembers it.
   open story in the order you will do it, numbered, as a band with its items and sub-items underneath (see
   *Items* below). Each band has **Open**, **Edit** and **Resolve** (solid green when every item is closed),
   a double tick that checks or unchecks every item, and **+ Item**. Tap a band's grey bar to roll it up.
+  **Fold all** folds every story to its one line; **Open all** opens every story and item.
   **Arrange** puts the stories and the items in a new order: tap it (every row shrinks to one line), drag a
   story or an item by its grip, tap **Done arranging**. The order stays from day to day until you change it;
   a new story joins at the bottom.
@@ -506,9 +510,11 @@ tab you chose is on the page; Echo remembers it.
 **A story's own page.** Every story opens on a page of its own: tap its **title** on the To Do, Stories or
 Days tab (since 12/04/2026, Story 6949), **Open** on its title line, **Open** on its View sheet, or **Open in
 its own page** on the story form. The way back is over the title (Echo > Daily Work). The page has the
-story's status and **Edit**, **Follow up** and **Resolve**, then a tab for each kind of thing: **Checklist**
-(the story's items, laid out as on the To Do tab), **Notes** (newest first, **+ Add note**, and each note's
-own Edit and Delete), **Links** and **Details**. Edit opens the same story form and
+story's status and **Edit**, **Follow up** and **Resolve**, then a tab for each kind of thing: **Details**
+(first, and where a story opens until you pick another), **Checklist** (the story's items, laid out as on the
+To Do tab), **Notes** (newest first, rolled up to their labels, **+ Add note**, **Open all**, and each note's own
+Edit and Delete) and **Links**. **Edit** opens the story form right over the page (since 12/04/2026, Story
+6949): the page stays where it was behind it, and Save or Cancel leaves you on the same tab. Edit opens the same story form and
 comes back to the page when you Save or Cancel. **Print** prints the whole story.
 
 **Log work.** The quickest way in: tap **+ Log work**, pick the story (type a few letters or its number
@@ -541,6 +547,13 @@ whole story: it starts the moment you save. Everything else is optional:
 **Add to a story later.** On a story in the list, tap **Note**: the Note window opens, dated today,
 with the story's title on it. Type and **Save**: the note is on the story at once (the story itself
 never opens). The same note twice on the same day is refused, so a double tap cannot post it twice.
+
+**A note's label** (since 12/04/2026, Story 6949). Every note window has a **Label** box. Wherever notes
+show (the Stories and Days views, the story's Notes tab, View), each note is rolled up to one line: its
+day and its label. Leave the label blank and the line is the note's first line. Tap the line to roll the
+note down and read the rest; Echo remembers which ones you rolled down. Two or more notes on a story get
+**Open all**. The story form shows each note's label above it. Printed notes show the label in bold over
+the text.
 
 **Change or delete a note** (since 12/04/2026, Story 6949). Every note shows a pencil and an x on its
 right, in the Stories and Days views and on the story's Notes tab. The pencil opens the note in its own
@@ -607,6 +620,9 @@ the clipboard, or download it). The reports:
 - **Follow-ups**. (**Time spent** is hidden for now, with the minutes field, Story 6949.)
 
 Echo remembers the last report you chose. On the To Do tab, the header's **Print** prints the To Do list.
+
+**The Days tab opens with every day folded except today** (since 12/04/2026, Story 6949), each time you
+choose it. Open any day with a tap; it stays open until you leave the tab.
 
 **The filters** are in the header's roll-up: tap **Filters** to show or hide them. Rolled up, the
 header still says what is showing (for example "Days | Week of 11/30/2026 to 12/06/2026").

@@ -161,7 +161,7 @@
             '<label class="dwi-check"><input type="checkbox" data-dwi-filter="hideClosed" data-testid="dwi-hide-closed"' + (f.hideClosed ? ' checked' : '') + '> Hide closed</label>' +
             '<span class="dwi-spacer"></span>' +
             '<button type="button" class="dw-btn" data-dwi="open-all" data-testid="dwi-open-all" title="Open every item">Open all</button>' +
-            '<button type="button" class="dw-btn" data-dwi="fold-all" data-testid="dwi-fold-all" title="Fold every item to one line">Fold all</button>' +
+            '<button type="button" class="dw-btn" data-dwi="fold-all" data-testid="dwi-fold-all" title="Fold every story and item to one line">Fold all</button>' +
             '<button type="button" class="dw-btn' + (checks ? ' on' : '') + '" data-dwi="checks" data-testid="dwi-checks" aria-pressed="' + checks + '" title="Show the Reviewed, QA and Automated checks">Checks</button>' +
             '<button type="button" class="dw-btn' + (M.arranging ? ' on' : '') + '" data-dwi="arrange" data-testid="dw-todo-arrange" aria-pressed="' + M.arranging + '" title="Drag stories and items into a new order">' +
                 (M.arranging ? '&#10003; Done arranging' : '&#8645; Arrange') + '</button>' +
@@ -347,7 +347,7 @@
                 { label: 'Detail', type: 'html', html: i.detail ? '<div class="sl-md">' + md(i.detail) + '</div>' : '' },
                 { label: 'Sub-items', type: 'html', html: kids.map(function (k) { return (isClosed(k) ? '&#10003; ' : '&#9675; ') + esc(k.title); }).join('<br>') },
                 { label: 'Checks', value: CHECKS.map(function (c) { return c.label + ' ' + CHECK_WORD[i[c.field] || '']; }).join(', ') },
-                { label: 'Notes', type: 'html', html: notes.map(function (n) { return '<b>' + esc(usDate(n.noteDate)) + '</b> ' + esc(n.text).replace(/\n/g, '<br>'); }).join('<br><br>') }
+                { label: 'Notes', type: 'html', html: window.DWNotes ? window.DWNotes.viewHtml(notes) : '' }   // Story 6949: rolled up to labels
             ],
             onEdit: function () { edit(id); }
         });
@@ -442,7 +442,7 @@
             onOpen: function (sh) {
                 wirePerson(sh);
                 sh.querySelector('#dwiNotes').innerHTML = notes.length ? '<div class="dw-nm-label">Notes on it</div><div class="dw-it-notes" data-testid="dw-item-sheet-notes">' +
-                    notes.map(function (n) { return '<div class="dw-it-note"><b>' + esc(usDate(n.noteDate)) + '</b> ' + esc(n.text) + '</div>'; }).join('') + '</div>' : '';
+                    (window.DWNotes ? window.DWNotes.viewHtml(notes) : '') + '</div>' : '';   // Story 6949: rolled up to labels
                 var t = sh.querySelector('#dwiTitle'); t.focus(); t.setSelectionRange(t.value.length, t.value.length);
                 window.DWSheet.settle();
             },
@@ -580,7 +580,13 @@
             else if (what === 'edit-story') { if (M.opts.edit) M.opts.edit(entry); }
             else if (what === 'log') { if (M.opts.logWork) M.opts.logWork(); }
             else if (what === 'open-all') { var s = {}; M.items.forEach(function (i) { s[String(i.id)] = true; }); saveSet(K.open, s); saveSet(K.bands, {}); draw(); }
-            else if (what === 'fold-all') { saveSet(K.open, {}); draw(); }
+            // Story 6949 (Tony: "Fold all on To Do tab is not folding the list items ... each story is one line"):
+            // the stories fold to their one line too (on a story's own page its one band stays open).
+            else if (what === 'fold-all') {
+                saveSet(K.open, {});
+                if (M.mode === 'todo') { var b = {}; M.stories.forEach(function (e) { b[String(e.id)] = true; }); saveSet(K.bands, b); }
+                draw();
+            }
             else if (what === 'checks') { vsSet(K.checks, vsGet(K.checks) === '1' ? '0' : '1'); draw(); }
             else if (what === 'arrange') { M.arranging = !M.arranging; draw(); }
         });

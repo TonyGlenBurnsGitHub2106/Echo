@@ -108,12 +108,19 @@ public final class DailyWorkModels {
      */
     public record Note(int id, int entryId, LocalDate noteDate, String text, boolean cut,
                        String createdBy, LocalDateTime createdDate, String modifiedBy, LocalDateTime modifiedDate,
-                       Integer itemId, String itemTitle) {
+                       Integer itemId, String itemTitle, String label) {
 
         /** Story 6936: a note written on the story itself (no checklist item), as before 6936. */
         public Note(int id, int entryId, LocalDate noteDate, String text, boolean cut,
                     String createdBy, LocalDateTime createdDate, String modifiedBy, LocalDateTime modifiedDate) {
-            this(id, entryId, noteDate, text, cut, createdBy, createdDate, modifiedBy, modifiedDate, null, null);
+            this(id, entryId, noteDate, text, cut, createdBy, createdDate, modifiedBy, modifiedDate, null, null, null);
+        }
+
+        /** Story 6949: a note with no label of its own (the page shows its first line), as before 6949. */
+        public Note(int id, int entryId, LocalDate noteDate, String text, boolean cut,
+                    String createdBy, LocalDateTime createdDate, String modifiedBy, LocalDateTime modifiedDate,
+                    Integer itemId, String itemTitle) {
+            this(id, entryId, noteDate, text, cut, createdBy, createdDate, modifiedBy, modifiedDate, itemId, itemTitle, null);
         }
     }
 
@@ -121,9 +128,11 @@ public final class DailyWorkModels {
      * Story 6934: a note as the page sends it. id null = a new note; noteDate null = today.
      * Story 6936: itemId = the checklist item it is written on (only for a single added note).
      */
-    public record NoteDraft(Integer id, LocalDate noteDate, String text, Integer itemId) {
+    public record NoteDraft(Integer id, LocalDate noteDate, String text, Integer itemId, String label) {
 
-        public NoteDraft(Integer id, LocalDate noteDate, String text) { this(id, noteDate, text, null); }
+        public NoteDraft(Integer id, LocalDate noteDate, String text) { this(id, noteDate, text, null, null); }
+
+        public NoteDraft(Integer id, LocalDate noteDate, String text, Integer itemId) { this(id, noteDate, text, itemId, null); }
     }
 
     /**

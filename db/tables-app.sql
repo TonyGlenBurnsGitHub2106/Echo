@@ -835,3 +835,13 @@ IF COL_LENGTH('dbo.DailyWorkItem_LOG', 'ItemDetail') IS NULL
     ALTER TABLE dbo.DailyWorkItem_LOG ADD ItemDetail NVARCHAR(MAX) NULL, Priority INT NULL, AssigneeContactID INT NULL,
         ReviewedCode VARCHAR(10) NULL, QaCode VARCHAR(10) NULL, AutomatedCode VARCHAR(10) NULL;
 GO
+
+-- ---- Story 6949 (2026-12-04): a note has a label, its rolled-up line ----
+-- Tony: "Notes need a label and then rollup to just the label ... If I leave the label field blank, it should
+-- just default to the first line of the note." NULL = no label of its own: the page shows the first line.
+IF COL_LENGTH('dbo.DailyWorkNote', 'NoteLabel') IS NULL
+    ALTER TABLE dbo.DailyWorkNote ADD NoteLabel NVARCHAR(200) NULL;
+GO
+IF COL_LENGTH('dbo.DailyWorkNote_LOG', 'NoteLabel') IS NULL
+    ALTER TABLE dbo.DailyWorkNote_LOG ADD NoteLabel NVARCHAR(200) NULL;
+GO

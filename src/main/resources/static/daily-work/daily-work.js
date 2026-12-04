@@ -43,6 +43,12 @@
     var mEditing = false;
     var mBaseline = '';
     var mBackToStory = 0;        // Story 6947: after Save or Cancel, go back to this story's own page
+    // Story 6949: drawn inside the story page (?embed=1). Save / Cancel / Delete tell the story page, which closes
+    // the window; the page never navigates.
+    var mEmbedded = document.documentElement.classList.contains('dw-embed');
+    function tellStoryPage(what, id) {
+        try { window.parent.postMessage({ dwEmbed: what, id: id || 0 }, window.location.origin); } catch (e) { /* not framed */ }
+    }
 
     function $(id) { return document.getElementById(id); }
     function esc(s) {
@@ -258,6 +264,7 @@
             if (!n) return;
             n.date = row.querySelector('.dw-note-date').value;
             n.text = row.querySelector('.dw-note-text').value;
+            n.label = row.querySelector('.dw-note-label').value;   // Story 6949
         });
         Array.prototype.forEach.call(document.querySelectorAll('#dwLinks .dw-link-row'), function (row) {
             var l = mLinks[+row.getAttribute('data-i')];
@@ -274,7 +281,11 @@
                     '<input type="date" class="dw-note-date" value="' + esc(n.date) + '" data-testid="dw-note-date" aria-label="The day this note belongs to">' +
                     '<button type="button" class="dw-x" data-drop-note="' + i + '" data-testid="dw-note-remove" title="Remove this note" aria-label="Remove this note">&times;</button>' +
                 '</div>' +
-                '<textarea class="dw-note-text" rows="2" data-testid="dw-note-text" placeholder="What happened on this day">' + esc(n.text) + '</textarea>' +
+                '<div class="dw-note-main">' +
+                    '<input type="text" class="dw-note-label" maxlength="200" autocomplete="off" value="' + esc(n.label || '') + '" data-testid="dw-note-label"' +
+                        ' placeholder="Label (blank = the first line)" aria-label="Label">' +   // Story 6949
+                    '<textarea class="dw-note-text" rows="2" data-testid="dw-note-text" placeholder="What happened on this day">' + esc(n.text) + '</textarea>' +
+                '</div>' +
             '</div>';
         }).join('') : '<div class="dw-empty small" data-testid="dw-notes-empty">No notes yet. + Add note writes one.</div>';
         $('dwNotesCount').textContent = mNotes.length ? '(' + mNotes.length + ')' : '';
@@ -342,6 +353,8 @@
               '</div>' +
               '<div class="dw-nm-scroll">' +
                 '<h2 class="dw-nm-title" id="dwNmTitle"></h2>' +
+                '<label class="dw-nm-label" for="dwNmLabel">Label (optional)</label>' +   // Story 6949
+                '<input type="text" id="dwNmLabel" class="dw-nm-input" maxlength="200" autocomplete="off" data-testid="dw-note-modal-label" placeholder="Blank = the first line of the note">' +
                 '<label class="dw-nm-label" for="dwNmDate">Day</label>' +
                 '<input type="date" id="dwNmDate" class="dw-nm-date" data-testid="dw-note-modal-date">' +
                 '<label class="dw-nm-label" for="dwNmText">Note</label>' +
@@ -377,6 +390,7 @@
         $('dwNmTitle').textContent = mNoteOpts.storyTitle ? 'Add a note to: ' + mNoteOpts.storyTitle : 'Add a note';
         $('dwNmDate').value = isoDay(new Date());
         $('dwNmText').value = '';
+        $('dwNmLabel').value = '';
         $('dwNmWarn').textContent = '';
         $('dwNmSave').disabled = false;
         mNoteEl.classList.add('open');
@@ -407,7 +421,7 @@
         mNoteSaving = true;
         $('dwNmSave').disabled = true;
         var done = false;
-        try { done = await mNoteOpts.onSave(day, text); }
+        try { done = await mNoteOpts.onSave(day, text, $('dwNmLabel').value.trim()); }
         catch (err) { $('dwNmWarn').textContent = (err && err.message) || 'The note was not saved.'; }
         mNoteSaving = false;
         $('dwNmSave').disabled = false;
@@ -421,8 +435,8 @@
         if (title.length > 80) title = title.slice(0, 77) + '...';
         openNoteModal({
             storyTitle: title,
-            onSave: async function (day, text) {
-                var r = await window.LWAuth.apiPost('/api/daily-work/entries/' + id + '/notes', { noteDate: day, text: text }, 'POST');
+            onSave: async function (day, text, label) {
+                var r = await window.LWAuth.apiPost('/api/daily-work/entries/' + id + '/notes', { noteDate: day, text: text, label: label }, 'POST');
                 if (!r || !r.ok) { $('dwNmWarn').textContent = fail(r, 'The note was not saved.'); return false; }
                 await loadList(id);   // opens the story's card and flashes it
                 return true;
@@ -437,15 +451,15 @@
         if (title.length > 80) title = title.slice(0, 77) + '...';
         openNoteModal({
             storyTitle: title,
-            onSave: async function (day, text) {
+            onSave: async function (day, text, label) {
                 readRows();
                 var id = null;
                 if (mEditId) {
-                    var r = await window.LWAuth.apiPost('/api/daily-work/entries/' + mEditId + '/notes', { noteDate: day, text: text }, 'POST');
+                    var r = await window.LWAuth.apiPost('/api/daily-work/entries/' + mEditId + '/notes', { noteDate: day, text: text, label: label }, 'POST');
                     if (!r || !r.ok) { $('dwNmWarn').textContent = fail(r, 'The note was not saved.'); return false; }
                     id = r.data && r.data.id ? r.data.id : null;
                 }
-                mNotes.push({ id: id, date: day, text: text });
+                mNotes.push({ id: id, date: day, text: text, label: label || '' });
                 paintNotes();
                 return true;
             }
@@ -561,7 +575,7 @@
         $('fldFollowUp').checked = !!e.followUp;
         // Story 6936: the form holds the story's own notes; notes on a checklist item stay with the item.
         mNotes = (e.noteItems || []).filter(function (n) { return !n.itemId; })
-            .map(function (n) { return { id: n.id, date: n.noteDate, text: n.text }; });
+            .map(function (n) { return { id: n.id, date: n.noteDate, text: n.text, label: n.label || '' }; });
         mLinks = linksOf(e).map(function (l) { return { url: l.url, name: l.name || '' }; });
         var when = parseLocal(e.workDate);
         if (when) setWhen(when);
@@ -599,7 +613,7 @@
             followUp: $('fldFollowUp').checked,
             contactIds: mPicked.slice(),
             webLinks: links,
-            noteItems: mNotes.map(function (n) { return { id: n.id || null, noteDate: n.date || null, text: n.text || '' }; })
+            noteItems: mNotes.map(function (n) { return { id: n.id || null, noteDate: n.date || null, text: n.text || '', label: n.label || '' }; })
         };
     }
 
@@ -626,6 +640,7 @@
         await loadLookups();
         resetForm();
         setEditing(false);
+        if (mEmbedded) { tellStoryPage('saved', mBackToStory); return; }   // Story 6949
         if (mBackToStory) { window.location.href = '/daily-work/story.html?id=' + mBackToStory; return; }   // Story 6947
         await loadList(r.data && r.data.id);
     }
@@ -640,6 +655,7 @@
         }
         resetForm();
         setEditing(false);
+        if (mEmbedded) { tellStoryPage('cancelled', mBackToStory); return; }   // Story 6949
         if (mBackToStory) { window.location.href = '/daily-work/story.html?id=' + mBackToStory; return; }   // Story 6947
         $('btnAddNew').focus();
     }
@@ -655,6 +671,7 @@
         if (!r || !r.ok) { await window.Picasso.error(fail(r, 'The story was not deleted.')); return; }
         resetForm();
         setEditing(false);
+        if (mEmbedded) { tellStoryPage('deleted', mBackToStory); return; }   // Story 6949: the story page goes to the list
         await loadList();
     }
 
@@ -665,7 +682,12 @@
         return on ? on.getAttribute('data-view') : 'stories';
     }
 
+    // Story 6949 (Tony: "when i go to the days tab, it should default to all folded except for today"): each time the
+    // Days tab is chosen (or the page opens on it), every day folds but today. Folds made after that are remembered.
+    var mDaysFreshFold = false;
+
     function setView(v) {
+        if (v === 'days') mDaysFreshFold = true;
         Array.prototype.forEach.call(document.querySelectorAll('[data-view]'), function (b) {
             var on = b.getAttribute('data-view') === v;
             b.classList.toggle('on', on);
@@ -885,18 +907,14 @@
     /** Story 6936: the note a checklist tick wrote ("Done: <item>"). */
     function isDoneNote(n) { return !!(n.itemId && /^Done: /.test(n.text || '')); }
 
+    // Story 6949: each note rolled up to its label (Tony: "Notes need a label and then rollup to just the label"),
+    // with its Edit and Delete; a tap on the label rolls it down. Two or more notes get Open all / Fold all.
     function notesHtml(list, showDay) {
         if (!list || !list.length) return '';
-        return '<div class="dw-part-head">Notes <span class="dw-sub">(' + list.length + ')</span></div>' +
+        return '<div class="dw-part-head">Notes <span class="dw-sub">(' + list.length + ')</span>' +
+                (list.length > 1 ? ' <button type="button" class="dw-notes-all" data-notes-all title="Open or fold every note here" data-testid="dw-notes-all">Open all</button>' : '') + '</div>' +
             '<div class="dw-timeline" data-testid="dw-entry-notes">' + list.map(function (n) {
-            return '<div class="dw-tnote" data-testid="dw-entry-note">' +
-                (showDay ? '<div class="dw-tday">' + esc(shortDay(n.noteDate)) + '</div>' : '') +
-                '<div class="dw-ttext' + (isDoneNote(n) ? ' done' : '') + '">' +
-                    (isDoneNote(n) ? '&#10003; ' : '') +
-                    (n.itemId && !isDoneNote(n) ? '<span class="dw-ton">' + esc(n.itemTitle || 'An item') + ':</span> ' : '') +
-                    esc(n.text) + (n.cut ? '... <span class="dw-sub">(View shows all of it)</span>' : '') + '</div>' +
-                window.DWNotes.toolsHtml(n) +   // Story 6949: every note can be edited or deleted where it shows
-            '</div>';
+            return '<div class="dw-tnote" data-testid="dw-entry-note">' + window.DWNotes.foldHtml(n, { day: showDay }) + '</div>';
         }).join('') + '</div>';
     }
 
@@ -999,6 +1017,12 @@
         if (f.view === 'days') {
             var folded = listOf(KEY_DAYS);
             var groups = groupByDay();
+            if (mDaysFreshFold) {   // Story 6949: all folded but today
+                mDaysFreshFold = false;
+                var todayKey = isoDay(new Date());
+                folded = groups.map(function (g) { return g.key; }).filter(function (k) { return k !== todayKey; });
+                setListOf(KEY_DAYS, folded, MAX_FOLDED_DAYS);
+            }
             if (flashId) {
                 groups.forEach(function (g) {
                     var key = 'd' + g.key + '-' + flashId;
@@ -1139,11 +1163,7 @@
         var r = await window.LWAuth.apiGet('/api/daily-work/entries/' + id);
         if (!r || !r.ok || !r.data) { await window.Picasso.error(fail(r, 'Could not open that story.')); return; }
         var e = r.data, d = parseLocal(e.workDate);
-        var notes = (e.noteItems || []).map(function (n) {
-            return '<div style="margin-bottom:8px"><b>' + esc(shortDay(n.noteDate)) + '</b>' +
-                (n.itemId && !isDoneNote(n) ? ' <i>on ' + esc(n.itemTitle || 'an item') + '</i>' : '') + '<br>' +
-                esc(n.text).replace(/\n/g, '<br>') + '</div>';
-        }).join('');
+        var notes = window.DWNotes.viewHtml(e.noteItems);   // Story 6949: each note rolled up to its label
         var checklist = window.DWChecklist.printHtml(e.id, esc, e.items || []);
         window.LWED.showRecordView({
             badge: 'Daily Work story ' + numberOf(e),
@@ -1297,7 +1317,7 @@
     function printNotes(list, showDay) {
         return (list || []).map(function (n) {
             return '<div style="margin-top:3px">' + (showDay ? '<b>' + esc(shortDay(n.noteDate)) + ':</b> ' : '') +
-                esc(n.text).replace(/\n/g, '<br>') + (n.cut ? '...' : '') + '</div>';
+                window.DWNotes.printHtml(n) + (n.cut ? '...' : '') + '</div>';   // Story 6949: its own label, in bold
         }).join('');
     }
     function printRefs(e) {
@@ -1516,6 +1536,16 @@
             if (reo) { reopenEntry(+reo.getAttribute('data-reopen')); return; }
             var flag = t.closest('[data-flag]');
             if (flag) { toggleFollowUp(+flag.getAttribute('data-flag')); return; }
+            var fold = t.closest('[data-note-fold]');   // Story 6949: a tap on a note's label rolls it down
+            if (fold && !t.closest('[data-note-edit], [data-note-delete]')) { window.DWNotes.toggle(+fold.getAttribute('data-note-fold')); return; }
+            var all = t.closest('[data-notes-all]');
+            if (all) {
+                var tl = all.closest('.dw-part-head').nextElementSibling;
+                var anyShut = !!tl.querySelector('.dwn.has-more:not(.open)');
+                window.DWNotes.setAll(tl, anyShut);
+                all.textContent = anyShut ? 'Fold all' : 'Open all';
+                return;
+            }
             var ne = t.closest('[data-note-edit], [data-note-delete]');   // Story 6949: edit or delete one note
             if (ne) { noteToolFromList(ne); return; }
             var note = t.closest('[data-note]');
@@ -1552,13 +1582,14 @@
         await loadLookups();
         resetForm();
         setEditing(false);
-        await loadList();
+        if (!mEmbedded) await loadList();   // Story 6949: embedded, only the form is drawn
         // Story 6947: the story page's Edit comes here as ?edit=<id>&back=story.
         var qs = new URLSearchParams(window.location.search);
         var editId = +(qs.get('edit') || 0);
         if (editId > 0) {
             mBackToStory = qs.get('back') === 'story' ? editId : 0;
             await startEdit(editId);
+            if (mEmbedded) tellStoryPage('ready', editId);
             return;
         }
         $('btnAddNew').focus();

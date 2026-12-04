@@ -387,7 +387,7 @@ class DailyWorkControllerSpec extends EchoWebSpec {
             .andExpect(status().isOk())
             .andExpect(content().json('''[{"id":5,"entryId":9,"noteDate":"2026-12-02","text":"Called Jill","cut":true,
                 "createdBy":"tony","createdDate":"2026-12-02T10:15:00","modifiedBy":null,"modifiedDate":null,
-                "itemId":null,"itemTitle":null}]''', true))
+                "itemId":null,"itemTitle":null,"label":null}]''', true))
 
         then:
         1 * service.searchNotes(getLocalDate('12/01/2026'), getLocalDate('12/03/2026'), null, 50) >> [n]
