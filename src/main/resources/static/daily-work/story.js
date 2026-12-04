@@ -207,6 +207,12 @@
             });
             return;
         }
+        resolveAfterCheck();
+    }
+
+    async function resolveAfterCheck() {
+        // Story 6949: ask first when items are open (Tony: "Validate and confirm ...")
+        if (!(await window.DWSheet.confirmOpenItems(mId, 'W-' + mId + ' ' + titleOf(mStory)))) return;
         var open = mStory.itemOpenCount || 0;
         window.DWSheet.open({
             badge: 'Resolve',

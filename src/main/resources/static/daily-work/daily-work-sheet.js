@@ -129,4 +129,20 @@
     function settle() { if (mEl && mOpts) mStart = snapshot(); }
 
     window.DWSheet = { open: open, close: close, warn: warn, settle: settle, isOpen: function () { return !!(mEl && mEl.classList.contains('open')); } };
+    /**
+     * Story 6949 (Tony: "Validate and confirm if I try to resolve a story with items not fully checked off."):
+     * reads the story's items fresh and, when any is not done or skipped, asks first, naming them. Answers true to
+     * go on to the Resolve sheet (nothing open, or Yes), false to stop.
+     */
+    async function confirmOpenItems(entryId, storyLabel) {
+        var r = await window.LWAuth.apiGet('/api/daily-work/items?entryIds=' + entryId);
+        if (!r || !r.ok || !Array.isArray(r.data)) return true;   // the Resolve sheet still says how many are open
+        var open = r.data.filter(function (i) { return i.status !== 'done' && i.status !== 'skipped'; });
+        if (!open.length) return true;
+        var names = open.slice(0, 8).map(function (i) { return '- ' + i.title; }).join('\n') +
+            (open.length > 8 ? '\n- and ' + (open.length - 8) + ' more' : '');
+        return await window.Picasso.yesNo(storyLabel + ' has ' + open.length + (open.length === 1 ? ' item' : ' items') +
+            ' not done:\n\n' + names + '\n\nResolve it anyway? The items stay as they are.', { title: 'Resolve' });
+    }
+    window.DWSheet.confirmOpenItems = confirmOpenItems;
 })();

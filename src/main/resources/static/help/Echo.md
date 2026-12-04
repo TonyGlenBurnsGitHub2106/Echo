@@ -579,7 +579,8 @@ work like a solution's Items tab, on Daily Work's own records:
 - The tools row filters by **status** and **person**, **Hide closed** hides what is done or skipped, and
   **Open all** / **Fold all** opens or folds every item. Echo remembers all of these.
 - Ticking an item Done writes **Done: <the item>** on the story for today, as before. An item with
-  sub-items follows them: it closes when they all close, and goes back to In progress when one opens again.
+  sub-items follows them: it closes when they all close, and goes back to In progress (unticked) when one opens
+  again or a new sub-item is added under it, all the way up, taking its Done line back.
 
 **A story's checklist on the Stories and Days tabs** (since 12/04/2026, Story 6936) is the short form of
 the same items:
@@ -602,7 +603,9 @@ the same items:
   says **All done**: resolve it when you are ready. Echo never resolves a story for you.
 
 **Resolve** on a story closes it: one tap, with an optional line on how it ended ("handed to QA"). It
-leaves the Open list and shows a green tick and the line. **Reopen** puts it back.
+leaves the Open list and shows a green tick and the line. **Reopen** puts it back. When items on it are not
+done or skipped, Resolve asks first and names them (since 12/04/2026, Story 6949): **No** leaves the story open,
+**Yes** goes on to resolve it and the items stay as they are.
 
 **Daily Work reports** (the Reports tab, Story 6947). Pick a report, fill in what it asks, and tap **Show it
 here** to read it in the tab, or **Print** for the Print menu (print it, display it as a PDF, put it on

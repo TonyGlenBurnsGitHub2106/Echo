@@ -1226,7 +1226,8 @@
     });
 
     /** Resolve: one tap, with an optional line on how it ended (Tony, 2026-12-04). */
-    function resolveEntry(id) {
+    async function resolveEntry(id) {
+        if (!(await window.DWSheet.confirmOpenItems(id, entryTitle(id)))) return;   // Story 6949: ask first when items are open
         var e = entryById(id) || { id: id, itemOpenCount: 0 };   // Story 6947: the To Do tab and the story page have no list row
         var open = e.itemOpenCount || 0;
         window.DWSheet.open({
