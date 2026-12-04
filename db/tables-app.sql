@@ -728,3 +728,62 @@ GO
 IF COL_LENGTH('dbo.DailyWorkEntryLink_LOG', 'LinkName') IS NULL
     ALTER TABLE dbo.DailyWorkEntryLink_LOG ADD LinkName NVARCHAR(200) NULL;
 GO
+-- ---- Story 6936 (2026-12-04): a story holds a checklist; stories are numbered (W-142) and resolve ----
+-- Tony: "like solutions have ... only it is story, which has list items as options. List items can have
+-- sub items. This would allow me to not create a whole solution for each story." A story (DailyWorkEntry)
+-- gets ResolvedDate / Resolution; its checklist is DailyWorkItem (ParentItemID nests them). Ticking an item
+-- writes a dated "Done: <item>" note on the story (DailyWorkNote.DailyWorkItemID says which item, and the
+-- item's DoneNoteID remembers that note so an untick takes it back). Notes written on an item are the
+-- story's notes too.
+IF COL_LENGTH('dbo.DailyWorkEntry', 'ResolvedDate') IS NULL
+    ALTER TABLE dbo.DailyWorkEntry ADD ResolvedDate DATETIME NULL;
+GO
+IF COL_LENGTH('dbo.DailyWorkEntry', 'Resolution') IS NULL
+    ALTER TABLE dbo.DailyWorkEntry ADD Resolution NVARCHAR(400) NULL;
+GO
+IF COL_LENGTH('dbo.DailyWorkEntry_LOG', 'ResolvedDate') IS NULL
+    ALTER TABLE dbo.DailyWorkEntry_LOG ADD ResolvedDate DATETIME NULL;
+GO
+IF COL_LENGTH('dbo.DailyWorkEntry_LOG', 'Resolution') IS NULL
+    ALTER TABLE dbo.DailyWorkEntry_LOG ADD Resolution NVARCHAR(400) NULL;
+GO
+IF OBJECT_ID('dbo.DailyWorkItem') IS NULL
+BEGIN
+    CREATE TABLE dbo.DailyWorkItem (
+        DailyWorkItemID  INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_DailyWorkItem PRIMARY KEY CLUSTERED,
+        DailyWorkEntryID INT NOT NULL CONSTRAINT FK_DailyWorkItem_Entry REFERENCES dbo.DailyWorkEntry (DailyWorkEntryID),
+        ParentItemID     INT NULL CONSTRAINT FK_DailyWorkItem_Parent REFERENCES dbo.DailyWorkItem (DailyWorkItemID),
+        ItemTitle        NVARCHAR(300) NOT NULL,
+        StatusCode       VARCHAR(10)   NOT NULL CONSTRAINT DF_DailyWorkItem_Status DEFAULT ('open')
+                                       CONSTRAINT CK_DailyWorkItem_Status CHECK (StatusCode IN ('open', 'done', 'skipped')),
+        DueDate          DATE          NULL,
+        CompletedDate    DATETIME      NULL,
+        DoneNoteID       INT           NULL,
+        SortOrder        INT           NOT NULL CONSTRAINT DF_DailyWorkItem_SortOrder DEFAULT (0),
+        CreatedBy        NVARCHAR(100) NULL,
+        CreatedDate      DATETIME      NOT NULL CONSTRAINT DF_DailyWorkItem_CreatedDate DEFAULT (GETDATE()),
+        ModifiedBy       NVARCHAR(100) NULL,
+        ModifiedDate     DATETIME      NULL
+    );
+    CREATE INDEX IX_DailyWorkItem_Entry ON dbo.DailyWorkItem (DailyWorkEntryID, ParentItemID, SortOrder);
+END;
+GO
+IF OBJECT_ID('dbo.DailyWorkItem_LOG') IS NULL
+BEGIN
+    CREATE TABLE dbo.DailyWorkItem_LOG (
+        DailyWorkItem_LOGID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_DailyWorkItem_LOG PRIMARY KEY CLUSTERED,
+        LogCreatedDate DATETIME NOT NULL CONSTRAINT DF_DailyWorkItem_LOG_LCD DEFAULT (GETDATE()),
+        IsInsertion    BIT      NOT NULL CONSTRAINT DF_DailyWorkItem_LOG_INS DEFAULT (0),
+        DeletedDate    DATETIME NULL,
+        DailyWorkItemID INT NULL, DailyWorkEntryID INT NULL, ParentItemID INT NULL, ItemTitle NVARCHAR(300) NULL,
+        StatusCode VARCHAR(10) NULL, DueDate DATE NULL, CompletedDate DATETIME NULL, DoneNoteID INT NULL, SortOrder INT NULL,
+        CreatedBy NVARCHAR(100) NULL, CreatedDate DATETIME NULL, ModifiedBy NVARCHAR(100) NULL, ModifiedDate DATETIME NULL
+    );
+END;
+GO
+IF COL_LENGTH('dbo.DailyWorkNote', 'DailyWorkItemID') IS NULL
+    ALTER TABLE dbo.DailyWorkNote ADD DailyWorkItemID INT NULL CONSTRAINT FK_DailyWorkNote_Item REFERENCES dbo.DailyWorkItem (DailyWorkItemID);
+GO
+IF COL_LENGTH('dbo.DailyWorkNote_LOG', 'DailyWorkItemID') IS NULL
+    ALTER TABLE dbo.DailyWorkNote_LOG ADD DailyWorkItemID INT NULL;
+GO

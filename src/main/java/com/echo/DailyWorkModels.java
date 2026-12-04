@@ -36,7 +36,28 @@ public final class DailyWorkModels {
                         boolean notesCut, List<EntryContact> contacts, List<String> links,
                         String createdBy, LocalDateTime createdDate, String modifiedBy,
                         LocalDateTime modifiedDate, String title, List<WebLink> webLinks,
-                        List<Note> noteItems, int noteCount, LocalDateTime lastActivity) {
+                        List<Note> noteItems, int noteCount, LocalDateTime lastActivity,
+                        LocalDateTime resolvedDate, String resolution, int itemCount, int itemOpenCount,
+                        List<Item> items) {
+
+        /** Story 6936: the story number Tony sees and searches by (W-142). */
+        public String number() { return "W-" + id; }
+
+        /** Story 6936: resolved = a resolved date is set. */
+        public boolean resolved() { return resolvedDate != null; }
+
+        /** Story 6934: an entry with named links and dated notes but no resolve state or checklist (as before 6936). */
+        public Entry(int id, LocalDateTime workDate, String workDone, String storyRef,
+                     Integer teamId, String teamName, Integer kindId, String kindName,
+                     Integer minutesSpent, boolean followUp, String notes, String notesPreview,
+                     boolean notesCut, List<EntryContact> contacts, List<String> links,
+                     String createdBy, LocalDateTime createdDate, String modifiedBy,
+                     LocalDateTime modifiedDate, String title, List<WebLink> webLinks,
+                     List<Note> noteItems, int noteCount, LocalDateTime lastActivity) {
+            this(id, workDate, workDone, storyRef, teamId, teamName, kindId, kindName, minutesSpent, followUp,
+                notes, notesPreview, notesCut, contacts, links, createdBy, createdDate, modifiedBy, modifiedDate, title,
+                webLinks, noteItems, noteCount, lastActivity, null, null, 0, 0, null);
+        }
 
         /** Story 6934: an entry with a title but no named links or dated notes (as before 6934). */
         public Entry(int id, LocalDateTime workDate, String workDone, String storyRef,
@@ -71,10 +92,44 @@ public final class DailyWorkModels {
      * list read it is cut to 2000 characters and {@code cut} says so.
      */
     public record Note(int id, int entryId, LocalDate noteDate, String text, boolean cut,
-                       String createdBy, LocalDateTime createdDate, String modifiedBy, LocalDateTime modifiedDate) { }
+                       String createdBy, LocalDateTime createdDate, String modifiedBy, LocalDateTime modifiedDate,
+                       Integer itemId, String itemTitle) {
 
-    /** Story 6934: a note as the page sends it. id null = a new note; noteDate null = today. */
-    public record NoteDraft(Integer id, LocalDate noteDate, String text) { }
+        /** Story 6936: a note written on the story itself (no checklist item), as before 6936. */
+        public Note(int id, int entryId, LocalDate noteDate, String text, boolean cut,
+                    String createdBy, LocalDateTime createdDate, String modifiedBy, LocalDateTime modifiedDate) {
+            this(id, entryId, noteDate, text, cut, createdBy, createdDate, modifiedBy, modifiedDate, null, null);
+        }
+    }
+
+    /**
+     * Story 6934: a note as the page sends it. id null = a new note; noteDate null = today.
+     * Story 6936: itemId = the checklist item it is written on (only for a single added note).
+     */
+    public record NoteDraft(Integer id, LocalDate noteDate, String text, Integer itemId) {
+
+        public NoteDraft(Integer id, LocalDate noteDate, String text) { this(id, noteDate, text, null); }
+    }
+
+    /**
+     * Story 6936: one checklist item on a story. parentId null = the top of the checklist.
+     * status is open, done or skipped; noteCount = the notes written on it (not its own Done note).
+     */
+    public record Item(int id, int entryId, Integer parentId, String title, String status, LocalDate dueDate,
+                       LocalDateTime completedDate, int sortOrder, int noteCount, String createdBy,
+                       LocalDateTime createdDate, String modifiedBy, LocalDateTime modifiedDate) { }
+
+    /** Story 6936: an item as the page sends it. parentId is read only for a new item; day = the page's today. */
+    public record ItemDraft(Integer parentId, String title, LocalDate dueDate, LocalDate day) { }
+
+    /** Story 6936: tick, untick or skip. day = the page's today (the Done note's day); null = today here. */
+    public record ItemStatus(String status, LocalDate day) { }
+
+    /** Story 6936: one level of a checklist in its new order. */
+    public record ItemOrder(Integer parentId, List<Integer> itemIds) { }
+
+    /** Story 6936: resolve (with an optional line) or reopen. resolved is a Boolean so a missing one reads as a 400. */
+    public record Resolve(Boolean resolved, String resolution) { }
 
     /**
      * What the page sends to add or change an entry. A null workDate means "now". followUp is a
@@ -110,7 +165,13 @@ public final class DailyWorkModels {
 
     /** The list's filters. Every field may be null (no filter); top is clamped by the proc. */
     public record Filter(LocalDate fromDate, LocalDate toDate, String text, Integer contactId,
-                         Integer teamId, boolean followUpOnly, int top, boolean activity) {
+                         Integer teamId, boolean followUpOnly, int top, boolean activity, String status) {
+
+        /** Story 6936: status null or "all" = open and resolved alike (as before 6936). */
+        public Filter(LocalDate fromDate, LocalDate toDate, String text, Integer contactId,
+                      Integer teamId, boolean followUpOnly, int top, boolean activity) {
+            this(fromDate, toDate, text, contactId, teamId, followUpOnly, top, activity, null);
+        }
 
         /**
          * Story 6934: activity = the dates match a story's own day OR the day of one of its notes,

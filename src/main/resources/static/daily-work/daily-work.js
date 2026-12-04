@@ -24,6 +24,7 @@
     var KEY_ANCHOR = PREFIX + 'anchor';
     var KEY_VIEW = PREFIX + 'view';
     var KEY_FOLLOW = PREFIX + 'followUp';
+    var KEY_STATUS = PREFIX + 'status';         // Story 6936: open | resolved | all (the Stories view)
     var KEY_OPEN = PREFIX + 'open.entries';      // the story cards rolled down (the rest are rolled up)
     var KEY_TOOLS = PREFIX + 'rollup.tools';     // the header's roll-up
     var MAX_FOLDED_DAYS = 120;
@@ -557,14 +558,16 @@
         $('fldStory').value = e.storyRef || '';
         $('fldMinutes').value = e.minutesSpent == null ? '' : String(e.minutesSpent);
         $('fldFollowUp').checked = !!e.followUp;
-        mNotes = (e.noteItems || []).map(function (n) { return { id: n.id, date: n.noteDate, text: n.text }; });
+        // Story 6936: the form holds the story's own notes; notes on a checklist item stay with the item.
+        mNotes = (e.noteItems || []).filter(function (n) { return !n.itemId; })
+            .map(function (n) { return { id: n.id, date: n.noteDate, text: n.text }; });
         mLinks = linksOf(e).map(function (l) { return { url: l.url, name: l.name || '' }; });
         var when = parseLocal(e.workDate);
         if (when) setWhen(when);
         paintChips();
         paintNotes();
         paintLinks();
-        $('dwFormTitle').textContent = 'Edit story';
+        $('dwFormTitle').textContent = 'Edit story ' + numberOf(e);
         $('dwFormSub').textContent = when ? 'started ' + dayLabel(when) + ' ' + clock(when) : '';
         $('btnDelete').hidden = false;
         paintWhenHint();
@@ -665,18 +668,39 @@
         });
     }
 
+    function status() {
+        var on = document.querySelector('[data-status].on');
+        return on ? on.getAttribute('data-status') : 'open';
+    }
+
+    function setStatus(v) {
+        Array.prototype.forEach.call(document.querySelectorAll('[data-status]'), function (b) {
+            var on = b.getAttribute('data-status') === v;
+            b.classList.toggle('on', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+    }
+
     function filterNow() {
-        return { view: view(), span: span(), q: $('fldSearch').value.trim(), followUp: $('chkFollowUp').checked };
+        var v = view();
+        // Story 6936: in the Stories view, Open is the work queue -- every open story, whatever the dates.
+        var st = v === 'stories' ? status() : 'all';
+        return { view: v, span: span(), q: $('fldSearch').value.trim(), followUp: $('chkFollowUp').checked,
+                 status: st, queue: v === 'stories' && st === 'open' };
     }
 
     function paintFilters() {
         var code = $('fldRange').value;
         var nav = code === 'today' || code === 'day' || code === 'week' || code === 'aweek';
-        $('dwDayNav').hidden = !nav;
+        var f0 = filterNow();
+        $('dwStatusFld').hidden = f0.view !== 'stories';
+        $('dwWhenFld').hidden = f0.queue;
+        $('dwDayNav').hidden = !nav || f0.queue;
         $('lblAnchor').textContent = code === 'week' || code === 'aweek' ? 'Week of' : 'Day';
         if (code === 'today' || code === 'week') $('fldAnchor').value = isoDay(span().from);
         var f = filterNow();
-        var bits = [f.view === 'days' ? 'Days' : 'Stories', f.span.label];
+        var bits = f.view === 'days' ? ['Days', f.span.label]
+            : (f.queue ? ['Open stories'] : [(f.status === 'resolved' ? 'Resolved stories' : 'All stories'), f.span.label]);
         if (f.q) bits.push('"' + f.q + '"');
         if (f.followUp) bits.push('follow-ups');
         $('dwFilterSummary').textContent = bits.join(' | ');
@@ -700,6 +724,7 @@
         vsSet(KEY_RANGE, $('fldRange').value);
         vsSet(KEY_ANCHOR, $('fldAnchor').value || '');
         vsSet(KEY_VIEW, view());
+        vsSet(KEY_STATUS, status());
     }
 
     // ---- the list -------------------------------------------------------------------------
@@ -708,8 +733,9 @@
         paintFilters();
         var f = filterNow();
         var qs = ['activity=true'];
-        if (f.span.from) qs.push('from=' + isoDay(f.span.from));
-        if (f.span.to) qs.push('to=' + isoDay(f.span.to));
+        if (!f.queue && f.span.from) qs.push('from=' + isoDay(f.span.from));
+        if (!f.queue && f.span.to) qs.push('to=' + isoDay(f.span.to));
+        if (f.view === 'stories' && f.status !== 'all') qs.push('status=' + f.status);   // Story 6936
         if (f.q) qs.push('q=' + encodeURIComponent(f.q));
         if (f.followUp) qs.push('followUp=true');
         var seq = ++mLoadSeq;
@@ -734,6 +760,15 @@
             if (seq !== mLoadSeq) return;
             if (rn && rn.ok && Array.isArray(rn.data)) notes = rn.data;
         }
+        // Story 6936: the checklists of the stories on the list (the Stories view shows them).
+        var items = [];
+        var withItems = entries.filter(function (e) { return e.itemCount > 0; });
+        if (f.view === 'stories' && withItems.length) {
+            var ri = await window.LWAuth.apiGet('/api/daily-work/items?' + withItems.map(function (e) { return 'entryIds=' + e.id; }).join('&'));
+            if (seq !== mLoadSeq) return;
+            if (ri && ri.ok && Array.isArray(ri.data)) items = ri.data;
+        }
+        window.DWChecklist.setItems(items);
         mEntries = entries;
         mNotesByEntry = {};
         notes.forEach(function (n) { (mNotesByEntry[n.entryId] = mNotesByEntry[n.entryId] || []).push(n); });
@@ -805,12 +840,18 @@
         }).join('') + '</div>';
     }
 
+    /** Story 6936: the note a checklist tick wrote ("Done: <item>"). */
+    function isDoneNote(n) { return !!(n.itemId && /^Done: /.test(n.text || '')); }
+
     function notesHtml(list, showDay) {
         if (!list || !list.length) return '';
         return '<div class="dw-timeline" data-testid="dw-entry-notes">' + list.map(function (n) {
             return '<div class="dw-tnote" data-testid="dw-entry-note">' +
                 (showDay ? '<div class="dw-tday">' + esc(shortDay(n.noteDate)) + '</div>' : '') +
-                '<div class="dw-ttext">' + esc(n.text) + (n.cut ? '... <span class="dw-sub">(View shows all of it)</span>' : '') + '</div>' +
+                '<div class="dw-ttext' + (isDoneNote(n) ? ' done' : '') + '">' +
+                    (isDoneNote(n) ? '&#10003; ' : '') +
+                    (n.itemId && !isDoneNote(n) ? '<span class="dw-ton">' + esc(n.itemTitle || 'An item') + ':</span> ' : '') +
+                    esc(n.text) + (n.cut ? '... <span class="dw-sub">(View shows all of it)</span>' : '') + '</div>' +
             '</div>';
         }).join('') + '</div>';
     }
@@ -819,13 +860,25 @@
      * One story card. key = its remembered open state; side = what the head shows left of the title
      * (a time in the Days view, the last activity in the Stories view); body = what shows rolled down.
      */
+    /** Story 6936: every story has a number, W-142 (its id). */
+    function numberOf(e) { return 'W-' + e.id; }
+    function isResolved(e) { return !!e.resolvedDate; }
+    /** Ready = it has a checklist, every item is done or skipped, and it is not resolved yet. */
+    function isReady(e) { return !isResolved(e) && e.itemCount > 0 && e.itemOpenCount === 0; }
+
     function cardHtml(e, key, side, body, open, badge) {
         var t = titleOf(e);
-        return '<div class="dw-entry' + (e.followUp ? ' follow' : '') + (open ? '' : ' is-folded') + '" data-id="' + e.id + '" data-key="' + esc(key) + '" data-testid="dw-entry">' +
+        var progress = e.itemCount ? (e.itemCount - e.itemOpenCount) + '/' + e.itemCount : '';
+        return '<div class="dw-entry' + (e.followUp ? ' follow' : '') + (isResolved(e) ? ' resolved' : '') + (open ? '' : ' is-folded') +
+                '" data-id="' + e.id + '" data-key="' + esc(key) + '" data-testid="dw-entry">' +
             '<div class="dw-fold-head dw-entry-head" data-testid="dw-entry-head" role="button" tabindex="0" aria-expanded="' + (open ? 'true' : 'false') + '">' +
                 '<span class="dw-chev" aria-hidden="true">&#9662;</span>' +
                 '<span class="dw-time">' + side + '</span>' +
+                '<span class="dw-num" data-testid="dw-entry-number">' + numberOf(e) + '</span>' +
+                (isResolved(e) ? '<span class="dw-resolved-mark" title="Resolved" data-testid="dw-entry-resolved">&#10003;</span>' : '') +
                 '<span class="dw-title' + (t.untitled ? ' untitled' : '') + '" data-testid="dw-entry-title">' + esc(t.text) + '</span>' +
+                (isReady(e) ? '<span class="dw-ready" data-testid="dw-entry-ready" title="Every checklist item is done: resolve it when you are ready">All done</span>' : '') +
+                (progress && !isReady(e) ? '<span class="dw-progress" data-testid="dw-entry-progress" title="Checklist items done">' + progress + '</span>' : '') +
                 (badge ? '<span class="dw-badge" data-testid="dw-entry-badge">' + esc(badge) + '</span>' : '') +
                 (e.followUp ? '<span class="dw-mark" title="Needs a follow-up">&#9873;</span>' : '') +
             '</div>' +
@@ -836,6 +889,9 @@
                         ' title="' + (e.followUp ? 'Needs a follow-up. Tap when it is dealt with.' : 'Tap to mark it as needing a follow-up.') + '">' +
                         (e.followUp ? '&#9873; Follow up' : '&#9872; Follow up') + '</button>' +
                     '<a data-note="' + e.id + '" data-testid="dw-entry-add-note">+ Note</a>' +
+                    '<a data-cl="add-item" data-entry="' + e.id + '" data-testid="dw-entry-add-item">+ Item</a>' +
+                    (isResolved(e) ? '<a data-reopen="' + e.id + '" data-testid="dw-entry-reopen">Reopen</a>'
+                                   : '<a data-resolve="' + e.id + '" data-testid="dw-entry-resolve"' + (isReady(e) ? ' class="ready"' : '') + '>Resolve</a>') +
                     '<a data-view-entry="' + e.id + '" data-testid="dw-entry-view">View</a>' +
                     '<a data-edit="' + e.id + '" data-testid="dw-entry-edit">Edit</a>' +
                 '</div>' +
@@ -847,7 +903,9 @@
         var d = parseLocal(e.workDate);
         return '<div class="dw-started">Started ' + (d ? esc(dayLabel(d) + ', ' + clock(d)) : '') + '</div>' +
             (e.workDone ? '<div class="dw-what" data-testid="dw-entry-what">' + esc(e.workDone) + '</div>' : '') +
-            metaHtml(e) + linksHtml(e) + notesHtml(mNotesByEntry[e.id], true);
+            (isResolved(e) ? '<div class="dw-resolution" data-testid="dw-entry-resolution">&#10003; Resolved ' +
+                esc(shortDay(isoDay(parseLocal(e.resolvedDate)))) + (e.resolution ? ': ' + esc(e.resolution) : '') + '</div>' : '') +
+            metaHtml(e) + linksHtml(e) + window.DWChecklist.html(e) + notesHtml(mNotesByEntry[e.id], true);
     }
 
     function dayItemHtml(g, it, opened) {
@@ -1007,14 +1065,19 @@
         if (!r || !r.ok || !r.data) { await window.Picasso.error(fail(r, 'Could not open that story.')); return; }
         var e = r.data, d = parseLocal(e.workDate);
         var notes = (e.noteItems || []).map(function (n) {
-            return '<div style="margin-bottom:8px"><b>' + esc(shortDay(n.noteDate)) + '</b><br>' +
+            return '<div style="margin-bottom:8px"><b>' + esc(shortDay(n.noteDate)) + '</b>' +
+                (n.itemId && !isDoneNote(n) ? ' <i>on ' + esc(n.itemTitle || 'an item') + '</i>' : '') + '<br>' +
                 esc(n.text).replace(/\n/g, '<br>') + '</div>';
         }).join('');
+        var checklist = window.DWChecklist.printHtml(e.id, esc, e.items || []);
         window.LWED.showRecordView({
-            badge: 'Daily Work story',
+            badge: 'Daily Work story ' + numberOf(e),
             title: titleOf(e).text,
             fields: [
+                { label: 'Story', value: numberOf(e) + (isResolved(e) ? ', resolved ' + shortDay(isoDay(parseLocal(e.resolvedDate))) +
+                    (e.resolution ? ': ' + e.resolution : '') : ', open') },
                 { label: 'Started', value: d ? dayLabel(d) + ', ' + clock(d) : '' },
+                { label: 'Checklist', type: 'html', html: checklist },
                 { label: 'Title', value: e.title || '' },
                 { label: 'What I did', type: 'textarea', value: e.workDone },
                 { label: 'Notes', type: 'html', html: notes },
@@ -1028,6 +1091,128 @@
             ],
             onEdit: function () { startEdit(e.id); }
         });
+    }
+
+    // ---- Story 6936: the checklist's host, Resolve and Log work ------------------------------
+
+    /** Reload the list and keep the element named by anchorSel where it was on the screen. */
+    async function reloadKeepSpot(entryId, anchorSel) {
+        var body = $('dwBody');
+        var el = anchorSel ? document.querySelector(anchorSel) : null;
+        var top = el ? el.getBoundingClientRect().top : null;
+        var scroll = body.scrollTop;
+        await loadList();
+        var after = anchorSel ? document.querySelector(anchorSel) : null;
+        if (after && top != null) body.scrollTop += after.getBoundingClientRect().top - top;
+        else body.scrollTop = scroll;
+    }
+
+    function entryById(id) { return mEntries.filter(function (x) { return x.id === id; })[0] || null; }
+
+    function entryTitle(id) {
+        var e = entryById(id);
+        var t = e ? numberOf(e) + ' ' + titleOf(e).text : 'W-' + id;
+        return t.length > 80 ? t.slice(0, 77) + '...' : t;
+    }
+
+    window.DWChecklist.setHost({
+        reload: reloadKeepSpot,
+        repaint: function (entryId) {
+            var scroll = $('dwBody').scrollTop;
+            render();
+            $('dwBody').scrollTop = scroll;
+        },
+        esc: esc,
+        shortDay: shortDay,
+        today: function () { return isoDay(new Date()); },
+        fail: fail,
+        notesOf: function (entryId) { return mNotesByEntry[entryId] || []; },
+        entryTitle: entryTitle
+    });
+
+    /** Resolve: one tap, with an optional line on how it ended (Tony, 2026-12-04). */
+    function resolveEntry(id) {
+        var e = entryById(id);
+        if (!e) return;
+        var open = e.itemOpenCount || 0;
+        window.DWSheet.open({
+            badge: 'Resolve',
+            title: 'Resolve ' + entryTitle(id) + '?',
+            html: (open ? '<div class="dw-nm-hint" data-testid="dw-resolve-open-items">' + open +
+                    (open === 1 ? ' checklist item is' : ' checklist items are') + ' still open. They stay as they are.</div>' : '') +
+                '<label class="dw-nm-label" for="dwResLine">How it ended (optional)</label>' +
+                '<input type="text" id="dwResLine" class="dw-nm-input" maxlength="400" autocomplete="off" data-testid="dw-resolve-line"' +
+                ' placeholder="Shipped, handed to QA, not needed ...">',
+            onOpen: function (sh) { sh.querySelector('#dwResLine').focus(); },
+            onSave: async function (sh, warn) {
+                var r = await window.LWAuth.apiPost('/api/daily-work/entries/' + id + '/resolved',
+                    { resolved: true, resolution: sh.querySelector('#dwResLine').value.trim() || null }, 'PUT');
+                if (!r || !r.ok) { warn(fail(r, 'The story was not resolved.')); return false; }
+                await reloadKeepSpot(id, null);
+                return true;
+            }
+        });
+    }
+
+    async function reopenEntry(id) {
+        var ok = await window.Picasso.yesNo('Reopen ' + entryTitle(id) + '? It goes back on the Open list.', { title: 'Reopen' });
+        if (!ok) return;
+        var r = await window.LWAuth.apiPost('/api/daily-work/entries/' + id + '/resolved', { resolved: false }, 'PUT');
+        if (!r || !r.ok) { await window.Picasso.error(fail(r, 'The story was not reopened.')); return; }
+        await reloadKeepSpot(id, '.dw-entry[data-id="' + id + '"]');
+    }
+
+    /**
+     * + Log work: the quickest way in. Pick the story (an open one, or + Add a new one by typing its
+     * title), say what you did, and Save: it is a dated note on that story. Tony: "so I can say new
+     * story or work on an existing story".
+     */
+    async function logWork() {
+        var r = await window.LWAuth.apiGet('/api/daily-work/entries?status=open&top=500');
+        if (!r || !r.ok || !Array.isArray(r.data)) { await window.Picasso.error(fail(r, 'Could not read the open stories.')); return; }
+        var stories = r.data;
+        var made = null;   // a story made from the + Add row
+        window.DWSheet.open({
+            badge: 'Log work',
+            title: 'Log work on a story',
+            html: '<label class="dw-nm-label" for="dwLwStory">Story</label>' +
+                '<select id="dwLwStory" data-testid="dw-log-story" data-ps-add="Add new story" data-ps-placeholder="Pick a story, or type to find one">' +
+                    '<option value=""></option>' +
+                    stories.map(function (e) { return '<option value="' + e.id + '">' + esc(numberOf(e) + ' ' + titleOf(e).text) + '</option>'; }).join('') +
+                '</select>' +
+                '<label class="dw-nm-label" for="dwLwDay">Day</label>' +
+                '<input type="date" id="dwLwDay" class="dw-nm-date" data-testid="dw-log-day" value="' + isoDay(new Date()) + '">' +
+                '<label class="dw-nm-label" for="dwLwText">What did you do?</label>' +
+                '<textarea id="dwLwText" class="dw-nm-text" rows="6" data-testid="dw-log-text" placeholder="What you did on it"></textarea>',
+            onOpen: function (sh) {
+                var sel = sh.querySelector('#dwLwStory');
+                refreshSelect(sel);
+                sel.addEventListener('ps-add', async function (ev) {
+                    var title = String((ev.detail && ev.detail.text) || '').trim();
+                    if (!title) { window.DWSheet.warn('Type the new story\'s title in the box, then + Add new story.'); return; }
+                    var c = await window.LWAuth.apiPost('/api/daily-work/entries', { title: title }, 'POST');
+                    if (!c || !c.ok || !c.data) { window.DWSheet.warn(fail(c, 'The story was not made.')); return; }
+                    made = c.data.id;
+                    window.PicassoSelect.addOption(sel, made, 'W-' + made + ' ' + title);
+                    sel.value = String(made);
+                    refreshSelect(sel);
+                    sh.querySelector('#dwLwText').focus();
+                });
+            },
+            onSave: async function (sh, warn) {
+                var id = +sh.querySelector('#dwLwStory').value;
+                var text = sh.querySelector('#dwLwText').value.trim();
+                var day = sh.querySelector('#dwLwDay').value;
+                if (!id) { warn('Pick the story, or type a new one and + Add new story.'); return false; }
+                if (!text) { warn('Say what you did.'); sh.querySelector('#dwLwText').focus(); return false; }
+                if (!day) { warn('Give it the day.'); return false; }
+                var rn = await window.LWAuth.apiPost('/api/daily-work/entries/' + id + '/notes', { noteDate: day, text: text }, 'POST');
+                if (!rn || !rn.ok) { warn(fail(rn, 'The work was not logged.')); return false; }
+                await loadList(id);
+                return true;
+            }
+        });
+        if (made === null && stories.length === 0) window.DWSheet.warn('No open stories yet: type a title in the Story box and + Add new story.');
     }
 
     // ---- print: a clean report of exactly what the filters show ---------------------------
@@ -1059,7 +1244,8 @@
     /** The report as HTML (also what the probe reads). */
     function reportHtml() {
         var f = filterNow();
-        var what = [f.view === 'days' ? 'Days' : 'Stories', f.span.label];
+        var what = f.view === 'days' ? ['Days', f.span.label]
+            : (f.queue ? ['Open stories'] : [(f.status === 'resolved' ? 'Resolved stories' : 'All stories'), f.span.label]);
         if (f.q) what.push('matching "' + f.q + '"');
         if (f.followUp) what.push('follow-ups only');
         var html = '<h1>Daily Work</h1><p>' + esc(what.join(' | ')) + ' | ' + mEntries.length +
@@ -1073,7 +1259,7 @@
                         var e = it.entry, d = parseLocal(e.workDate);
                         var did = (it.started ? '<i>Started ' + (d ? esc(clock(d)) : '') + '</i>' + (e.workDone ? '<br>' + esc(e.workDone) : '') : '') +
                             printNotes(it.notes, false);
-                        return '<tr><td ' + CELL + '><b>' + esc(titleOf(e).text) + '</b>' + (e.followUp ? ' (follow up)' : '') + '</td>' +
+                        return '<tr><td ' + CELL + '><b>' + numberOf(e) + ' ' + esc(titleOf(e).text) + '</b>' + (e.followUp ? ' (follow up)' : '') + '</td>' +
                             '<td ' + CELL + '>' + did + '</td><td ' + CELL + '>' + printWho(e) + '</td><td ' + CELL + '>' + printRefs(e) + '</td></tr>';
                     }).join('') + '</tbody></table>';
             });
@@ -1082,10 +1268,14 @@
         return html + tableHead(['Story', 'What I did, and the notes', 'Who / team / kind', 'Jira / links']) +
             mEntries.map(function (e) {
                 var d = parseLocal(e.workDate), last = parseLocal(e.lastActivity || e.workDate);
-                return '<tr><td ' + CELL + '><b>' + esc(titleOf(e).text) + '</b>' + (e.followUp ? ' (follow up)' : '') +
+                var cl = window.DWChecklist.printHtml(e.id, esc);
+                return '<tr><td ' + CELL + '><b>' + numberOf(e) + ' ' + esc(titleOf(e).text) + '</b>' + (e.followUp ? ' (follow up)' : '') +
+                        (isResolved(e) ? '<br><span style="color:#1E7B34">&#10003; Resolved ' + esc(usDate(parseLocal(e.resolvedDate))) +
+                            (e.resolution ? ': ' + esc(e.resolution) : '') + '</span>' : '') +
                         '<br><span style="color:#555">Started ' + (d ? esc(usDate(d)) : '') +
                         (last && d && isoDay(last) !== isoDay(d) ? ', last ' + esc(usDate(last)) : '') + '</span></td>' +
-                    '<td ' + CELL + '>' + (e.workDone ? esc(e.workDone) : '') + printNotes(mNotesByEntry[e.id], true) + '</td>' +
+                    '<td ' + CELL + '>' + (e.workDone ? esc(e.workDone) : '') + (cl ? '<div style="margin:4px 0">' + cl + '</div>' : '') +
+                        printNotes(mNotesByEntry[e.id], true) + '</td>' +
                     '<td ' + CELL + '>' + printWho(e) + '</td><td ' + CELL + '>' + printRefs(e) + '</td></tr>';
             }).join('') + '</tbody></table>';
     }
@@ -1180,6 +1370,13 @@
         var savedAnchor = vsGet(KEY_ANCHOR);
         $('fldAnchor').value = savedAnchor && parseLocal(savedAnchor) ? savedAnchor : isoDay(new Date());
         setView(vsGet(KEY_VIEW) === 'days' ? 'days' : 'stories');
+        var savedStatus = vsGet(KEY_STATUS);
+        setStatus(savedStatus === 'resolved' || savedStatus === 'all' ? savedStatus : 'open');
+        Array.prototype.forEach.call(document.querySelectorAll('[data-status]'), function (b) {
+            b.addEventListener('click', function () { setStatus(b.getAttribute('data-status')); rememberFilters(); loadList(); });
+        });
+        $('btnLogWork').addEventListener('click', function (e) { e.stopPropagation(); logWork(); });
+        window.DWChecklist.wire($('dwList'));
         $('chkFollowUp').checked = vsGet(KEY_FOLLOW) === '1';
         refreshSelect($('fldRange'));
         Array.prototype.forEach.call(document.querySelectorAll('[data-view]'), function (b) {
@@ -1211,7 +1408,12 @@
         }
 
         $('dwList').addEventListener('click', function (e) {
+            if (window.DWChecklist.handleClick(e)) return;   // Story 6936: the checklist
             var t = e.target;
+            var res = t.closest('[data-resolve]');
+            if (res) { resolveEntry(+res.getAttribute('data-resolve')); return; }
+            var reo = t.closest('[data-reopen]');
+            if (reo) { reopenEntry(+reo.getAttribute('data-reopen')); return; }
             var flag = t.closest('[data-flag]');
             if (flag) { toggleFollowUp(+flag.getAttribute('data-flag')); return; }
             var note = t.closest('[data-note]');

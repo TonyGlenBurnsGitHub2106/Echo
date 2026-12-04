@@ -4,6 +4,10 @@ import com.echo.DailyWorkModels.Contact;
 import com.echo.DailyWorkModels.Entry;
 import com.echo.DailyWorkModels.EntryDraft;
 import com.echo.DailyWorkModels.Filter;
+import com.echo.DailyWorkModels.ItemOrder;
+import com.echo.DailyWorkModels.ItemStatus;
+import com.echo.DailyWorkModels.ItemDraft;
+import com.echo.DailyWorkModels.Item;
 import com.echo.DailyWorkModels.Kind;
 import com.echo.DailyWorkModels.Lookups;
 import com.echo.DailyWorkModels.Note;
@@ -36,6 +40,9 @@ public class DailyWorkService {
     static final int MAX_CONTACTS  = 50;
     static final int MAX_LINK_NAME = 200;     // Story 6934
     static final int MAX_NOTES     = 500;     // Story 6934
+    static final int MAX_ITEM_TITLE = 300;    // Story 6936
+    static final int MAX_RESOLUTION = 400;    // Story 6936
+    static final java.util.Set<String> ITEM_STATUSES = java.util.Set.of("open", "done", "skipped");   // Story 6936
 
     private final DailyWorkRepository repo;
 
@@ -63,8 +70,13 @@ public class DailyWorkService {
         String text = f.text() == null ? null : f.text().trim();
         if (text != null && text.length() > 200) text = text.substring(0, 200);
         int top = f.top() <= 0 ? 500 : Math.min(f.top(), 2000);
+        // Story 6936: open / resolved; null or "all" = both.
+        String status = f.status() == null || f.status().isBlank() ? null : f.status().trim().toLowerCase(java.util.Locale.ROOT);
+        if ("all".equals(status)) status = null;
+        if (status != null && !status.equals("open") && !status.equals("resolved"))
+            throw new IllegalArgumentException("status is open, resolved or all");
         return repo.search(new Filter(f.fromDate(), f.toDate(), text == null || text.isEmpty() ? null : text,
-            positiveOrNull(f.contactId()), positiveOrNull(f.teamId()), f.followUpOnly(), top, f.activity()));
+            positiveOrNull(f.contactId()), positiveOrNull(f.teamId()), f.followUpOnly(), top, f.activity(), status));
     }
 
     /**
@@ -172,7 +184,59 @@ public class DailyWorkService {
         if (draft == null || draft.text() == null || draft.text().isBlank())
             throw new IllegalArgumentException("Write the note first.");
         LocalDate day = draft.noteDate() == null ? LocalDate.now() : draft.noteDate();
-        return repo.addNote(entryId, day, draft.text().trim(), user);
+        return repo.addNote(entryId, day, draft.text().trim(), user, positiveOrNull(draft.itemId()));
+    }
+
+    // ---- Story 6936: resolve, and the story's checklist ----------------------------------------
+
+    /** Resolve with an optional line, or reopen. False when the story is gone. */
+    public boolean setResolved(int id, boolean resolved, String resolution, String user) {
+        if (id <= 0) return false;
+        String line = resolved ? blankToNull(resolution) : null;   // reopening keeps the old line; a new one is not read
+        if (line != null && line.length() > MAX_RESOLUTION)
+            throw new IllegalArgumentException("Keep the line to " + MAX_RESOLUTION + " characters.");
+        return repo.setResolved(id, resolved, line, user);
+    }
+
+    /** The checklist items of the given stories (up to 2000 stories at a time). */
+    public List<Item> listItems(List<Integer> entryIds) {
+        List<Integer> ids = entryIds == null ? List.of()
+            : new ArrayList<>(new LinkedHashSet<>(entryIds.stream().filter(x -> x != null && x > 0).toList()));
+        if (ids.size() > 2000) throw new IllegalArgumentException("Ask for the checklists of up to 2000 stories at a time.");
+        return ids.isEmpty() ? List.of() : repo.listItems(ids);
+    }
+
+    /** Add (itemId 0) or change a checklist item. Returns its id. */
+    public int saveItem(int entryId, int itemId, ItemDraft d, String user) {
+        if (entryId <= 0 || itemId < 0) throw new IllegalArgumentException("invalid id");
+        if (d == null || d.title() == null || d.title().isBlank()) throw new IllegalArgumentException("Give the item a title.");
+        String title = d.title().replace('\r', ' ').replace('\n', ' ').trim();
+        if (title.length() > MAX_ITEM_TITLE)
+            throw new IllegalArgumentException("Keep an item to " + MAX_ITEM_TITLE + " characters. Put the rest in a note on it.");
+        return repo.saveItem(itemId, entryId, itemId == 0 ? positiveOrNull(d.parentId()) : null, title, d.dueDate(), d.day(), user);
+    }
+
+    /** Tick (done), untick (open) or skip an item. Returns the story's id. */
+    public int setItemStatus(int itemId, ItemStatus s, String user) {
+        if (itemId <= 0) throw new IllegalArgumentException("invalid id");
+        String status = s == null || s.status() == null ? null : s.status().trim().toLowerCase(java.util.Locale.ROOT);
+        if (status == null || !ITEM_STATUSES.contains(status)) throw new IllegalArgumentException("status is open, done or skipped");
+        return repo.setItemStatus(itemId, status, s.day(), user);
+    }
+
+    /** Delete an item and its sub-items. False when it was already gone. */
+    public boolean deleteItem(int itemId, LocalDate day, String user) {
+        return itemId > 0 && repo.deleteItem(itemId, day, user) > 0;
+    }
+
+    /** Put one level of a story's checklist in order. */
+    public int arrangeItems(int entryId, ItemOrder o, String user) {
+        if (entryId <= 0) throw new IllegalArgumentException("invalid id");
+        List<Integer> ids = o == null || o.itemIds() == null ? List.of()
+            : new ArrayList<>(new LinkedHashSet<>(o.itemIds().stream().filter(x -> x != null && x > 0).toList()));
+        if (ids.isEmpty()) throw new IllegalArgumentException("itemIds is required");
+        if (ids.size() > 500) throw new IllegalArgumentException("Arrange up to 500 items at a time.");
+        return repo.arrangeItems(entryId, positiveOrNull(o.parentId()), ids, user);
     }
 
     public boolean delete(int id) {

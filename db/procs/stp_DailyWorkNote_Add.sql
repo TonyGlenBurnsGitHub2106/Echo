@@ -8,7 +8,8 @@ CREATE PROCEDURE dbo.stp_DailyWorkNote_Add
     @prmDailyWorkEntryID INT,
     @prmNoteDate         DATE,
     @prmNoteText         NVARCHAR(MAX),
-    @prmUser             NVARCHAR(100) = NULL
+    @prmUser             NVARCHAR(100) = NULL,
+    @prmDailyWorkItemID  INT           = NULL   -- Story 6936: a note written on a checklist item
 AS
 
 /*
@@ -28,6 +29,7 @@ VERSION HISTORY
 Date        Developer    Description
 ----------  -----------  ------------------------------------------------------------
 2026-12-04  Felix        New (Story 6935).
+2026-12-04  Felix        Story 6936: @prmDailyWorkItemID, a note on one of the story's checklist items.
 
 */
 
@@ -51,6 +53,12 @@ BEGIN
     RAISERROR('That story is no longer in Echo. Nothing was saved.', 16, 1)
     RETURN
 END
+IF @prmDailyWorkItemID IS NOT NULL
+   AND NOT EXISTS (SELECT 1 FROM dbo.DailyWorkItem WHERE DailyWorkItemID = @prmDailyWorkItemID AND DailyWorkEntryID = @prmDailyWorkEntryID)
+BEGIN
+    RAISERROR('That checklist item is no longer on this story. Nothing was saved.', 16, 1)
+    RETURN
+END
 IF EXISTS (SELECT 1 FROM dbo.DailyWorkNote
            WHERE  DailyWorkEntryID = @prmDailyWorkEntryID
              AND  NoteDate = @prmNoteDate
@@ -64,8 +72,8 @@ DECLARE @id INT
 
 BEGIN TRAN
 
-    INSERT INTO dbo.DailyWorkNote (DailyWorkEntryID, NoteDate, NoteText, CreatedBy)
-    VALUES (@prmDailyWorkEntryID, @prmNoteDate, @text, @prmUser)
+    INSERT INTO dbo.DailyWorkNote (DailyWorkEntryID, NoteDate, NoteText, CreatedBy, DailyWorkItemID)
+    VALUES (@prmDailyWorkEntryID, @prmNoteDate, @text, @prmUser, @prmDailyWorkItemID)
     SET @id = SCOPE_IDENTITY()
 
     UPDATE dbo.DailyWorkEntry

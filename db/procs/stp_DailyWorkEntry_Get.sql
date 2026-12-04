@@ -25,6 +25,7 @@ Date        Developer    Description
 2026-11-25  Felix        New (Story 6852).
 2026-12-03  Felix        Story 6933: returns Title.
 2026-12-03  Felix        Story 6934: link names and note counts (the notes: stp_DailyWorkNote_List).
+2026-12-04  Felix        Story 6936: resolved and checklist counts (the items: stp_DailyWorkItem_List).
 
 */
 
@@ -32,7 +33,8 @@ SET NOCOUNT ON
 
 SELECT v.DailyWorkEntryID, v.WorkDate, v.WorkDone, v.Title, v.StoryRef, v.TeamID, v.TeamName,
        v.DailyWorkKindID, v.KindName, v.MinutesSpent, v.IsFollowUp, v.Notes, v.NotesPreview, v.NotesCut,
-       v.ContactList, v.LinkList, v.LinkNameList, v.NoteCount, v.LastNoteDate, v.LastActivity, v.CreatedBy, v.CreatedDate, v.ModifiedBy, v.ModifiedDate
+       v.ContactList, v.LinkList, v.LinkNameList, v.NoteCount, v.LastNoteDate, v.LastActivity, v.CreatedBy, v.CreatedDate, v.ModifiedBy, v.ModifiedDate,
+       v.ResolvedDate, v.Resolution, v.ItemCount, v.ItemOpenCount
 FROM   dbo.vw_DailyWorkEntry v
 WHERE  v.DailyWorkEntryID = @prmDailyWorkEntryID
 

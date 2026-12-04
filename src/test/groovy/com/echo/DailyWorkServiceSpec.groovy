@@ -2,6 +2,7 @@ package com.echo
 
 // Story 6852: Daily Work -- the rules in front of the procs (trimming, limits, links, contacts, search).
 // Story 6934: named web links, dated notes, the activity search and searchNotes.
+// Story 6936: the status search, resolve / reopen, and the story's checklist items.
 
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -10,6 +11,10 @@ import com.echo.DailyWorkModels.Contact
 import com.echo.DailyWorkModels.Entry
 import com.echo.DailyWorkModels.EntryDraft
 import com.echo.DailyWorkModels.Filter
+import com.echo.DailyWorkModels.Item
+import com.echo.DailyWorkModels.ItemDraft
+import com.echo.DailyWorkModels.ItemOrder
+import com.echo.DailyWorkModels.ItemStatus
 import com.echo.DailyWorkModels.Kind
 import com.echo.DailyWorkModels.Lookups
 import com.echo.DailyWorkModels.Note
@@ -1148,7 +1153,7 @@ class DailyWorkServiceSpec extends EchoSpockBaseSpec {
         int got = service.addNote(6, new NoteDraft(null, LocalDate.of(2026, 12, 1), '  Called Jill  '), 'tony')
 
         then:
-        1 * repo.addNote(6, LocalDate.of(2026, 12, 1), 'Called Jill', 'tony') >> 41
+        1 * repo.addNote(6, LocalDate.of(2026, 12, 1), 'Called Jill', 'tony', null) >> 41
         got == 41
     }
 
@@ -1158,7 +1163,7 @@ class DailyWorkServiceSpec extends EchoSpockBaseSpec {
         service.addNote(6, new NoteDraft(null, null, 'N'), 'tony')
 
         then:
-        1 * repo.addNote(6, LocalDate.now(), 'N', 'tony') >> 1
+        1 * repo.addNote(6, LocalDate.now(), 'N', 'tony', null) >> 1
     }
 
     @Unroll
@@ -1195,6 +1200,509 @@ class DailyWorkServiceSpec extends EchoSpockBaseSpec {
         scenario    | answer
         'deleted'   | true
         'gone'      | false
+    }
+
+    // ---- search: status (Story 6936) -----------------------------------------------------------
+
+    @Unroll
+    def "#seq. search should pass status #expected when the status is #scenario"() {
+
+        when:
+        service.search(new Filter(null, null, null, null, null, false, 10, false, status))
+
+        then:
+        1 * repo.search({ Filter f -> f.status() == expected }) >> []
+
+        where:
+        seq | scenario              | status       || expected
+        1   | 'null'                | null         || null
+        2   | 'empty'               | ''           || null
+        3   | 'blank'               | '   '        || null
+        4   | 'all'                 | 'all'        || null
+        5   | 'ALL'                 | 'ALL'        || null
+        6   | 'padded All'          | ' All '      || null
+        7   | 'open'                | 'open'       || 'open'
+        8   | 'padded Open'         | ' Open '     || 'open'
+        9   | 'resolved'            | 'resolved'   || 'resolved'
+        10  | 'RESOLVED'            | 'RESOLVED'   || 'resolved'
+    }
+
+    @Unroll
+    def "search should refuse 'status is open, resolved or all' and never reach the repository when the status is #scenario"() {
+
+        when:
+        service.search(new Filter(null, null, null, null, null, false, 10, false, status))
+
+        then:
+        IllegalArgumentException ex = thrown()
+        ex.message == 'status is open, resolved or all'
+        0 * repo._
+
+        where:
+        scenario          | status
+        'bogus'           | 'bogus'
+        'an item status'  | 'done'
+        'nearly open'     | 'opened'
+        'two words'       | 'open resolved'
+    }
+
+    def "search should keep every other filter when the status is given"() {
+
+        given:
+        LocalDate from = getLocalDate('12/01/2026')
+        LocalDate to = getLocalDate('12/04/2026')
+
+        when:
+        service.search(new Filter(from, to, ' claims ', 12, 3, true, 50, true, 'Open'))
+
+        then:
+        1 * repo.search(new Filter(from, to, 'claims', 12, 3, true, 50, true, 'open')) >> []
+    }
+
+    def "the eight-argument Filter should carry no status"() {
+
+        expect:
+        new Filter(null, null, null, null, null, false, 10, true).status() == null
+    }
+
+    // ---- addNote on a checklist item (Story 6936) ----------------------------------------------
+
+    @Unroll
+    def "addNote should pass item #expected to the repository when the item id is #scenario"() {
+
+        given:
+        LocalDate day = getLocalDate('12/04/2026')
+
+        when:
+        service.addNote(6, new NoteDraft(null, day, 'N', itemId), 'tony')
+
+        then:
+        1 * repo.addNote(6, day, 'N', 'tony', expected) >> 1
+
+        where:
+        scenario      | itemId || expected
+        'null'        | null   || null
+        'zero'        | 0      || null
+        'negative'    | -2     || null
+        'positive'    | 21     || 21
+    }
+
+    def "the three-argument NoteDraft should carry no item"() {
+
+        expect:
+        new NoteDraft(null, null, 'N').itemId() == null
+    }
+
+    // ---- setResolved (Story 6936) --------------------------------------------------------------
+
+    @Unroll
+    def "setResolved should answer false and never reach the repository when the id is #scenario"() {
+
+        when:
+        boolean got = service.setResolved(id, true, 'Fixed', 'tony')
+
+        then:
+        !got
+        0 * repo._
+
+        where:
+        scenario    | id
+        'zero'      | 0
+        'negative'  | -1
+    }
+
+    @Unroll
+    def "#seq. setResolved should pass resolved #resolved and resolution #expected when the line is #scenario"() {
+
+        when:
+        boolean got = service.setResolved(6, resolved, line, 'tony')
+
+        then:
+        1 * repo.setResolved(6, resolved, expected, 'tony') >> true
+        got
+
+        where:
+        seq | scenario                     | resolved | line                || expected
+        1   | 'padded'                     | true     | '  Fixed the batch ' || 'Fixed the batch'
+        2   | 'null'                       | true     | null                || null
+        3   | 'blank'                      | true     | '   '               || null
+        4   | 'given but reopening'        | false    | 'Fixed the batch'   || null
+        5   | 'null and reopening'         | false    | null                || null
+    }
+
+    @Unroll
+    def "setResolved should answer #answer when the repository answers #answer"() {
+
+        when:
+        boolean got = service.setResolved(6, true, null, 'tony')
+
+        then:
+        1 * repo.setResolved(6, true, null, 'tony') >> answer
+        got == answer
+
+        where:
+        scenario    | answer
+        'updated'   | true
+        'gone'      | false
+    }
+
+    @Unroll
+    def "setResolved should #outcome when the line is #scenario"() {
+
+        given:
+        String line = getReplicatedString('r', length) + pad
+        Exception err = null
+
+        when:
+        try { service.setResolved(6, true, line, 'tony') }
+        catch (IllegalArgumentException ex) { err = ex }
+
+        then:
+        (saved ? 1 : 0) * repo.setResolved(6, true, _, 'tony') >> true
+        saved ? err == null : err.message == 'Keep the line to 400 characters.'
+
+        where:
+        scenario                      | length | pad   || saved | outcome
+        '400 characters'              | 400    | ''    || true  | 'save'
+        '400 characters plus spaces'  | 400    | '   ' || true  | 'save'
+        '401 characters'              | 401    | ''    || false | 'refuse'
+    }
+
+    // ---- listItems (Story 6936) ----------------------------------------------------------------
+
+    @Unroll
+    def "listItems should answer an empty list and never reach the repository when the ids are #scenario"() {
+
+        when:
+        List<Item> got = service.listItems(intsOf(ids))
+
+        then:
+        got == []
+        0 * repo._
+
+        where:
+        scenario                          | ids
+        'null'                            | null
+        'empty'                           | ''
+        'only null, zero and negatives'   | 'null,0,-3'
+    }
+
+    @Unroll
+    def "listItems should pass the ids as #expected and answer the repository's items when they are #scenario"() {
+
+        given:
+        List<Item> found = [new Item(1, 7, null, 'Call Jill', 'open', null, null, 1, 0, 'tony', null, null, null)]
+
+        when:
+        List<Item> got = service.listItems(intsOf(ids))
+
+        then:
+        1 * repo.listItems(intsOf(expected)) >> found
+        got.is(found)
+
+        where:
+        scenario                               | ids                   || expected
+        'in the order given'                   | '7,3,12'              || '7,3,12'
+        'repeated, keeping the first place'    | '3,7,3,12,7'          || '3,7,12'
+        'mixed with null, zero and negatives'  | 'null,5,0,-2,null,6'  || '5,6'
+    }
+
+    @Unroll
+    def "listItems should #outcome when the ids name #count different stories"() {
+
+        given:
+        List<Integer> ids = (1..count).toList() + (1..repeats).toList()
+        Exception err = null
+
+        when:
+        try { service.listItems(ids) }
+        catch (IllegalArgumentException ex) { err = ex }
+
+        then:
+        (saved ? 1 : 0) * repo.listItems({ List<Integer> l -> l.size() == Math.min(count, 2000) }) >> []
+        saved ? err == null : err.message == 'Ask for the checklists of up to 2000 stories at a time.'
+
+        where:
+        scenario                 | count | repeats || saved | outcome
+        'at max'                 | 2000  | 1       || true  | 'ask'
+        'at max with repeats'    | 2000  | 500     || true  | 'ask'
+        'over'                   | 2001  | 1       || false | 'refuse'
+    }
+
+    // ---- saveItem (Story 6936) -----------------------------------------------------------------
+
+    def "saveItem should trim the title and pass the parent, due day, day and writer when it adds an item"() {
+
+        given:
+        LocalDate due = getLocalDate('12/10/2026')
+        LocalDate day = getLocalDate('12/04/2026')
+
+        when:
+        int got = service.saveItem(6, 0, new ItemDraft(4, '  Call Jill  ', due, day), 'tony')
+
+        then:
+        1 * repo.saveItem(0, 6, 4, 'Call Jill', due, day, 'tony') >> 21
+        got == 21
+    }
+
+    def "saveItem should pass a null parent when it changes an existing item"() {
+
+        given:
+        LocalDate due = getLocalDate('12/10/2026')
+
+        when:
+        int got = service.saveItem(6, 21, new ItemDraft(4, 'Call Jill', due, null), 'tony')
+
+        then:
+        1 * repo.saveItem(21, 6, null, 'Call Jill', due, null, 'tony') >> 21
+        got == 21
+    }
+
+    @Unroll
+    def "saveItem should pass parent #expected for a new item when the parent id is #scenario"() {
+
+        when:
+        service.saveItem(6, 0, new ItemDraft(parentId, 'T', null, null), 'tony')
+
+        then:
+        1 * repo.saveItem(0, 6, expected, 'T', null, null, 'tony') >> 1
+
+        where:
+        scenario      | parentId || expected
+        'null'        | null     || null
+        'zero'        | 0        || null
+        'negative'    | -2       || null
+        'positive'    | 4        || 4
+    }
+
+    @Unroll
+    def "#seq. saveItem should send the title as '#expected' when it is #scenario"() {
+
+        when:
+        service.saveItem(6, 0, new ItemDraft(null, title, null, null), 'tony')
+
+        then:
+        1 * repo.saveItem(0, 6, null, expected, null, null, 'tony') >> 1
+
+        where:
+        seq | scenario                        | title                     || expected
+        1   | 'plain'                         | 'Call Jill'               || 'Call Jill'
+        2   | 'padded'                        | '  Call Jill \t'          || 'Call Jill'
+        3   | 'holding CR LF'                 | 'Call\r\nJill'            || 'Call  Jill'
+        4   | 'holding a newline'             | 'Call\nJill'              || 'Call Jill'
+        5   | 'holding a CR'                  | 'Call\rJill'              || 'Call Jill'
+        6   | 'wrapped in line breaks'        | '\r\nCall Jill\n'         || 'Call Jill'
+    }
+
+    @Unroll
+    def "saveItem should #outcome when the title is #scenario"() {
+
+        given:
+        String title = getReplicatedString('t', length) + pad
+        Exception err = null
+
+        when:
+        try { service.saveItem(6, 0, new ItemDraft(null, title, null, null), 'tony') }
+        catch (IllegalArgumentException ex) { err = ex }
+
+        then:
+        (saved ? 1 : 0) * repo.saveItem(*_) >> 1
+        saved ? err == null : err.message == 'Keep an item to 300 characters. Put the rest in a note on it.'
+
+        where:
+        scenario                          | length | pad     || saved | outcome
+        '300 characters'                  | 300    | ''      || true  | 'save'
+        '300 characters plus spaces'      | 300    | '   '   || true  | 'save'
+        '300 characters plus a newline'   | 300    | '\r\n'  || true  | 'save'
+        '301 characters'                  | 301    | ''      || false | 'refuse'
+    }
+
+    @Unroll
+    def "#seq. saveItem should refuse '#message' and never reach the repository when #scenario"() {
+
+        when:
+        service.saveItem(entryId, itemId, draft, 'tony')
+
+        then:
+        IllegalArgumentException ex = thrown()
+        ex.message == message
+        0 * repo._
+
+        where:
+        seq | scenario                    | entryId | itemId | draft                                  || message
+        1   | 'the story id is zero'      | 0       | 0      | new ItemDraft(null, 'T', null, null)   || 'invalid id'
+        2   | 'the story id is negative'  | -1      | 0      | new ItemDraft(null, 'T', null, null)   || 'invalid id'
+        3   | 'the item id is negative'   | 6       | -1     | new ItemDraft(null, 'T', null, null)   || 'invalid id'
+        4   | 'there is no body'          | 6       | 0      | null                                   || 'Give the item a title.'
+        5   | 'the title is null'         | 6       | 0      | new ItemDraft(null, null, null, null)  || 'Give the item a title.'
+        6   | 'the title is empty'        | 6       | 0      | new ItemDraft(null, '', null, null)    || 'Give the item a title.'
+        7   | 'the title is blank'        | 6       | 21     | new ItemDraft(null, '   ', null, null) || 'Give the item a title.'
+        8   | 'the title is line breaks'  | 6       | 0      | new ItemDraft(null, '\r\n', null, null)|| 'Give the item a title.'
+    }
+
+    // ---- setItemStatus (Story 6936) ------------------------------------------------------------
+
+    @Unroll
+    def "#seq. setItemStatus should pass status #expected and answer the story's id when the status is #scenario"() {
+
+        given:
+        LocalDate day = getLocalDate('12/04/2026')
+
+        when:
+        int got = service.setItemStatus(21, new ItemStatus(status, day), 'tony')
+
+        then:
+        1 * repo.setItemStatus(21, expected, day, 'tony') >> 6
+        got == 6
+
+        where:
+        seq | scenario        | status       || expected
+        1   | 'done'          | 'done'       || 'done'
+        2   | 'open'          | 'open'       || 'open'
+        3   | 'skipped'       | 'skipped'    || 'skipped'
+        4   | 'padded Done'   | ' Done '     || 'done'
+        5   | 'OPEN'          | 'OPEN'       || 'open'
+        6   | 'Skipped'       | 'Skipped'    || 'skipped'
+    }
+
+    def "setItemStatus should pass a null day through when the page sends none"() {
+
+        when:
+        service.setItemStatus(21, new ItemStatus('done', null), 'tony')
+
+        then:
+        1 * repo.setItemStatus(21, 'done', null, 'tony') >> 6
+    }
+
+    @Unroll
+    def "#seq. setItemStatus should refuse '#message' and never reach the repository when #scenario"() {
+
+        when:
+        service.setItemStatus(itemId, s, 'tony')
+
+        then:
+        IllegalArgumentException ex = thrown()
+        ex.message == message
+        0 * repo._
+
+        where:
+        seq | scenario                  | itemId | s                              || message
+        1   | 'the item id is zero'     | 0      | new ItemStatus('done', null)   || 'invalid id'
+        2   | 'the item id is negative' | -1     | new ItemStatus('done', null)   || 'invalid id'
+        3   | 'there is no body'        | 21     | null                           || 'status is open, done or skipped'
+        4   | 'the status is null'      | 21     | new ItemStatus(null, null)     || 'status is open, done or skipped'
+        5   | 'the status is empty'     | 21     | new ItemStatus('', null)       || 'status is open, done or skipped'
+        6   | 'the status is bogus'     | 21     | new ItemStatus('bogus', null)  || 'status is open, done or skipped'
+        7   | 'the status is resolved'  | 21     | new ItemStatus('resolved', null) || 'status is open, done or skipped'
+    }
+
+    // ---- deleteItem (Story 6936) ---------------------------------------------------------------
+
+    @Unroll
+    def "deleteItem should answer false and never reach the repository when the item id is #scenario"() {
+
+        when:
+        boolean got = service.deleteItem(id, null, 'tony')
+
+        then:
+        !got
+        0 * repo._
+
+        where:
+        scenario    | id
+        'zero'      | 0
+        'negative'  | -1
+    }
+
+    @Unroll
+    def "deleteItem should answer #expected when the repository deletes #deleted rows"() {
+
+        given:
+        LocalDate day = getLocalDate('12/04/2026')
+
+        when:
+        boolean got = service.deleteItem(21, day, 'tony')
+
+        then:
+        1 * repo.deleteItem(21, day, 'tony') >> deleted
+        got == expected
+
+        where:
+        scenario                  | deleted || expected
+        'the item alone'          | 1       || true
+        'the item and sub-items'  | 3       || true
+        'nothing (already gone)'  | 0       || false
+    }
+
+    // ---- arrangeItems (Story 6936) -------------------------------------------------------------
+
+    def "arrangeItems should pass the parent, the ids in order and the writer and answer the count"() {
+
+        when:
+        int got = service.arrangeItems(6, new ItemOrder(4, [3, 1, 2]), 'tony')
+
+        then:
+        1 * repo.arrangeItems(6, 4, [3, 1, 2], 'tony') >> 3
+        got == 3
+    }
+
+    @Unroll
+    def "arrangeItems should pass parent #expected when the parent id is #scenario"() {
+
+        when:
+        service.arrangeItems(6, new ItemOrder(parentId, [1]), 'tony')
+
+        then:
+        1 * repo.arrangeItems(6, expected, [1], 'tony') >> 1
+
+        where:
+        scenario      | parentId || expected
+        'null'        | null     || null
+        'zero'        | 0        || null
+        'negative'    | -2       || null
+        'positive'    | 4        || 4
+    }
+
+    @Unroll
+    def "arrangeItems should #outcome when it is sent #count item ids"() {
+
+        given:
+        List<Integer> ids = (1..count).toList()
+        Exception err = null
+
+        when:
+        try { service.arrangeItems(6, new ItemOrder(null, ids), 'tony') }
+        catch (IllegalArgumentException ex) { err = ex }
+
+        then:
+        (saved ? 1 : 0) * repo.arrangeItems(6, null, ids, 'tony') >> count
+        saved ? err == null : err.message == 'Arrange up to 500 items at a time.'
+
+        where:
+        scenario  | count || saved | outcome
+        'one'     | 1     || true  | 'arrange'
+        'at max'  | 500   || true  | 'arrange'
+        'over'    | 501   || false | 'refuse'
+    }
+
+    @Unroll
+    def "#seq. arrangeItems should refuse '#message' and never reach the repository when #scenario"() {
+
+        when:
+        service.arrangeItems(entryId, order, 'tony')
+
+        then:
+        IllegalArgumentException ex = thrown()
+        ex.message == message
+        0 * repo._
+
+        where:
+        seq | scenario                    | entryId | order                      || message
+        1   | 'the story id is zero'      | 0       | new ItemOrder(null, [1])   || 'invalid id'
+        2   | 'the story id is negative'  | -1      | new ItemOrder(null, [1])   || 'invalid id'
+        3   | 'there is no body'          | 6       | null                       || 'itemIds is required'
+        4   | 'the ids are null'          | 6       | new ItemOrder(null, null)  || 'itemIds is required'
+        5   | 'the ids are empty'         | 6       | new ItemOrder(4, [])       || 'itemIds is required'
     }
 
     // ---- helpers -------------------------------------------------------------------------------

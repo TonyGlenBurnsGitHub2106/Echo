@@ -5,6 +5,7 @@ import com.echo.DailyWorkModels.Entry;
 import com.echo.DailyWorkModels.EntryContact;
 import com.echo.DailyWorkModels.EntryDraft;
 import com.echo.DailyWorkModels.Filter;
+import com.echo.DailyWorkModels.Item;
 import com.echo.DailyWorkModels.Kind;
 import com.echo.DailyWorkModels.Note;
 import com.echo.DailyWorkModels.NoteDraft;
@@ -100,10 +101,10 @@ public class JdbcDailyWorkRepository implements DailyWorkRepository {
     public List<Entry> search(Filter f) {
         List<Map<String, Object>> rows = jdbc.queryForList(
             "EXEC dbo.stp_DailyWorkEntry_Search @prmFromDate=?, @prmToDate=?, @prmText=?, @prmContactID=?,"
-                + " @prmTeamID=?, @prmFollowUpOnly=?, @prmTop=?, @prmActivity=?",
+                + " @prmTeamID=?, @prmFollowUpOnly=?, @prmTop=?, @prmActivity=?, @prmStatus=?",
             f.fromDate() == null ? null : Date.valueOf(f.fromDate()),
             f.toDate() == null ? null : Date.valueOf(f.toDate()),
-            f.text(), f.contactId(), f.teamId(), f.followUpOnly(), f.top(), f.activity());
+            f.text(), f.contactId(), f.teamId(), f.followUpOnly(), f.top(), f.activity(), f.status());
         List<Entry> out = new ArrayList<>(rows.size());
         for (Map<String, Object> r : rows) out.add(entryOf(r));
         return out;
@@ -122,7 +123,8 @@ public class JdbcDailyWorkRepository implements DailyWorkRepository {
         return Optional.of(new Entry(e.id(), e.workDate(), e.workDone(), e.storyRef(), e.teamId(), e.teamName(),
             e.kindId(), e.kindName(), e.minutesSpent(), e.followUp(), e.notes(), e.notesPreview(), e.notesCut(),
             e.contacts(), e.links(), e.createdBy(), e.createdDate(), e.modifiedBy(), e.modifiedDate(), e.title(),
-            e.webLinks(), notes, e.noteCount(), e.lastActivity()));
+            e.webLinks(), notes, e.noteCount(), e.lastActivity(), e.resolvedDate(), e.resolution(), e.itemCount(),
+            e.itemOpenCount(), listItems(List.of(id))));   // Story 6936: and its checklist
     }
 
     @Override
@@ -168,12 +170,88 @@ public class JdbcDailyWorkRepository implements DailyWorkRepository {
     }
 
     @Override
-    public int addNote(int entryId, LocalDate noteDate, String text, String user) {   // Story 6935
+    public int addNote(int entryId, LocalDate noteDate, String text, String user, Integer itemId) {   // Story 6935 / 6936
         try {
             Map<String, Object> r = jdbc.queryForMap(
-                "EXEC dbo.stp_DailyWorkNote_Add @prmDailyWorkEntryID=?, @prmNoteDate=?, @prmNoteText=?, @prmUser=?",
-                entryId, java.sql.Date.valueOf(noteDate), text, user);
+                "EXEC dbo.stp_DailyWorkNote_Add @prmDailyWorkEntryID=?, @prmNoteDate=?, @prmNoteText=?, @prmUser=?,"
+                    + " @prmDailyWorkItemID=?",
+                entryId, java.sql.Date.valueOf(noteDate), text, user, itemId);
             return intVal(r.get("DailyWorkNoteID"));
+        } catch (DataAccessException ex) {
+            throw SaveRefusedException.translate(ex);
+        }
+    }
+
+    // ---- Story 6936: resolve, and the checklist ------------------------------------------------
+
+    @Override
+    public boolean setResolved(int id, boolean resolved, String resolution, String user) {
+        try {
+            Map<String, Object> r = jdbc.queryForMap(
+                "EXEC dbo.stp_DailyWorkEntry_SetResolved @prmDailyWorkEntryID=?, @prmResolved=?, @prmResolution=?, @prmUser=?",
+                id, resolved, resolution, user);
+            return intVal(r.get("Updated")) > 0;
+        } catch (DataAccessException ex) {
+            throw SaveRefusedException.translate(ex);
+        }
+    }
+
+    @Override
+    public List<Item> listItems(List<Integer> entryIds) {
+        List<Item> out = new ArrayList<>();
+        if (entryIds == null || entryIds.isEmpty()) return out;
+        String ids = entryIds.stream().filter(x -> x != null).map(String::valueOf).collect(Collectors.joining(","));
+        for (Map<String, Object> r : jdbc.queryForList("EXEC dbo.stp_DailyWorkItem_List @prmEntryIDs=?", ids))
+            out.add(itemOf(r));
+        return out;
+    }
+
+    @Override
+    public int saveItem(int id, int entryId, Integer parentId, String title, LocalDate dueDate, LocalDate day, String user) {
+        try {
+            Map<String, Object> r = jdbc.queryForMap(
+                "EXEC dbo.stp_DailyWorkItem_Save @prmItemID=?, @prmEntryID=?, @prmParentItemID=?, @prmTitle=?,"
+                    + " @prmDueDate=?, @prmDay=?, @prmUser=?",
+                id, entryId, parentId, title, dueDate == null ? null : Date.valueOf(dueDate),
+                day == null ? null : Date.valueOf(day), user);
+            return intVal(r.get("DailyWorkItemID"));
+        } catch (DataAccessException ex) {
+            throw SaveRefusedException.translate(ex);
+        }
+    }
+
+    @Override
+    public int setItemStatus(int id, String status, LocalDate day, String user) {
+        try {
+            Map<String, Object> r = jdbc.queryForMap(
+                "EXEC dbo.stp_DailyWorkItem_SetStatus @prmItemID=?, @prmStatusCode=?, @prmDay=?, @prmUser=?",
+                id, status, day == null ? null : Date.valueOf(day), user);
+            return intVal(r.get("EntryID"));
+        } catch (DataAccessException ex) {
+            throw SaveRefusedException.translate(ex);
+        }
+    }
+
+    @Override
+    public int deleteItem(int id, LocalDate day, String user) {
+        try {
+            Map<String, Object> r = jdbc.queryForMap(
+                "EXEC dbo.stp_DailyWorkItem_Delete @prmItemID=?, @prmDay=?, @prmUser=?",
+                id, day == null ? null : Date.valueOf(day), user);
+            return intVal(r.get("Deleted"));
+        } catch (DataAccessException ex) {
+            throw SaveRefusedException.translate(ex);
+        }
+    }
+
+    @Override
+    public int arrangeItems(int entryId, Integer parentId, List<Integer> itemIds, String user) {
+        String ids = itemIds == null ? "" : itemIds.stream().filter(x -> x != null).map(String::valueOf).collect(Collectors.joining(","));
+        try {
+            Map<String, Object> r = jdbc.queryForMap(
+                "EXEC dbo.stp_DailyWorkItem_Arrange @prmEntryID=?, @prmParentItemID=?, @prmItemIDs=?, @prmUser=?",
+                entryId, parentId, ids, user);
+            return intVal(r.get("Arranged"));
         } catch (DataAccessException ex) {
             throw SaveRefusedException.translate(ex);
         }
@@ -203,7 +281,9 @@ public class JdbcDailyWorkRepository implements DailyWorkRepository {
             ts(r.get("ModifiedDate")), strOrNull(r.get("Title")),   // Story 6933
             webLinksOf(strOrNull(r.get("LinkList")), strOrNull(r.get("LinkNameList"))),   // Story 6934
             null, intVal(r.get("NoteCount")),
-            ts(r.get("LastActivity")) != null ? ts(r.get("LastActivity")) : ts(r.get("WorkDate")));
+            ts(r.get("LastActivity")) != null ? ts(r.get("LastActivity")) : ts(r.get("WorkDate")),
+            ts(r.get("ResolvedDate")), strOrNull(r.get("Resolution")),   // Story 6936
+            intVal(r.get("ItemCount")), intVal(r.get("ItemOpenCount")), null);
     }
 
     /** "12:Jill\t7:Ron" -> [(12, Jill), (7, Ron)]. A malformed item is skipped. */
@@ -224,6 +304,15 @@ public class JdbcDailyWorkRepository implements DailyWorkRepository {
     static Note noteOf(Map<String, Object> r) {
         return new Note(intVal(r.get("DailyWorkNoteID")), intVal(r.get("DailyWorkEntryID")), day(r.get("NoteDate")),
             str(r.get("NoteText")), bool(r.get("NoteCut")), strOrNull(r.get("CreatedBy")), ts(r.get("CreatedDate")),
+            strOrNull(r.get("ModifiedBy")), ts(r.get("ModifiedDate")),
+            intOrNull(r.get("DailyWorkItemID")), strOrNull(r.get("ItemTitle")));   // Story 6936
+    }
+
+    /** Story 6936: a checklist item row (stp_DailyWorkItem_List). */
+    static Item itemOf(Map<String, Object> r) {
+        return new Item(intVal(r.get("DailyWorkItemID")), intVal(r.get("DailyWorkEntryID")), intOrNull(r.get("ParentItemID")),
+            str(r.get("ItemTitle")), str(r.get("StatusCode")), day(r.get("DueDate")), ts(r.get("CompletedDate")),
+            intVal(r.get("SortOrder")), intVal(r.get("NoteCount")), strOrNull(r.get("CreatedBy")), ts(r.get("CreatedDate")),
             strOrNull(r.get("ModifiedBy")), ts(r.get("ModifiedDate")));
     }
 

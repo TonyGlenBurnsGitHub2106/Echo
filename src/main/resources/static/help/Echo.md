@@ -203,6 +203,14 @@ files it had written to `EchoFiles\trash`.
 are a different shape, so these are named apart and the drift tool never pairs them. The view
 `vw_DailyWorkEntry` folds contacts and links into one column each. Procedures: `stp_Team_List` /
 `_Save`, `stp_Contact_List` / `_Save`, `stp_DailyWorkKind_List` / `_Save` (find or create by name),
+Story 6936: `DailyWorkItem` (the checklist; `ParentItemID` nests it, `StatusCode` open / done / skipped,
+`DoneNoteID` the note a tick wrote), `DailyWorkEntry.ResolvedDate` / `Resolution`, `DailyWorkNote.DailyWorkItemID`
+(a note on an item); procs `stp_DailyWorkItem_List` / `_Save` / `_SetStatus` / `_Delete` / `_Arrange`, the helpers
+`stp_DailyWorkItem_ApplyStatus` (one item and its Done note) and `_RollUp` (parents follow their sub-items), and
+`stp_DailyWorkEntry_SetResolved`; `stp_DailyWorkEntry_Search` takes `@prmStatus` and finds a story number whatever the
+dates. API: `PUT /api/daily-work/entries/{id}/resolved`, `GET /api/daily-work/items`, `POST|PUT /api/daily-work/entries/{id}/items[/{itemId}]`,
+`PUT /api/daily-work/entries/{id}/items/order`, `PUT /api/daily-work/items/{itemId}/status`, `DELETE /api/daily-work/items/{itemId}`
+(not agent-reachable). Page scripts `daily-work-sheet.js` (the sepia sheet) and `daily-work-checklist.js`.
 `stp_DailyWorkNote_Add` (Story 6935: one note from the Note window, `POST /api/daily-work/entries/{id}/notes`;
 refuses blank text, a story that is gone, and the same text on the same day), `stp_DailyWorkEntry_Save` (one transaction; refuses a blank entry, a link that is not http(s), a
 missing team / kind / contact, and the same words saved twice within two minutes), `_Search` (never
@@ -461,8 +469,13 @@ solution, cannot delete or share the solution, and cannot reach any other page o
 
 Main menu -> Work -> Daily Work. A log of what you did at work, kept so it takes seconds, not minutes.
 Each thing you log is a **story** of your own: a review, an issue, a piece of work that can run over
-many days. It has a title, the notes you add as it goes (each with its own day), the people, and its web
-links. A story is never resolved; it simply stops getting notes. (Stories 6852, 6933 and 6934.)
+many days. It has a number (**W-142**), a title, the notes you add as it goes (each with its own day),
+the people, its web links, and, when it needs one, a **checklist** of items with sub-items. When it is
+finished you **resolve** it. (Stories 6852, 6933, 6934 and 6936.)
+
+**Log work.** The quickest way in: tap **+ Log work**, pick the story (type a few letters or its number
+to find it), or type a new title and tap **+ Add new story**, then say what you did and **Save**. It is
+a note on that story, dated today (change the day if it was another one).
 
 **Start a story.** Tap **+ Add new**. The story opens in its own window over the list (since 12/04/2026,
 Story 6935); it closes only by **Save**, **Cancel** or its **x** (a tap outside does nothing). Give it a **Title** (a few words, the line the list shows) or say
@@ -491,18 +504,45 @@ with the story's title on it. Type and **Save**: the note is on the story at onc
 never opens). The same note twice on the same day is refused, so a double tap cannot post it twice. **Edit** opens the whole story; **Delete** is there too (it asks,
 and takes the story's notes and links with it).
 
+**A story's checklist** (since 12/04/2026, Story 6936). For the smaller jobs that do not need a whole
+solution: a story holds its own list of items, and an item can hold sub-items, as a Solutions project
+does.
+
+- **+ Item** on a story adds an item; the **+** at the end of an item's row adds a sub-item under it.
+  Each opens a small window with the item and, if you like, the day it is due.
+- **Tick** an item's circle when it is done. Echo writes **Done: <the item>** on the story for today, so
+  the Days view shows it as work done that day. Untick it and that line goes again.
+- An item with sub-items **follows them**: it ticks itself when every sub-item is done or skipped, and
+  opens again when one is opened. Ticking it ticks all of its sub-items.
+- Tap an item's **title** to change it, give it a due day, add a **note on it** (it shows on the story
+  too, named for the item), read its notes, **Skip** it (not needed after all: it counts as dealt with,
+  with no Done line), or **Delete** it (its sub-items and their Done lines go with it; notes written on
+  it stay on the story).
+- The arrow by an item rolls its sub-items up or down; Echo remembers which ones you rolled up.
+- **Arrange** puts the items in order: tap it, drag an item by its grip among its neighbors, tap
+  **Done**.
+- The story's title row shows how many items are done (**3/5**). When every item is done or skipped it
+  says **All done**: resolve it when you are ready. Echo never resolves a story for you.
+
+**Resolve** on a story closes it: one tap, with an optional line on how it ended ("handed to QA"). It
+leaves the Open list and shows a green tick and the line. **Reopen** puts it back.
+
 **The filters** are in the header's roll-up: tap **Filters** to show or hide them. Rolled up, the
 header still says what is showing (for example "Days | Week of 11/30/2026 to 12/06/2026").
 
 - **View**: **Stories** shows one card per story, the most recently worked first, with all its notes
   in order. **Days** shows what you did each day: the stories you started that day and every note dated
   that day (a story worked on three days shows on all three, each time with just that day's notes).
+- **Stories** (the Stories view): **Open** is your work queue, every story not resolved yet whatever
+  its dates (When is hidden then). **Resolved** and **All** show the stories with work in the When span.
+  The Days view always shows everything you did, resolved or not.
 - **When**: Today, **A day**, This week, **A week**, the last two weeks, this month, the last 90 days,
   this year, or everything. For a day or a week, pick the date, or step with the arrows (stepping from
   Today or This week moves to the day or week before). A story counts in a span when it started there
   or has a note dated there.
-- **Search** finds words in the title, what you did, the Jira key, a person, a team, a kind or a link
-  (every word must match; the notes are not searched). **Follow-ups only** shows just the flagged ones.
+- **Search** finds a story by its **number** (W-142, or just 142: that story shows whatever the other
+  filters say), or by words in the title, what you did, a checklist item, the Jira key, a person, a
+  team, a kind or a link (every word must match; the notes are not searched). **Follow-ups only** shows just the flagged ones.
 
 **Each story rolls up** to its title (a story with no title shows the first line of what you did), with
 the day of its last activity (Stories) or its time or "note" (Days), and how many notes it has. Tap it
@@ -513,7 +553,8 @@ opens everything, **Fold all** folds it all again.
 - **Follow up** on a story flags it (an amber edge); tap it again when it is dealt with.
 - **View** shows the whole story, every note and link, with **Edit** and **Print**.
 - **Print** prints exactly what the filters show: a day prints that day, a week that week. The Days view
-  prints a table per day (what you did that day); the Stories view prints each story with all its notes.
+  prints a table per day (what you did that day); the Stories view prints each story with its number,
+  whether it is resolved, its checklist (a green tick on what is done) and all its notes.
   The top line names the view, the span with its dates, the search, and the count.
 
 ### The Print menu

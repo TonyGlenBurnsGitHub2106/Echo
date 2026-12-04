@@ -2,6 +2,7 @@ package com.echo
 
 // Story 6852: /api/daily-work -- lookups, find-or-create teams / contacts / kinds, and the entries.
 // Story 6934: ?activity on the search, GET /notes, named links and dated notes in the bodies.
+// Story 6936: ?status on the search, resolve / reopen, and the checklist item endpoints.
 
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -27,6 +28,10 @@ import com.echo.DailyWorkModels.Entry
 import com.echo.DailyWorkModels.EntryContact
 import com.echo.DailyWorkModels.EntryDraft
 import com.echo.DailyWorkModels.Filter
+import com.echo.DailyWorkModels.Item
+import com.echo.DailyWorkModels.ItemDraft
+import com.echo.DailyWorkModels.ItemOrder
+import com.echo.DailyWorkModels.ItemStatus
 import com.echo.DailyWorkModels.Kind
 import com.echo.DailyWorkModels.Lookups
 import com.echo.DailyWorkModels.Note
@@ -68,6 +73,13 @@ class DailyWorkControllerSpec extends EchoWebSpec {
         9   | 'follow-up'   | 'PUT'    | '/api/daily-work/entries/3/follow-up'| '{"followUp":true}'
         10  | 'delete'      | 'DELETE' | '/api/daily-work/entries/3'          | null
         11  | 'add note'    | 'POST'   | '/api/daily-work/entries/3/notes'    | '{"text":"N"}'
+        12  | 'resolve'     | 'PUT'    | '/api/daily-work/entries/3/resolved' | '{"resolved":true}'
+        13  | 'list items'  | 'GET'    | '/api/daily-work/items?entryIds=3'   | null
+        14  | 'add item'    | 'POST'   | '/api/daily-work/entries/3/items'    | '{"title":"T"}'
+        15  | 'edit item'   | 'PUT'    | '/api/daily-work/entries/3/items/5'  | '{"title":"T"}'
+        16  | 'arrange'     | 'PUT'    | '/api/daily-work/entries/3/items/order' | '{"itemIds":[5]}'
+        17  | 'item status' | 'PUT'    | '/api/daily-work/items/5/status'     | '{"status":"done"}'
+        18  | 'delete item' | 'DELETE' | '/api/daily-work/items/5'            | null
     }
 
     @Unroll
@@ -96,6 +108,13 @@ class DailyWorkControllerSpec extends EchoWebSpec {
         9   | 'follow-up'   | 'PUT'    | '/api/daily-work/entries/3/follow-up'| '{"followUp":true}'
         10  | 'delete'      | 'DELETE' | '/api/daily-work/entries/3'          | null
         11  | 'add note'    | 'POST'   | '/api/daily-work/entries/3/notes'    | '{"text":"N"}'
+        12  | 'resolve'     | 'PUT'    | '/api/daily-work/entries/3/resolved' | '{"resolved":true}'
+        13  | 'list items'  | 'GET'    | '/api/daily-work/items?entryIds=3'   | null
+        14  | 'add item'    | 'POST'   | '/api/daily-work/entries/3/items'    | '{"title":"T"}'
+        15  | 'edit item'   | 'PUT'    | '/api/daily-work/entries/3/items/5'  | '{"title":"T"}'
+        16  | 'arrange'     | 'PUT'    | '/api/daily-work/entries/3/items/order' | '{"itemIds":[5]}'
+        17  | 'item status' | 'PUT'    | '/api/daily-work/items/5/status'     | '{"status":"done"}'
+        18  | 'delete item' | 'DELETE' | '/api/daily-work/items/5'            | null
     }
 
     def "create should record the writer as service when the house key calls it"() {
@@ -365,7 +384,8 @@ class DailyWorkControllerSpec extends EchoWebSpec {
         mvc.perform(asUser(get('/api/daily-work/notes').param('from', '2026-12-01').param('to', '2026-12-03').param('top', '50')))
             .andExpect(status().isOk())
             .andExpect(content().json('''[{"id":5,"entryId":9,"noteDate":"2026-12-02","text":"Called Jill","cut":true,
-                "createdBy":"tony","createdDate":"2026-12-02T10:15:00","modifiedBy":null,"modifiedDate":null}]''', true))
+                "createdBy":"tony","createdDate":"2026-12-02T10:15:00","modifiedBy":null,"modifiedDate":null,
+                "itemId":null,"itemTitle":null}]''', true))
 
         then:
         1 * service.searchNotes(getLocalDate('12/01/2026'), getLocalDate('12/03/2026'), null, 50) >> [n]
@@ -789,6 +809,502 @@ class DailyWorkControllerSpec extends EchoWebSpec {
         scenario          | id
         'already gone'    | 9
         'id zero'         | 0
+    }
+
+    // ---- GET /entries?status (Story 6936) ------------------------------------------------------
+
+    def "search should pass status open in the filter when the status parameter is open"() {
+
+        when:
+        mvc.perform(asUser(get('/api/daily-work/entries').param('status', 'open'))).andExpect(status().isOk())
+
+        then:
+        1 * service.search(new Filter(null, null, null, null, null, false, 500, false, 'open')) >> []
+    }
+
+    def "search should pass a null status in the filter when the status parameter is left out"() {
+
+        when:
+        mvc.perform(asUser(get('/api/daily-work/entries'))).andExpect(status().isOk())
+
+        then:
+        1 * service.search({ Filter f -> f.status() == null }) >> []
+    }
+
+    @Unroll
+    def "search should pass the status as sent, '#value', and leave the rules to the service"() {
+
+        when:
+        mvc.perform(asUser(get('/api/daily-work/entries').param('status', value))).andExpect(status().isOk())
+
+        then:
+        1 * service.search({ Filter f -> f.status() == value }) >> []
+
+        where:
+        value << ['resolved', 'all', 'ALL', ' Open ']
+    }
+
+    def "search should answer 400 with the message when the service refuses the status"() {
+
+        when:
+        mvc.perform(asUser(get('/api/daily-work/entries').param('status', 'bogus')))
+            .andExpect(status().isBadRequest())
+            .andExpect(content().json('{"error":"status is open, resolved or all"}', true))
+
+        then:
+        1 * service.search({ Filter f -> f.status() == 'bogus' }) >> { throw new IllegalArgumentException('status is open, resolved or all') }
+    }
+
+    def "search should answer the resolve state and checklist counts when an entry has them"() {
+
+        given:
+        LocalDateTime t = getLocalDateTime('11/25/2026 09:30')
+        LocalDateTime done = getLocalDateTime('12/04/2026 16:45')
+        service.search(_) >> [new Entry(4, t, 'W', null, null, null, null, null, null, false, null, null, false, [],
+                                        [], 'tony', t, null, null, 'T', null, null, 0, t, done, 'Fixed the batch', 3, 1, null)]
+
+        expect:
+        mvc.perform(asUser(get('/api/daily-work/entries').param('status', 'resolved')))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath('$[0].resolvedDate').value('2026-12-04T16:45:00'))
+            .andExpect(jsonPath('$[0].resolution').value('Fixed the batch'))
+            .andExpect(jsonPath('$[0].itemCount').value(3))
+            .andExpect(jsonPath('$[0].itemOpenCount').value(1))
+            .andExpect(jsonPath('$[0].items').value(null))
+    }
+
+    // ---- POST /entries/{id}/notes on a checklist item (Story 6936) -----------------------------
+
+    def "add note should read the item id from the body when the note is written on a checklist item"() {
+
+        when:
+        mvc.perform(json(asUser(post('/api/daily-work/entries/9/notes')), '{"noteDate":"2026-12-04","text":"N","itemId":21}'))
+            .andExpect(status().isOk())
+            .andExpect(content().json('{"id":41}', true))
+
+        then:
+        1 * service.addNote(9, new NoteDraft(null, LocalDate.of(2026, 12, 4), 'N', 21), 'tony') >> 41
+    }
+
+    // ---- PUT /entries/{id}/resolved (Story 6936) -----------------------------------------------
+
+    @Unroll
+    def "resolve should pass resolved #resolved and resolution #resolution and answer ok when #scenario"() {
+
+        when:
+        mvc.perform(json(asUser(put('/api/daily-work/entries/9/resolved')), body))
+            .andExpect(status().isOk())
+            .andExpect(content().json('{"ok":true}', true))
+
+        then:
+        1 * service.setResolved(9, resolved, resolution, 'tony') >> true
+
+        where:
+        scenario                         | body                                                 || resolved | resolution
+        'it is resolved with a line'     | '{"resolved":true,"resolution":"Fixed the batch"}'   || true     | 'Fixed the batch'
+        'it is resolved with no line'    | '{"resolved":true}'                                  || true     | null
+        'it is reopened'                 | '{"resolved":false}'                                 || false    | null
+        'it is reopened with a line'     | '{"resolved":false,"resolution":"x"}'                || false    | 'x'
+    }
+
+    @Unroll
+    def "resolve should answer 404 when the entry is #scenario"() {
+
+        when:
+        mvc.perform(json(asUser(put('/api/daily-work/entries/' + id + '/resolved')), '{"resolved":true}'))
+            .andExpect(status().isNotFound())
+            .andExpect(content().json('{"error":"That entry is not in Echo."}', true))
+
+        then:
+        1 * service.setResolved(id, true, null, 'tony') >> false
+
+        where:
+        scenario          | id
+        'already gone'    | 9
+        'id zero'         | 0
+    }
+
+    @Unroll
+    def "resolve should answer 400 resolved is required and never reach the service when #scenario"() {
+
+        given:
+        MockHttpServletRequestBuilder b = asUser(put('/api/daily-work/entries/9/resolved')).contentType(MediaType.APPLICATION_JSON)
+        if (body != null) b.content(body)
+
+        when:
+        mvc.perform(b).andExpect(status().isBadRequest())
+            .andExpect(content().json('{"error":"resolved is required"}', true))
+
+        then:
+        0 * service._
+
+        where:
+        scenario                      | body
+        'the body is empty'           | '{}'
+        'resolved is null'            | '{"resolved":null}'
+        'only a line is sent'         | '{"resolution":"Fixed"}'
+        'there is no body'            | null
+    }
+
+    def "resolve should answer 400 with the message when the service refuses the line"() {
+
+        when:
+        mvc.perform(json(asUser(put('/api/daily-work/entries/9/resolved')), '{"resolved":true,"resolution":"long"}'))
+            .andExpect(status().isBadRequest())
+            .andExpect(content().json('{"error":"Keep the line to 400 characters."}', true))
+
+        then:
+        1 * service.setResolved(9, true, 'long', 'tony') >> { throw new IllegalArgumentException('Keep the line to 400 characters.') }
+    }
+
+    def "resolve should answer 400 and never reach the service when the id is not a number"() {
+
+        when:
+        mvc.perform(json(asUser(put('/api/daily-work/entries/abc/resolved')), '{"resolved":true}')).andExpect(status().isBadRequest())
+
+        then:
+        0 * service._
+    }
+
+    // ---- GET /items (Story 6936) ---------------------------------------------------------------
+
+    def "items should pass the entry ids and answer every field of each item when items are found"() {
+
+        given:
+        Item item = new Item(21, 3, 20, 'Call Jill', 'done', getLocalDate('12/10/2026'), getLocalDateTime('12/04/2026 10:15'), 1, 2,
+                           'tony', getLocalDateTime('12/01/2026 09:00'), null, null)
+
+        when:
+        mvc.perform(asUser(get('/api/daily-work/items').param('entryIds', '3').param('entryIds', '7')))
+            .andExpect(status().isOk())
+            .andExpect(content().json('''[{"id":21,"entryId":3,"parentId":20,"title":"Call Jill","status":"done",
+                "dueDate":"2026-12-10","completedDate":"2026-12-04T10:15:00","sortOrder":1,"noteCount":2,
+                "createdBy":"tony","createdDate":"2026-12-01T09:00:00","modifiedBy":null,"modifiedDate":null}]''', true))
+
+        then:
+        1 * service.listItems([3, 7]) >> [item]
+    }
+
+    def "items should pass null ids and answer an empty list when no ids are sent"() {
+
+        when:
+        mvc.perform(asUser(get('/api/daily-work/items')))
+            .andExpect(status().isOk())
+            .andExpect(content().json('[]', true))
+
+        then:
+        1 * service.listItems(null) >> []
+    }
+
+    def "items should read one comma-separated value as several ids"() {
+
+        when:
+        mvc.perform(asUser(get('/api/daily-work/items').param('entryIds', '3,7'))).andExpect(status().isOk())
+
+        then:
+        1 * service.listItems([3, 7]) >> []
+    }
+
+    def "items should answer 400 with the message when the service refuses the ids"() {
+
+        when:
+        mvc.perform(asUser(get('/api/daily-work/items').param('entryIds', '1')))
+            .andExpect(status().isBadRequest())
+            .andExpect(content().json('{"error":"Ask for the checklists of up to 2000 stories at a time."}', true))
+
+        then:
+        1 * service.listItems(_) >> { throw new IllegalArgumentException('Ask for the checklists of up to 2000 stories at a time.') }
+    }
+
+    def "items should answer 400 and never reach the service when an entry id is not a number"() {
+
+        when:
+        mvc.perform(asUser(get('/api/daily-work/items').param('entryIds', '1,x'))).andExpect(status().isBadRequest())
+
+        then:
+        0 * service._
+    }
+
+    // ---- POST /entries/{id}/items (Story 6936) -------------------------------------------------
+
+    def "add item should read every field, sign it with the user and answer the new id when the body is full"() {
+
+        given:
+        String body = '{"parentId":4,"title":"Call Jill","dueDate":"2026-12-10","day":"2026-12-04"}'
+
+        when:
+        mvc.perform(json(asUser(post('/api/daily-work/entries/9/items')), body))
+            .andExpect(status().isOk())
+            .andExpect(content().json('{"id":21}', true))
+
+        then:
+        1 * service.saveItem(9, 0, new ItemDraft(4, 'Call Jill', getLocalDate('12/10/2026'), getLocalDate('12/04/2026')), 'tony') >> 21
+    }
+
+    def "add item should pass a null draft to the service and answer 400 when there is no body"() {
+
+        when:
+        mvc.perform(asUser(post('/api/daily-work/entries/9/items')).contentType(MediaType.APPLICATION_JSON))
+            .andExpect(status().isBadRequest())
+            .andExpect(content().json('{"error":"Give the item a title."}', true))
+
+        then:
+        1 * service.saveItem(9, 0, null, 'tony') >> { throw new IllegalArgumentException('Give the item a title.') }
+    }
+
+    @Unroll
+    def "add item should answer 400 invalid id and never reach the service when the id is #scenario"() {
+
+        when:
+        mvc.perform(json(asUser(post('/api/daily-work/entries/' + id + '/items')), '{"title":"T"}'))
+            .andExpect(status().isBadRequest())
+            .andExpect(content().json('{"error":"invalid id"}', true))
+
+        then:
+        0 * service._
+
+        where:
+        scenario    | id
+        'zero'      | 0
+        'negative'  | -1
+    }
+
+    @Unroll
+    def "add item should answer #code when the service #scenario"() {
+
+        when:
+        mvc.perform(json(asUser(post('/api/daily-work/entries/9/items')), '{"title":"T"}'))
+            .andExpect(status().is(code))
+            .andExpect(content().json('{"error":"' + message + '"}', true))
+
+        then:
+        1 * service.saveItem(9, 0, _, 'tony') >> { throw thrown }
+
+        where:
+        scenario               | thrown                                                                                   || code | message
+        'refuses the input'    | new IllegalArgumentException('Keep an item to 300 characters. Put the rest in a note on it.') || 400  | 'Keep an item to 300 characters. Put the rest in a note on it.'
+        'refuses a repeat'     | new SaveRefusedException('That item is already on this story. Nothing was saved.')        || 409  | 'That item is already on this story. Nothing was saved.'
+    }
+
+    @Unroll
+    def "add item should answer 400 and never reach the service when the body is #scenario"() {
+
+        when:
+        mvc.perform(json(asUser(post('/api/daily-work/entries/9/items')), body)).andExpect(status().isBadRequest())
+
+        then:
+        0 * service._
+
+        where:
+        scenario                  | body
+        'broken JSON'             | '{"title":'
+        'an array'                | '[]'
+        'a bad due date'          | '{"title":"T","dueDate":"next week"}'
+        'a parent id as words'    | '{"title":"T","parentId":"four"}'
+    }
+
+    // ---- PUT /entries/{id}/items/{itemId} (Story 6936) -----------------------------------------
+
+    def "edit item should save under the item id and answer the id when the body is valid"() {
+
+        when:
+        mvc.perform(json(asUser(put('/api/daily-work/entries/9/items/21')), '{"title":"Call Ron","dueDate":"2026-12-11"}'))
+            .andExpect(status().isOk())
+            .andExpect(content().json('{"id":21}', true))
+
+        then:
+        1 * service.saveItem(9, 21, new ItemDraft(null, 'Call Ron', getLocalDate('12/11/2026'), null), 'tony') >> 21
+    }
+
+    @Unroll
+    def "edit item should answer 400 invalid id and never reach the service when #scenario"() {
+
+        when:
+        mvc.perform(json(asUser(put('/api/daily-work/entries/' + id + '/items/' + itemId)), '{"title":"T"}'))
+            .andExpect(status().isBadRequest())
+            .andExpect(content().json('{"error":"invalid id"}', true))
+
+        then:
+        0 * service._
+
+        where:
+        scenario                      | id | itemId
+        'the story id is zero'        | 0  | 21
+        'the story id is negative'    | -1 | 21
+        'the item id is zero'         | 9  | 0
+        'the item id is negative'     | 9  | -1
+    }
+
+    @Unroll
+    def "edit item should answer #code when the service #scenario"() {
+
+        when:
+        mvc.perform(json(asUser(put('/api/daily-work/entries/9/items/21')), '{"title":"T"}'))
+            .andExpect(status().is(code))
+            .andExpect(content().json('{"error":"' + message + '"}', true))
+
+        then:
+        1 * service.saveItem(9, 21, _, 'tony') >> { throw thrown }
+
+        where:
+        scenario               | thrown                                                                               || code | message
+        'refuses the input'    | new IllegalArgumentException('Give the item a title.')                               || 400  | 'Give the item a title.'
+        'finds the item gone'  | new SaveRefusedException('That item is no longer in Echo. Nothing was saved.')       || 409  | 'That item is no longer in Echo. Nothing was saved.'
+    }
+
+    // ---- PUT /entries/{id}/items/order (Story 6936) --------------------------------------------
+
+    def "arrange should pass the parent and the ids in order and answer the count arranged"() {
+
+        when:
+        mvc.perform(json(asUser(put('/api/daily-work/entries/9/items/order')), '{"parentId":4,"itemIds":[3,1,2]}'))
+            .andExpect(status().isOk())
+            .andExpect(content().json('{"arranged":3}', true))
+
+        then:
+        1 * service.arrangeItems(9, new ItemOrder(4, [3, 1, 2]), 'tony') >> 3
+        0 * service.saveItem(*_)
+    }
+
+    def "arrange should pass a null order to the service and answer 400 when there is no body"() {
+
+        when:
+        mvc.perform(asUser(put('/api/daily-work/entries/9/items/order')).contentType(MediaType.APPLICATION_JSON))
+            .andExpect(status().isBadRequest())
+            .andExpect(content().json('{"error":"itemIds is required"}', true))
+
+        then:
+        1 * service.arrangeItems(9, null, 'tony') >> { throw new IllegalArgumentException('itemIds is required') }
+    }
+
+    @Unroll
+    def "arrange should answer #code when the service #scenario"() {
+
+        when:
+        mvc.perform(json(asUser(put('/api/daily-work/entries/' + id + '/items/order')), '{"itemIds":[1]}'))
+            .andExpect(status().is(code))
+            .andExpect(content().json('{"error":"' + message + '"}', true))
+
+        then:
+        1 * service.arrangeItems(id, new ItemOrder(null, [1]), 'tony') >> { throw thrown }
+
+        where:
+        scenario                   | id | thrown                                                                         || code | message
+        'refuses a zero id'        | 0  | new IllegalArgumentException('invalid id')                                     || 400  | 'invalid id'
+        'refuses too many ids'     | 9  | new IllegalArgumentException('Arrange up to 500 items at a time.')             || 400  | 'Arrange up to 500 items at a time.'
+        'finds the story gone'     | 9  | new SaveRefusedException('That story is no longer in Echo. Nothing was saved.') || 409  | 'That story is no longer in Echo. Nothing was saved.'
+    }
+
+    // ---- PUT /items/{itemId}/status (Story 6936) -----------------------------------------------
+
+    def "item status should pass the status, the day and the writer and answer the story's id"() {
+
+        when:
+        mvc.perform(json(asUser(put('/api/daily-work/items/21/status')), '{"status":"done","day":"2026-12-04"}'))
+            .andExpect(status().isOk())
+            .andExpect(content().json('{"entryId":9}', true))
+
+        then:
+        1 * service.setItemStatus(21, new ItemStatus('done', getLocalDate('12/04/2026')), 'tony') >> 9
+    }
+
+    def "item status should pass a null body to the service and answer 400 when there is no body"() {
+
+        when:
+        mvc.perform(asUser(put('/api/daily-work/items/21/status')).contentType(MediaType.APPLICATION_JSON))
+            .andExpect(status().isBadRequest())
+            .andExpect(content().json('{"error":"status is open, done or skipped"}', true))
+
+        then:
+        1 * service.setItemStatus(21, null, 'tony') >> { throw new IllegalArgumentException('status is open, done or skipped') }
+    }
+
+    @Unroll
+    def "item status should answer #code when the service #scenario"() {
+
+        when:
+        mvc.perform(json(asUser(put('/api/daily-work/items/' + itemId + '/status')), '{"status":"done"}'))
+            .andExpect(status().is(code))
+            .andExpect(content().json('{"error":"' + message + '"}', true))
+
+        then:
+        1 * service.setItemStatus(itemId, new ItemStatus('done', null), 'tony') >> { throw thrown }
+
+        where:
+        scenario                 | itemId | thrown                                                                         || code | message
+        'refuses a zero id'      | 0      | new IllegalArgumentException('invalid id')                                     || 400  | 'invalid id'
+        'finds the item gone'    | 21     | new SaveRefusedException('That item is no longer in Echo. Nothing was saved.') || 409  | 'That item is no longer in Echo. Nothing was saved.'
+    }
+
+    @Unroll
+    def "item status should answer 400 and never reach the service when #scenario"() {
+
+        when:
+        mvc.perform(json(asUser(put(path)), body)).andExpect(status().isBadRequest())
+
+        then:
+        0 * service._
+
+        where:
+        scenario                  | path                                  | body
+        'the id is not a number'  | '/api/daily-work/items/abc/status'    | '{"status":"done"}'
+        'the day is not a date'   | '/api/daily-work/items/21/status'     | '{"status":"done","day":"today"}'
+        'the JSON is broken'      | '/api/daily-work/items/21/status'     | '{"status":'
+    }
+
+    // ---- DELETE /items/{itemId} (Story 6936) ---------------------------------------------------
+
+    @Unroll
+    def "delete item should pass day #day and answer ok when the item exists and the day is #scenario"() {
+
+        given:
+        MockHttpServletRequestBuilder b = asUser(delete('/api/daily-work/items/21'))
+        if (value != null) b.param('day', value)
+
+        when:
+        mvc.perform(b)
+            .andExpect(status().isOk())
+            .andExpect(content().json('{"ok":true}', true))
+
+        then:
+        1 * service.deleteItem(21, day, 'tony') >> true
+
+        where:
+        scenario      | value        || day
+        'sent'        | '2026-12-04' || LocalDate.of(2026, 12, 4)
+        'left out'    | null         || null
+    }
+
+    @Unroll
+    def "delete item should answer 404 when the item is #scenario"() {
+
+        when:
+        mvc.perform(asUser(delete('/api/daily-work/items/' + id)))
+            .andExpect(status().isNotFound())
+            .andExpect(content().json('{"error":"That checklist item is not in Echo."}', true))
+
+        then:
+        1 * service.deleteItem(id, null, 'tony') >> false
+
+        where:
+        scenario          | id
+        'already gone'    | 21
+        'id zero'         | 0
+    }
+
+    @Unroll
+    def "delete item should answer 400 and never reach the service when #scenario"() {
+
+        when:
+        mvc.perform(asUser(delete(path))).andExpect(status().isBadRequest())
+
+        then:
+        0 * service._
+
+        where:
+        scenario                  | path
+        'the id is not a number'  | '/api/daily-work/items/abc'
+        'the day is not a date'   | '/api/daily-work/items/21?day=12/04/2026'
     }
 
     // ---- helpers -------------------------------------------------------------------------------

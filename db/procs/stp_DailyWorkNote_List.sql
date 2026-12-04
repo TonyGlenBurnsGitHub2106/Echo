@@ -23,14 +23,17 @@ VERSION HISTORY
 Date        Developer    Description
 ----------  -----------  ------------------------------------------------------------
 2026-12-03  Felix        New (Story 6934).
+2026-12-04  Felix        Story 6936: DailyWorkItemID and ItemTitle.
 
 */
 
 SET NOCOUNT ON
 
 SELECT n.DailyWorkNoteID, n.DailyWorkEntryID, n.NoteDate, n.NoteText, CAST(0 AS BIT) AS NoteCut,
-       n.CreatedBy, n.CreatedDate, n.ModifiedBy, n.ModifiedDate
+       n.CreatedBy, n.CreatedDate, n.ModifiedBy, n.ModifiedDate,
+       n.DailyWorkItemID, i.ItemTitle   -- Story 6936: the checklist item a note was written on (NULL = the story's own)
 FROM   dbo.DailyWorkNote n
+LEFT JOIN dbo.DailyWorkItem i ON i.DailyWorkItemID = n.DailyWorkItemID
 WHERE  n.DailyWorkEntryID = @prmDailyWorkEntryID
 ORDER BY n.NoteDate, n.DailyWorkNoteID
 

@@ -4,6 +4,7 @@ import com.echo.DailyWorkModels.Contact;
 import com.echo.DailyWorkModels.Entry;
 import com.echo.DailyWorkModels.EntryDraft;
 import com.echo.DailyWorkModels.Filter;
+import com.echo.DailyWorkModels.Item;
 import com.echo.DailyWorkModels.Kind;
 import com.echo.DailyWorkModels.Note;
 import com.echo.DailyWorkModels.Team;
@@ -47,8 +48,28 @@ public interface DailyWorkRepository {
     /** Returns false when the entry was already gone. */
     boolean setFollowUp(int id, boolean followUp, String user);
 
-    /** Story 6935: add one dated note to a story; returns the new note's id. */
-    int addNote(int entryId, LocalDate noteDate, String text, String user);
+    /** Story 6935: add one dated note to a story; returns the new note's id. Story 6936: itemId = on a checklist item. */
+    int addNote(int entryId, LocalDate noteDate, String text, String user, Integer itemId);
+
+    // ---- Story 6936: resolve, and the story's checklist ----------------------------------------
+
+    /** Resolve (with an optional line) or reopen. False when the story is gone. */
+    boolean setResolved(int id, boolean resolved, String resolution, String user);
+
+    /** The checklist items of these stories, in order (story, SortOrder); the page builds the tree. */
+    List<Item> listItems(List<Integer> entryIds);
+
+    /** Add (id 0) or change an item; returns its id. parentId is read only for a new item. */
+    int saveItem(int id, int entryId, Integer parentId, String title, LocalDate dueDate, LocalDate day, String user);
+
+    /** Tick, untick or skip an item and everything under it; parents follow. Returns the story's id. */
+    int setItemStatus(int id, String status, LocalDate day, String user);
+
+    /** Delete an item and its sub-items; returns how many went (0 = already gone). */
+    int deleteItem(int id, LocalDate day, String user);
+
+    /** Put one level of a story's checklist in order; returns how many moved. */
+    int arrangeItems(int entryId, Integer parentId, List<Integer> itemIds, String user);
 
     /** Returns false when the entry was already gone. */
     boolean delete(int id);

@@ -2,6 +2,10 @@ package com.echo;
 
 import com.echo.DailyWorkModels.EntryDraft;
 import com.echo.DailyWorkModels.NoteDraft;
+import com.echo.DailyWorkModels.Resolve;
+import com.echo.DailyWorkModels.ItemOrder;
+import com.echo.DailyWorkModels.ItemStatus;
+import com.echo.DailyWorkModels.ItemDraft;
 import com.echo.DailyWorkModels.Filter;
 
 import org.springframework.format.annotation.DateTimeFormat;
@@ -39,6 +43,15 @@ import java.util.function.Supplier;
  *   PUT    /api/daily-work/entries/{id}   EntryDraft  -> {id}
  *   PUT    /api/daily-work/entries/{id}/follow-up {followUp}
  *   DELETE /api/daily-work/entries/{id}
+ *   POST   /api/daily-work/entries/{id}/notes {noteDate, text, itemId?}  one note (Story 6935 / 6936)
+ *   Story 6936 -- a story's checklist, and resolving it (?status=open|resolved|all on GET /entries):
+ *   PUT    /api/daily-work/entries/{id}/resolved {resolved, resolution?}
+ *   GET    /api/daily-work/items?entryIds              the checklist items of those stories
+ *   POST   /api/daily-work/entries/{id}/items {parentId?, title, dueDate?, day?}  -> {id}
+ *   PUT    /api/daily-work/entries/{id}/items/{itemId} {title, dueDate?}       -> {id}
+ *   PUT    /api/daily-work/entries/{id}/items/order {parentId?, itemIds}       -> {arranged}
+ *   PUT    /api/daily-work/items/{itemId}/status {status, day?}                -> {entryId}
+ *   DELETE /api/daily-work/items/{itemId}?day
  *
  * 400 = bad input (the message says what), 404 = no such entry, 409 = the proc refused
  * (a double tap, a contact that is gone ...; nothing was saved).
@@ -80,8 +93,9 @@ public class DailyWorkController {
             @RequestParam(name = "teamId", required = false) Integer teamId,
             @RequestParam(name = "followUp", defaultValue = "false") boolean followUp,
             @RequestParam(name = "top", defaultValue = "500") int top,
-            @RequestParam(name = "activity", defaultValue = "false") boolean activity) {
-        return answer(() -> service.search(new Filter(from, to, q, contactId, teamId, followUp, top, activity)));
+            @RequestParam(name = "activity", defaultValue = "false") boolean activity,
+            @RequestParam(name = "status", required = false) String status) {   // Story 6936: open | resolved | all
+        return answer(() -> service.search(new Filter(from, to, q, contactId, teamId, followUp, top, activity, status)));
     }
 
     /** Story 6934: the dated notes in a span of days and / or of the listed stories. */
@@ -125,6 +139,69 @@ public class DailyWorkController {
     public ResponseEntity<?> addNote(@PathVariable int id, @RequestBody(required = false) NoteDraft draft) {
         if (id <= 0) return ResponseEntity.badRequest().body(Map.of("error", "invalid id"));
         return answer(() -> Map.of("id", service.addNote(id, draft, user())));
+    }
+
+    // ---- Story 6936: resolve, and the story's checklist ----------------------------------------
+
+    /** Resolve a story (body {resolved: true, resolution: "optional line"}) or reopen it ({resolved: false}). */
+    @PutMapping("/entries/{id}/resolved")
+    public ResponseEntity<?> resolve(@PathVariable int id, @RequestBody(required = false) Resolve req) {
+        if (req == null || req.resolved() == null)
+            return ResponseEntity.badRequest().body(Map.of("error", "resolved is required"));
+        try {
+            if (!service.setResolved(id, req.resolved(), req.resolution(), user()))
+                return ResponseEntity.status(404).body(Map.of("error", "That entry is not in Echo."));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
+        } catch (SaveRefusedException ex) {
+            return ResponseEntity.status(409).body(Map.of("error", ex.getMessage()));
+        }
+        return ResponseEntity.ok(Map.of("ok", true));
+    }
+
+    /** The checklist items of the listed stories, in order; the page builds the tree from parentId. */
+    @GetMapping("/items")
+    public ResponseEntity<?> items(@RequestParam(name = "entryIds", required = false) List<Integer> entryIds) {
+        return answer(() -> service.listItems(entryIds));
+    }
+
+    /** Add a checklist item to a story (body {parentId?, title, dueDate?, day?}). */
+    @PostMapping("/entries/{id}/items")
+    public ResponseEntity<?> addItem(@PathVariable int id, @RequestBody(required = false) ItemDraft draft) {
+        if (id <= 0) return ResponseEntity.badRequest().body(Map.of("error", "invalid id"));
+        return answer(() -> Map.of("id", service.saveItem(id, 0, draft, user())));
+    }
+
+    /** Change a checklist item's title or due day (body {title, dueDate?}). */
+    @PutMapping("/entries/{id}/items/{itemId}")
+    public ResponseEntity<?> editItem(@PathVariable int id, @PathVariable int itemId, @RequestBody(required = false) ItemDraft draft) {
+        if (id <= 0 || itemId <= 0) return ResponseEntity.badRequest().body(Map.of("error", "invalid id"));
+        return answer(() -> Map.of("id", service.saveItem(id, itemId, draft, user())));
+    }
+
+    /** Put one level of a story's checklist in order (body {parentId?, itemIds}). */
+    @PutMapping("/entries/{id}/items/order")
+    public ResponseEntity<?> arrangeItems(@PathVariable int id, @RequestBody(required = false) ItemOrder order) {
+        return answer(() -> Map.of("arranged", service.arrangeItems(id, order, user())));
+    }
+
+    /** Tick, untick or skip a checklist item (body {status: done | open | skipped, day?}). */
+    @PutMapping("/items/{itemId}/status")
+    public ResponseEntity<?> itemStatus(@PathVariable int itemId, @RequestBody(required = false) ItemStatus status) {
+        return answer(() -> Map.of("entryId", service.setItemStatus(itemId, status, user())));
+    }
+
+    /** Delete a checklist item and its sub-items (?day= the page's today, for the parent that follows). */
+    @DeleteMapping("/items/{itemId}")
+    public ResponseEntity<?> deleteItem(@PathVariable int itemId,
+            @RequestParam(name = "day", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate day) {
+        try {
+            if (!service.deleteItem(itemId, day, user()))
+                return ResponseEntity.status(404).body(Map.of("error", "That checklist item is not in Echo."));
+        } catch (SaveRefusedException ex) {
+            return ResponseEntity.status(409).body(Map.of("error", ex.getMessage()));
+        }
+        return ResponseEntity.ok(Map.of("ok", true));
     }
 
     @DeleteMapping("/entries/{id}")

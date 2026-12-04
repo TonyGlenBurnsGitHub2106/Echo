@@ -60,6 +60,8 @@ Date        Developer    Description
 2026-11-25  Felix        New (Story 6852).
 2026-12-03  Felix        Story 6933: @prmTitle; a title or what I did is enough.
 2026-12-03  Felix        Story 6934: link names; @prmNoteItems, the dated notes as a set.
+2026-12-04  Felix        Story 6936: the set is the story's OWN notes; notes written on a checklist item
+                         (and the Done notes its ticks write) are left alone here.
 
 */
 
@@ -183,7 +185,8 @@ BEGIN
         RETURN
     END
     IF EXISTS (SELECT 1 FROM @notes6934 x WHERE x.NoteID IS NOT NULL
-               AND NOT EXISTS (SELECT 1 FROM dbo.DailyWorkNote n WHERE n.DailyWorkNoteID = x.NoteID AND n.DailyWorkEntryID = @id))
+               AND NOT EXISTS (SELECT 1 FROM dbo.DailyWorkNote n WHERE n.DailyWorkNoteID = x.NoteID AND n.DailyWorkEntryID = @id
+                               AND n.DailyWorkItemID IS NULL))
     BEGIN
         RAISERROR('A note on this entry is no longer in Echo. Nothing was saved.', 16, 1)
         RETURN
@@ -260,12 +263,14 @@ BEGIN TRAN
     BEGIN
         DELETE n FROM dbo.DailyWorkNote n
         WHERE  n.DailyWorkEntryID = @id
+          AND  n.DailyWorkItemID IS NULL   -- Story 6936: an item's notes are not in the form's set
           AND  NOT EXISTS (SELECT 1 FROM @notes6934 x WHERE x.NoteID = n.DailyWorkNoteID)
 
         UPDATE n SET NoteDate = x.NoteDay, NoteText = x.NoteText, ModifiedBy = @prmUser, ModifiedDate = GETDATE()
         FROM   dbo.DailyWorkNote n
         JOIN   @notes6934 x ON x.NoteID = n.DailyWorkNoteID
         WHERE  n.DailyWorkEntryID = @id
+          AND  n.DailyWorkItemID IS NULL
           AND  (n.NoteDate <> x.NoteDay OR n.NoteText COLLATE Latin1_General_BIN2 <> x.NoteText COLLATE Latin1_General_BIN2)
 
         INSERT INTO dbo.DailyWorkNote (DailyWorkEntryID, NoteDate, NoteText, CreatedBy)

@@ -19,7 +19,7 @@
     <link rel="stylesheet" href="/picasso-select.css?v=5">
     <link rel="stylesheet" href="/contacts/entity-detail.css?v=23">
     <link rel="stylesheet" href="/picasso-crumbs.css?v=2">
-    <link rel="stylesheet" href="daily-work.css?v=6">
+    <link rel="stylesheet" href="daily-work.css?v=7">
 </head>
 <body>
 <div class="dw-shell" data-testid="daily-work-page">
@@ -48,7 +48,16 @@
                     <button type="button" data-view="days" data-testid="dw-view-days" title="What I did each day: the stories started and the notes written that day">Days</button>
                 </div>
             </div>
-            <div class="dw-fld">
+            <!-- Story 6936: open stories are the work queue (every one, whatever the dates); resolved and all follow When. -->
+            <div class="dw-fld" id="dwStatusFld" data-testid="dw-status-field">
+                <label>Stories</label>
+                <div class="dw-seg" role="group" aria-label="Which stories">
+                    <button type="button" data-status="open" data-testid="dw-status-open" title="Every story not resolved yet, whatever its dates">Open</button>
+                    <button type="button" data-status="resolved" data-testid="dw-status-resolved" title="Resolved stories with work in the When span">Resolved</button>
+                    <button type="button" data-status="all" data-testid="dw-status-all" title="Every story with work in the When span">All</button>
+                </div>
+            </div>
+            <div class="dw-fld" id="dwWhenFld">
                 <label for="fldRange">When</label>
                 <select id="fldRange" data-testid="dw-range">
                     <option value="today">Today</option>
@@ -73,7 +82,7 @@
             <div class="dw-fld grow">
                 <label for="fldSearch">Search</label>
                 <input type="search" id="fldSearch" autocomplete="off" data-testid="dw-search"
-                       placeholder="Words in a title, what you did, a Jira key, a person, a team, a link">
+                       placeholder="A story number (W-142), or words in a title, a checklist item, a Jira key, a person, a team, a link">
             </div>
             <label class="dw-check"><input type="checkbox" id="chkFollowUp" data-testid="dw-follow-up-only"> Follow-ups only</label>
         </div>
@@ -193,7 +202,8 @@
                 <h2 class="dw-fold-head" data-fold="list" data-testid="dw-list-head">
                     <span id="dwListTitle">Stories</span>
                     <span class="dw-sub" id="dwCount" data-testid="dw-count"></span>
-                    <button type="button" class="dw-btn primary dw-add" id="btnAddNew" data-testid="dw-add-new">+ Add new</button>
+                    <button type="button" class="dw-btn primary dw-add" id="btnLogWork" data-testid="dw-log-work" title="Log what you did on a story, a new one or one you have">+ Log work</button>
+                    <button type="button" class="dw-btn dw-add" id="btnAddNew" data-testid="dw-add-new">+ Add new</button>
                     <button type="button" class="dw-btn dw-add" id="btnFoldAll" data-testid="dw-fold-all" title="Fold every day and story">Fold all</button>
                     <span class="dw-chev" aria-hidden="true">&#9662;</span>
                 </h2>
@@ -217,6 +227,8 @@
 <script src="/contacts/entity-detail.js?v=126"></script>
 <script src="/contacts/entity-detail-echo.js?v=2"></script>
 <script src="/picasso-crumbs.js?v=1"></script>
-<script src="daily-work.js?v=5"></script>
+<script src="daily-work-sheet.js?v=1"></script>
+<script src="daily-work-checklist.js?v=1"></script>
+<script src="daily-work.js?v=6"></script>
 </body>
 </html>

@@ -102,7 +102,7 @@ html, body { margin: 0; height: 100%; background: #F3F4F6; font-family: "Segoe U
 .dw-filter-summary { color: #CBD5E1; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
 .dw-headtools { flex: 0 0 auto; background: #fff; border-bottom: 1px solid #D9DCE3; }
 .dw-headtools.ef-tools-collapsed { display: none; }
-.dw-headtools[hidden], .ct-header button[hidden] { display: none; }
+.dw-headtools[hidden], .ct-header button[hidden], .dw-fld[hidden] { display: none; }   /* Story 6936: .dw-fld[hidden] */
 .dw-headtools-in { max-width: 1440px; margin: 0 auto; padding: 10px 12px 0; box-sizing: border-box;
                    display: flex; flex-wrap: wrap; gap: 0 12px; align-items: flex-end; }
 .dw-headtools-in .dw-fld { flex: 0 1 auto; }
@@ -193,4 +193,72 @@ html, body { margin: 0; height: 100%; background: #F3F4F6; font-family: "Segoe U
 @media (max-width: 520px) {
     .dw-fm-bg { padding: 0; align-items: stretch; }
     .dw-fm { width: 100%; max-height: none; height: 100%; border-radius: 0; }
+}
+
+/* Story 6936: story numbers, resolved and ready marks, and the checklist (items with sub-items). */
+.dw-num { flex: 0 0 auto; font-size: 11.5px; font-weight: 700; color: #4B5563; background: #F3F4F6; border-radius: 4px; padding: 1px 6px; }
+.dw-resolved-mark { flex: 0 0 auto; color: #1E7B34; font-weight: 800; }
+.dw-entry.resolved > .dw-entry-head .dw-title { color: #4B5563; font-weight: 500; }
+.dw-entry.resolved { border-left: 3px solid #1E7B34; }
+.dw-ready { flex: 0 0 auto; font-size: 11px; font-weight: 700; color: #1E7B34; background: #E6F4EA; border: 1px solid #A7D7B4; border-radius: 10px; padding: 1px 8px; }
+.dw-progress { flex: 0 0 auto; font-size: 11px; color: #374151; background: #F3F4F6; border: 1px solid #E5E7EB; border-radius: 10px; padding: 1px 8px; }
+.dw-resolution { margin: 4px 0 6px; color: #1E7B34; font-size: 13px; font-weight: 600; }
+.dw-acts a.ready { font-weight: 700; color: #1E7B34; }
+.dw-ttext.done { color: #1E7B34; }
+.dw-ton { font-weight: 650; color: #374151; }
+
+.dw-cl { margin: 8px 0 10px; border: 1px solid #E5E7EB; border-radius: 6px; background: #FBFBFC; }
+.dw-cl-head { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid #EEF0F3; }
+.dw-cl-name { font-weight: 700; font-size: 13px; }
+.dw-cl-btn { padding: 3px 9px; font-size: 12.5px; }
+.dw-cl-btn.on { background: #1F4E8C; border-color: #1F4E8C; color: #fff; }
+.dw-cl > .dw-ci-kids { padding: 4px 6px 6px; }
+.dw-ci-kids .dw-ci-kids { margin-left: 22px; border-left: 1px dotted #D1D5DB; padding-left: 4px; }
+.dw-ci.is-folded > .dw-ci-kids { display: none; }
+.dw-ci-row { display: flex; align-items: center; gap: 6px; padding: 3px 2px; border-radius: 4px; min-height: 30px; }
+.dw-ci-row:hover { background: #F1F4F8; }
+.dw-ci-chev { flex: 0 0 18px; width: 18px; height: 22px; border: 0; background: transparent; color: #6B7280; cursor: pointer; padding: 0; font-size: 11px; }
+.dw-ci-chev.none { display: inline-block; }
+.dw-ci.is-folded > .dw-ci-row .dw-ci-chev { transform: rotate(-90deg); }
+.dw-tick { flex: 0 0 22px; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #9CA3AF; background: #fff; color: #fff;
+           font-size: 13px; font-weight: 800; line-height: 1; padding: 0; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.dw-tick.done { background: #1E7B34; border-color: #1E7B34; }
+.dw-tick.skipped { background: #E5E7EB; border-color: #9CA3AF; color: #4B5563; }
+.dw-ci-title { flex: 1 1 auto; min-width: 0; color: #111827; cursor: pointer; font-size: 13.5px; overflow-wrap: anywhere; text-decoration: none; }
+.dw-ci-title:hover { text-decoration: underline; }
+.dw-ci.done > .dw-ci-row .dw-ci-title, .dw-ci.skipped > .dw-ci-row .dw-ci-title { color: #6B7280; }
+.dw-ci-count { flex: 0 0 auto; font-size: 11px; color: #4B5563; background: #F3F4F6; border-radius: 9px; padding: 0 7px; }
+.dw-ci-due { flex: 0 0 auto; font-size: 11px; color: #374151; }
+.dw-ci-due.late { color: #B42318; font-weight: 700; }
+.dw-ci-notes { flex: 0 0 auto; font-size: 11px; color: #4B5563; }
+.dw-ci-sub { flex: 0 0 26px; width: 26px; height: 24px; border: 1px solid #D1D5DB; border-radius: 4px; background: #fff; color: #1F4E8C;
+             font-weight: 800; cursor: pointer; padding: 0; }
+.dw-grip { display: none; flex: 0 0 auto; color: #9CA3AF; cursor: grab; letter-spacing: -3px; padding: 0 4px; touch-action: none; user-select: none; }
+.dw-cl.arranging .dw-grip { display: inline-block; }
+.dw-cl.arranging .dw-ci-sub, .dw-cl.arranging .dw-tick { pointer-events: none; opacity: .45; }
+.dw-cl.arranging .dw-ci-kids .dw-ci-kids { display: block; }
+.dw-ci.dragging > .dw-ci-row { background: #E0E7FF; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+
+/* The sepia sheet's extra fields (daily-work-sheet.js). */
+.dw-nm-input { display: block; width: 100%; box-sizing: border-box; margin: 0 0 12px; padding: 8px 10px; font: inherit; font-size: 15px;
+               border: 1px solid #d8c9a6; border-radius: 4px; background: #fffaf0; color: #3b3323; }
+.dw-nm-text.small { min-height: 70px; }
+.dw-nm-hint { margin: 0 0 10px; padding: 8px 10px; border-radius: 4px; background: #f3ead6; color: #6f4e1f; font-size: 14px; }
+.dw-it-notes { margin-top: 4px; font-size: 14px; }
+.dw-it-note { padding: 5px 0; border-bottom: 1px dotted #d8c9a6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.dw-sh-extra { display: inline-flex; gap: 8px; }
+.dw-nm-actions .dw-spacer { flex: 1 1 auto; }
+.dw-sh-fields .ps-select { margin-bottom: 12px; }
+.dw-ci-title { min-width: 7em; }
+@media (max-width: 620px) {
+    /* Story 6936: on a phone the card's actions go under its body, so the checklist has the width. */
+    .dw-entry-body { flex-direction: column; padding-left: 12px; }
+    .dw-acts { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 6px 14px; }
+    .dw-ci-row { flex-wrap: wrap; }
+    .dw-ci-kids .dw-ci-kids { margin-left: 12px; }
+    .dw-cl-head { flex-wrap: wrap; }
+}
+@media (max-width: 620px) {
+    .dw-card > h2 { flex-wrap: wrap; row-gap: 6px; }
+    .dw-card > h2 .dw-add { white-space: nowrap; padding: 6px 10px; font-size: 13px; }
 }
