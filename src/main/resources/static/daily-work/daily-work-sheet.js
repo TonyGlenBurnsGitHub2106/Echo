@@ -25,8 +25,9 @@
     function q(sel) { return mEl.querySelector(sel); }
 
     function snapshot() {
-        return Array.prototype.map.call(mEl.querySelectorAll('.dw-sh-fields input, .dw-sh-fields textarea, .dw-sh-fields select'),
-            function (f) { return f.type === 'checkbox' ? String(f.checked) : f.value; }).join('\u0001');
+        // Story 6959: the formatting toolbar's own boxes (link address, font, size) are not something "typed".
+        return Array.prototype.filter.call(mEl.querySelectorAll('.dw-sh-fields input, .dw-sh-fields textarea, .dw-sh-fields select'),
+            function (f) { return !f.closest('.dwf-bar'); }).map(function (f) { return f.type === 'checkbox' ? String(f.checked) : f.value; }).join('\u0001');
     }
 
     function build() {
@@ -117,10 +118,13 @@
         q('[data-sh="save"]').textContent = mOpts.saveLabel || 'Save';
         warn('');
         mEl.classList.add('open');
+        // Story 6959: the note boxes become what-you-see editors now, before onOpen sets their focus.
+        if (window.DWFormat) window.DWFormat.enhance(q('.dw-sh-fields'));
         if (mOpts.onOpen) mOpts.onOpen(mEl);
         mStart = snapshot();
         if (!mOpts.onOpen) {
-            var first = mEl.querySelector('.dw-sh-fields input, .dw-sh-fields textarea');
+            var first = Array.prototype.filter.call(mEl.querySelectorAll('.dw-sh-fields input, .dw-sh-fields textarea'),
+                function (f) { return !f.closest('.dwf-bar'); })[0];   // Story 6959: never the toolbar's own boxes
             if (first) first.focus();
         }
     }

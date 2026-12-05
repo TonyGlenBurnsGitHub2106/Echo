@@ -308,6 +308,12 @@ public class DailyWorkService {
         return get(id).map(e -> DailyWorkReaderDoc.markdown(e, itemId -> getItem(itemId).map(Item::detail).orElse(null)));
     }
 
+    /** Story 6959: one note of the story, whole, for the Reader. Empty when the story or the note is not there. */
+    public Optional<String> readerNoteMarkdown(int id, int noteId) {
+        return get(id).flatMap(e -> (e.noteItems() == null ? List.<Note>of() : e.noteItems()).stream()
+            .filter(n -> n.id() == noteId).findFirst().map(n -> DailyWorkReaderDoc.noteMarkdown(e, n)));
+    }
+
     /** Story 6949: one item, whole. */
     public Optional<Item> getItem(int itemId) {
         return itemId <= 0 ? Optional.empty() : repo.getItem(itemId);

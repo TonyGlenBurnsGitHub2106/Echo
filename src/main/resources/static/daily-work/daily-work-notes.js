@@ -172,10 +172,30 @@
 
     function toolsHtml(n) {
         return '<span class="dw-note-tools">' +
+            // Story 6959: read just this note in the Reader
+            (n.entryId ? '<button type="button" class="dw-note-tool" data-note-read="' + n.id + '" data-note-entry="' + n.entryId +
+                '" data-note-title="' + esc(labelOf(n)) + '" title="Read this note in the Reader" aria-label="Read this note in the Reader" data-testid="dw-note-read">&#128214;</button>' : '') +
             '<button type="button" class="dw-note-tool" data-note-edit="' + n.id + '" title="Edit this note" aria-label="Edit this note" data-testid="dw-note-edit">&#9998;</button>' +
             '<button type="button" class="dw-note-tool" data-note-delete="' + n.id + '" title="Delete this note" aria-label="Delete this note" data-testid="dw-note-delete">&#10005;</button>' +
         '</span>';
     }
+
+    /**
+     * Story 6959 (Tony: "I should also be able to read single note in the reader."): one note, in the Reader, in a
+     * new tab. Its own key, so its place and highlights are its own, apart from the whole story's.
+     */
+    function read(entryId, noteId, title) {
+        window.open('/reader/reader.html?src=' + encodeURIComponent('/api/daily-work/entries/' + entryId + '/reader?noteId=' + noteId) +
+            '&type=md&md=full&key=' + encodeURIComponent('dwnote:' + noteId) + '&title=' + encodeURIComponent('W-' + entryId + ' ' + (title || 'Note')), '_blank');
+    }
+    // One listener for every page: the Read button sits in a note's tools wherever the note shows.
+    document.addEventListener('click', function (e) {
+        var b = e.target.closest ? e.target.closest('[data-note-read]') : null;
+        if (!b) return;
+        e.preventDefault();
+        e.stopPropagation();
+        read(+b.getAttribute('data-note-entry'), +b.getAttribute('data-note-read'), b.getAttribute('data-note-title'));
+    }, true);
 
     window.DWNotes = { edit: edit, remove: remove, toolsHtml: toolsHtml, labelOf: labelOf, foldHtml: foldHtml, wireFolds: wireFolds,
                        toggle: toggle, setAll: setAll, viewHtml: viewHtml, printHtml: printHtml, labelFieldHtml: labelFieldHtml };

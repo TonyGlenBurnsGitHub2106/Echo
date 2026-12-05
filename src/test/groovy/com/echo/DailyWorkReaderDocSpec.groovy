@@ -132,6 +132,16 @@ class DailyWorkReaderDocSpec extends Specification {
         md.endsWith('Fixed the export\n')
     }
 
+    def "one note reads on its own under its day and label, with its story and item"() {
+        given:
+        def n = note(7, LocalDate.of(2026, 12, 4), '- one\n- **two**', 1, 'First', 'Kickoff')
+
+        expect:
+        DailyWorkReaderDoc.noteMarkdown(story(), n) == '# 12/04/2026: Kickoff\n\n*W-142: Claims export, on First*\n\n- one\n- **two**\n'
+        DailyWorkReaderDoc.noteTitle(story(), n) == 'W-142 Kickoff'
+        DailyWorkReaderDoc.noteTitle(story(), note(8, LocalDate.of(2026, 12, 5), 'x')) == 'W-142 note of 12/05/2026'
+    }
+
     def "the old story notes field is kept when it has words"() {
         expect:
         DailyWorkReaderDoc.markdown(story(notes: 'Old style notes'), null).contains('## Story notes\n\nOld style notes')

@@ -121,7 +121,7 @@
     leading: "1.62",    // reflowed line spacing
     measure: "44",      // reflowed column width, in rem
     keepAwake: true,    // hold the screen on while a document is open
-    theme: "light",     // page colour -- light / sepia / dark
+    theme: "sepia",     // page colour -- light / sepia / dark (Echo: sepia by default, Story 6959)
     pdfDoc: null,
     pdfMode: WANT_READER_VIEW ? "reader" : "fidelity",
     renderToken: 0,
@@ -595,7 +595,7 @@
   }
 
   function setTheme(theme, btn) {
-    state.theme = THEMES.indexOf(theme) >= 0 ? theme : "light";
+    state.theme = THEMES.indexOf(theme) >= 0 ? theme : "sepia";
     saveTypePreferences();
     document.body.className = "theme-" + state.theme + " ql-no-pin";
     activate(btn);
@@ -672,8 +672,15 @@
     state.leading = pref(TYPE_KEYS.leading) || "1.62";
     state.measure = pref(TYPE_KEYS.measure) || "44";
     state.keepAwake = pref(TYPE_KEYS.awake) !== "0";
+    // Story 6959 (Echo, Tony 2026-12-05: "anything that goes to the reader in echo should default to sepia
+    // instead of light"). Sepia is the default. A "light" saved before this change was only ever the old default
+    // being stored along with another setting, so it is read once as no choice; a choice made after that sticks.
     var savedTheme = pref(TYPE_KEYS.theme);
-    state.theme = THEMES.indexOf(savedTheme) >= 0 ? savedTheme : "light";
+    if (pref("leoReaderThemeV") !== "2") {
+      if (savedTheme === "light") savedTheme = "";
+      setPref("leoReaderThemeV", "2");
+    }
+    state.theme = THEMES.indexOf(savedTheme) >= 0 ? savedTheme : "sepia";
   }
 
   function saveTypePreferences() {

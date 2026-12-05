@@ -156,6 +156,29 @@ class DailyWorkControllerSpec extends EchoWebSpec {
             .andExpect(jsonPath('$.error').value('That story is not in Echo.'))
     }
 
+    def "reader should answer one note as markdown when noteId names a note of the story (Story 6959)"() {
+
+        given:
+        service.readerNoteMarkdown(3, 7) >> Optional.of('# 12/04/2026\n')
+
+        expect:
+        mvc.perform(asUser(get('/api/daily-work/entries/3/reader').param('noteId', '7')))
+            .andExpect(status().isOk())
+            .andExpect(content().contentTypeCompatibleWith('text/markdown'))
+            .andExpect(content().string('# 12/04/2026\n'))
+    }
+
+    def "reader should answer 404 when the note is not on the story (Story 6959)"() {
+
+        given:
+        service.readerNoteMarkdown(3, 99) >> Optional.empty()
+
+        expect:
+        mvc.perform(asUser(get('/api/daily-work/entries/3/reader').param('noteId', '99')))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath('$.error').value('That note is not on the story.'))
+    }
+
     // ---- lookups -------------------------------------------------------------------------------
 
     def "lookups should answer the teams, contacts and kinds when they exist"() {

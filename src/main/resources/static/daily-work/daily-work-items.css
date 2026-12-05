@@ -162,3 +162,19 @@ a.dw-title:hover { text-decoration: underline; }
 .dwf-btn:hover { background: #f3e9d4; }
 .dwf-btn:active { background: #eadcbf; }
 .dw-note-main .dwf-bar { margin-top: 0; }
+/* Story 6959: the note box shows the formatting as you type (daily-work-format.js keeps the marks in the hidden box) */
+.dwf-rich { overflow-y: auto; max-height: 60vh; cursor: text; outline: none; word-break: break-word; }
+.dwf-rich:focus { box-shadow: 0 0 0 2px rgba(37, 99, 235, .25); }
+.dwf-rich:empty::before { content: attr(data-placeholder); color: #9CA3AF; pointer-events: none; }
+.dw-note-rich { display: block; width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid #d8c9a6;
+                border-radius: 6px; background: #fffdf8; font-size: 14px; }
+.dwf-btn.on { background: #eadcbf; border-color: #b9a47c; }
+.dwf-linkrow, .dwf-lookrow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; width: 100%; margin-top: 2px; }
+.dwf-linkrow[hidden], .dwf-lookrow[hidden] { display: none; }
+.dwf-linkurl { flex: 1 1 220px; min-width: 0; height: 30px; padding: 0 8px; border: 1px solid #d8c9a6; border-radius: 6px; font-size: 14px; }
+.dwf-lookrow > * { flex: 0 1 220px; min-width: 150px; width: auto; margin: 0; }
+/* Story 6958 comment: the remembered font and size of note text (the Aa button) */
+html.dwf-has-font .dwf-rich, html.dwf-has-font textarea[data-dwf], html.dwf-has-font .sl-md { font-family: var(--dwf-font); }
+html.dwf-has-size .dwf-rich, html.dwf-has-size textarea[data-dwf], html.dwf-has-size .sl-md { font-size: var(--dwf-size); }
+.dw-fld .dwf-rich { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid #C9CDD6; border-radius: 4px;
+                    background: #fff; color: #111827; font-size: 15px; }

@@ -97,6 +97,26 @@ public final class DailyWorkReaderDoc {
         return md.toString().replaceAll("\n{3,}", "\n\n").trim() + "\n";
     }
 
+    /**
+     * Story 6959 (Tony, 2026-12-05: "I like that I can read all notes, but I should also be able to read single note
+     * in the reader."): one note on its own, under its day and label, with the story it belongs to.
+     */
+    public static String noteMarkdown(Entry e, Note n) {
+        StringBuilder md = new StringBuilder();
+        md.append("# ").append(n.noteDate() == null ? "Undated note" : day(n.noteDate()));
+        if (notBlank(n.label())) md.append(": ").append(escape(n.label().trim()));
+        md.append("\n\n*").append(e.number()).append(": ").append(escape(titleText(e)));
+        if (n.itemId() != null) md.append(", on ").append(escape(notBlank(n.itemTitle()) ? n.itemTitle() : "an item"));
+        md.append("*\n\n").append(n.text() == null ? "" : n.text().trim()).append("\n");
+        return md.toString();
+    }
+
+    /** The Reader's title for one note: its label, else its day, with the story number. */
+    public static String noteTitle(Entry e, Note n) {
+        return e.number() + " " + (notBlank(n.label()) ? n.label().trim()
+            : "note of " + (n.noteDate() == null ? "no day" : day(n.noteDate())));
+    }
+
     private static void checklist(StringBuilder md, List<Item> all, Integer parentId, int depth,
                                   Function<Integer, String> fullDetail) {
         List<Item> kids = all.stream()

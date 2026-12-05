@@ -685,6 +685,13 @@ they run code when tapped.
 detail or What I did has a small toolbar over it: **B** (bold), **I** (italic), bullets, a numbered list,
 outdent, indent and a link. Select some words first to format just those.
 
+- **You see the effect, not the marks** (since 12/05/2026, Story 6959). Bold looks bold and bullets look like
+  bullets while you type. Echo still saves the note as plain text with marks underneath, so search, print and
+  reports work as before. The **&lt;/&gt;** button shows those marks for a fix by hand. Tap it again to go back.
+- **Link** asks for the web address in a small box under the toolbar. Select words first to make them the link.
+- **Font and size** (the **Aa** button). Pick a font and a size for note text in Daily Work: the boxes you write
+  in and every note, detail and What I did on the page. Echo remembers your choice, on every computer and phone.
+
 - **Enter** on a bullet or numbered line starts the next one. Enter on an empty bullet ends the list.
 - **Tab** on a bullet moves it in one level, **Shift+Tab** moves it back out. Indent on a plain line makes
   it a bullet.
@@ -699,6 +706,12 @@ outdent, indent and a link. Select some words first to format just those.
 in a new tab with the whole story as one document: its details, What I did, the checklist with each item's
 detail, every note by day, and the links. **Listen** reads it aloud, highlights and notes work as they do on
 a file, and the Reader remembers where you stopped.
+
+**Read one note** (since 12/05/2026, Story 6959). Every note has a book button beside its pencil and x. It opens
+just that note in the Reader, with its own place and highlights.
+
+**The Reader opens in Sepia** (since 12/05/2026, Story 6959), for files and stories alike. Light and Dark are
+still there in its settings, and a choice you make there is remembered on that device.
 
 **Daily Work reports** (the Reports tab, Story 6947). Pick a report, fill in what it asks, and tap **Show it
 here** to read it in the tab, or **Print** for the Print menu (print it, display it as a PDF, put it on

@@ -128,7 +128,14 @@ public class DailyWorkController {
      * Reader's Read button: /reader/reader.html?src=/api/daily-work/entries/{id}/reader&amp;type=md&amp;md=full.
      */
     @GetMapping("/entries/{id}/reader")
-    public ResponseEntity<?> reader(@PathVariable int id) {
+    public ResponseEntity<?> reader(@PathVariable int id,
+                                    @RequestParam(name = "noteId", required = false) Integer noteId) {   // Story 6959: one note
+        if (noteId != null) {
+            return service.readerNoteMarkdown(id, noteId).<ResponseEntity<?>>map(md -> ResponseEntity.ok()
+                    .contentType(new org.springframework.http.MediaType("text", "markdown", java.nio.charset.StandardCharsets.UTF_8))
+                    .body(md))
+                .orElseGet(() -> ResponseEntity.status(404).body(Map.of("error", "That note is not on the story.")));
+        }
         return service.readerMarkdown(id).<ResponseEntity<?>>map(md -> ResponseEntity.ok()
                 .contentType(new org.springframework.http.MediaType("text", "markdown", java.nio.charset.StandardCharsets.UTF_8))
                 .body(md))

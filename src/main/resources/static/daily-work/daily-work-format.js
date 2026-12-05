@@ -504,35 +504,296 @@
         { key: 'italic', html: '<i>I</i>', title: 'Italic (Ctrl+I)' },
         { key: 'ul', html: '&#8226;&#8226;', title: 'Bullets (Ctrl+Shift+8)' },
         { key: 'ol', html: '1.', title: 'Numbered list (Ctrl+Shift+7)' },
-        { key: 'outdent', html: '&#8676;', title: 'Outdent (Shift+Tab on a list line)' },
-        { key: 'indent', html: '&#8677;', title: 'Indent (Tab on a list line; a plain line becomes a bullet)' },
-        { key: 'link', html: '&#128279;', title: 'Link (Ctrl+K)' }
+        { key: 'outdent', html: '&#8676;', title: 'Outdent (Shift+Tab on a bullet)' },
+        { key: 'indent', html: '&#8677;', title: 'Indent (Tab on a bullet; a plain line becomes a bullet)' },
+        { key: 'link', html: '&#128279;', title: 'Link (Ctrl+K)' },
+        { key: 'look', html: 'Aa', title: 'Font and size (remembered)', cls: ' dwf-look' },
+        { key: 'raw', html: '&lt;/&gt;', title: 'Show the marks (the text exactly as it is saved)', cls: ' dwf-raw' }
     ];
+
+    // ---- Story 6958 (Tony, 2026-12-05 comment): "I also want the ability to change and "remember" font type
+    // and size." The Aa button picks the font and the size of note text in Daily Work: the boxes you write in and
+    // every formatted note, detail and What I did on the page. Remembered for the person in Echo's database
+    // (PicassoViewState), so the PC and the phone agree.
+
+    var LOOK_FONT = 'echo.dw.noteFont', LOOK_SIZE = 'echo.dw.noteSize';
+    var FONTS = [
+        { v: '', label: 'Normal font' },
+        { v: 'Arial, Helvetica, sans-serif', label: 'Arial' },
+        { v: 'Calibri, Carlito, sans-serif', label: 'Calibri' },
+        { v: 'Cambria, Caladea, Georgia, serif', label: 'Cambria' },
+        { v: 'Consolas, Menlo, monospace', label: 'Consolas' },
+        { v: 'Georgia, serif', label: 'Georgia' },
+        { v: '"Segoe UI", Roboto, sans-serif', label: 'Segoe UI' },
+        { v: '"Times New Roman", Times, serif', label: 'Times New Roman' },
+        { v: 'Verdana, Geneva, sans-serif', label: 'Verdana' }
+    ];
+    var SIZES = ['', '12', '13', '14', '15', '16', '18', '20', '22', '24'];
+
+    function vsGet(k) { try { return (window.PicassoViewState && window.PicassoViewState.get(k)) || ''; } catch (e) { return ''; } }
+    function vsSet(k, v) { try { if (window.PicassoViewState) window.PicassoViewState.set(k, v); } catch (e) { /* next time */ } }
+
+    function lookFont() { var f = vsGet(LOOK_FONT); return FONTS.some(function (x) { return x.v === f; }) ? f : ''; }
+    function lookSize() { var s = vsGet(LOOK_SIZE); return SIZES.indexOf(s) >= 0 ? s : ''; }
+
+    /** Put the remembered font and size on the page (two variables on the page root, used by daily-work-items.css). */
+    function applyLook() {
+        var root = document.documentElement, f = lookFont(), s = lookSize();
+        if (f) root.style.setProperty('--dwf-font', f); else root.style.removeProperty('--dwf-font');
+        if (s) root.style.setProperty('--dwf-size', s + 'px'); else root.style.removeProperty('--dwf-size');
+        root.classList.toggle('dwf-has-font', !!f);
+        root.classList.toggle('dwf-has-size', !!s);
+    }
+
+    function setLook(font, size) {
+        if (font != null) vsSet(LOOK_FONT, font);
+        if (size != null) vsSet(LOOK_SIZE, size);
+        applyLook();
+    }
+
+    function lookRowHtml() {
+        return '<div class="dwf-lookrow" hidden data-testid="dwf-lookrow">' +
+            '<select class="dwf-font" aria-label="Font" data-testid="dwf-font">' +
+                FONTS.map(function (f) { return '<option value="' + esc(f.v || 'normal') + '">' + esc(f.label) + '</option>'; }).join('') +
+            '</select>' +
+            '<select class="dwf-size" aria-label="Size" data-testid="dwf-size">' +
+                SIZES.map(function (s) { return '<option value="' + (s || 'normal') + '">' + (s ? 'Size ' + s : 'Normal size') + '</option>'; }).join('') +
+            '</select>' +
+        '</div>';
+    }
+
+    // ---- Story 6959: edit what you see --------------------------------------------------------------
+    //
+    // Tony (2026-12-05): "those are codes I don't want see. Instead, ideally, I just want to see the text I am
+    // editing as its effect, so bold. Under the hood, the codes would save."
+    //
+    // Each note box becomes an editable area showing the formatting (bold looks bold, bullets are bullets). The
+    // TEXTAREA stays in the page, hidden, and always holds the marked text: every edit is turned back into marks
+    // (htmlToMarkdown) and written there, so every page that reads box.value, the sheets' "anything typed?" check
+    // and the save calls work unchanged. A page that SETS box.value (opening a sheet, clearing a box) redraws the
+    // editable area, because the box's value property is wrapped for that one box. The </> button shows the marks
+    // themselves in the old plain box, for the rare fix by hand; tap it again to go back.
+
+    var VALUE = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
+
+    function rawValue(ta) { return VALUE.get.call(ta); }
+
+    /** The marked text the editable area stands for. */
+    function richToMarks(div) {
+        var md = htmlToMarkdown(div.innerHTML);
+        return md;
+    }
+
+    function inside(node, tag, stop) {
+        for (var n = node; n && n !== stop; n = n.parentNode) if (n.nodeType === 1 && n.tagName === tag) return n;
+        return null;
+    }
+
+    function selectionIn(div) {
+        var s = window.getSelection();
+        return s && s.rangeCount && div.contains(s.anchorNode) ? s : null;
+    }
+
+    function exec(cmd, arg) {
+        try { return document.execCommand(cmd, false, arg == null ? null : arg); } catch (e) { return false; }
+    }
 
     function attach(ta) {
         if (!ta || ta.tagName !== 'TEXTAREA' || ta.getAttribute('data-dwf') || !ta.parentNode) return;
         ta.setAttribute('data-dwf', '1');
+        var raw = false, syncing = false, savedRange = null;
+
         var bar = document.createElement('div');
         bar.className = 'dwf-bar';
         bar.setAttribute('role', 'toolbar');
         bar.setAttribute('aria-label', 'Formatting');
         bar.setAttribute('data-testid', 'dwf-bar');
         bar.innerHTML = BUTTONS.map(function (b) {
-            return '<button type="button" class="dwf-btn" tabindex="-1" data-dwf-act="' + b.key + '" title="' + b.title +
+            return '<button type="button" class="dwf-btn' + (b.cls || '') + '" tabindex="-1" data-dwf-act="' + b.key + '" title="' + b.title +
                 '" aria-label="' + b.title + '" data-testid="dwf-' + b.key + '">' + b.html + '</button>';
-        }).join('');
+        }).join('') +
+            '<div class="dwf-linkrow" hidden data-testid="dwf-linkrow">' +
+                '<input type="text" class="dwf-linkurl" placeholder="Web address (https://...)" autocomplete="off" data-testid="dwf-link-url" data-voice-skip="true">' +
+                '<button type="button" class="dwf-btn" data-dwf-link="add" data-testid="dwf-link-add">Add</button>' +
+                '<button type="button" class="dwf-btn" data-dwf-link="cancel" data-testid="dwf-link-cancel">Cancel</button>' +
+            '</div>' + lookRowHtml();
         ta.parentNode.insertBefore(bar, ta);
-        // mousedown keeps the selection in the box; the click does the work (a finger fires both).
-        bar.addEventListener('mousedown', function (e) { if (e.target.closest('.dwf-btn')) e.preventDefault(); });
+
+        var div = document.createElement('div');
+        div.className = String(ta.className || '').replace(/\bdw-note-text\b/, 'dw-note-rich') + ' dwf-rich sl-md';
+        div.contentEditable = 'true';
+        div.setAttribute('role', 'textbox');
+        div.setAttribute('aria-multiline', 'true');
+        div.setAttribute('data-testid', 'dwf-rich');
+        if (ta.id) div.setAttribute('data-for', ta.id);
+        if (ta.placeholder) div.setAttribute('data-placeholder', ta.placeholder);
+        var testid = ta.getAttribute('data-testid'); if (testid) div.setAttribute('data-testid', testid + '-rich');
+        div.style.minHeight = Math.max(2, ta.rows || 3) * 1.6 + 'em';
+        ta.parentNode.insertBefore(div, ta.nextSibling);
+        ta.style.display = 'none';
+
+        function render() {
+            var v = rawValue(ta);
+            div.innerHTML = v && v.trim() ? md(v) : '';
+        }
+        function caretToEnd() {
+            try {
+                div.focus();
+                var r = document.createRange(); r.selectNodeContents(div); r.collapse(false);
+                var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+            } catch (e) { /* fine */ }
+        }
+        /** The editable area changed: write its marks into the box, as typing into the box would. */
+        function sync() {
+            if (!div.textContent.trim() && !div.querySelector('li, img, table')) div.innerHTML = '';
+            syncing = true;
+            VALUE.set.call(ta, richToMarks(div));
+            syncing = false;
+            try { ta.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) { /* old browser */ }
+        }
+
+        // A page that sets the box's value redraws the editable area.
+        Object.defineProperty(ta, 'value', {
+            configurable: true,
+            get: function () { return rawValue(ta); },
+            set: function (v) { VALUE.set.call(ta, v); if (!syncing && !raw) render(); }
+        });
+        var nativeFocus = ta.focus;
+        ta.focus = function () { if (raw) nativeFocus.apply(ta, arguments); else caretToEnd(); };
+        ta.addEventListener('focus', function () { if (!raw) caretToEnd(); });   // a tap on the box's label
+
+        render();
+        if (document.activeElement === ta) caretToEnd();   // the sheet focused the box before it was found
+
+        try { exec('styleWithCSS', false); exec('defaultParagraphSeparator', 'p'); } catch (e) { /* fine */ }
+        div.addEventListener('input', sync);
+
+        function setRaw(on) {
+            raw = on;
+            ta.style.display = on ? '' : 'none';
+            div.style.display = on ? 'none' : '';
+            Array.prototype.forEach.call(bar.querySelectorAll('.dwf-btn[data-dwf-act]'), function (b) {
+                var k = b.getAttribute('data-dwf-act');
+                if (k === 'raw') b.classList.toggle('on', on);
+            });
+            if (on) { nativeFocus.call(ta); }
+            else { render(); caretToEnd(); }
+        }
+
+        function inList() {
+            var s = selectionIn(div);
+            return !!(s && inside(s.anchorNode, 'LI', div));
+        }
+
+        function openLink() {
+            var s = selectionIn(div);
+            savedRange = s ? s.getRangeAt(0).cloneRange() : null;
+            var text = s ? String(s.toString()).trim() : '';
+            if (isUrl(text)) { exec('createLink', text); sync(); return; }
+            var row = bar.querySelector('.dwf-linkrow');
+            row.hidden = false;
+            var inp = row.querySelector('.dwf-linkurl'); inp.value = ''; inp.focus();
+        }
+        function addLink() {
+            var row = bar.querySelector('.dwf-linkrow'), inp = row.querySelector('.dwf-linkurl');
+            var url = String(inp.value || '').trim();
+            row.hidden = true;
+            if (!url) { caretToEnd(); return; }
+            if (!/^(https?:|mailto:)/i.test(url)) url = 'https://' + url.replace(/^\/+/, '');
+            div.focus();
+            var s = window.getSelection();
+            if (savedRange) { s.removeAllRanges(); s.addRange(savedRange); } else caretToEnd();
+            if (s.rangeCount && !s.getRangeAt(0).collapsed) exec('createLink', url);
+            else exec('insertHTML', '<a href="' + esc(url) + '">' + esc(url) + '</a>&#160;');
+            savedRange = null;
+            sync();
+        }
+
+        function toggleLook() {
+            var row = bar.querySelector('.dwf-lookrow');
+            row.hidden = !row.hidden;
+            bar.querySelector('.dwf-look').classList.toggle('on', !row.hidden);
+            if (row.hidden) return;
+            var f = row.querySelector('.dwf-font'), z = row.querySelector('.dwf-size');
+            f.value = lookFont() || 'normal'; z.value = lookSize() || 'normal';   // a Picasso list shows an empty value as Select
+            if (window.PicassoSelect && window.PicassoSelect.refresh) { window.PicassoSelect.refresh(f); window.PicassoSelect.refresh(z); }
+        }
+        bar.querySelector('.dwf-font').addEventListener('change', function (e) { setLook(e.target.value === 'normal' ? '' : e.target.value, null); });
+        bar.querySelector('.dwf-size').addEventListener('change', function (e) { setLook(null, e.target.value === 'normal' ? '' : e.target.value); });
+
+        function richAct(key) {
+            if (key === 'raw') { setRaw(!raw); return; }
+            if (key === 'look') { toggleLook(); return; }
+            if (raw) { act(ta, key); return; }
+            if (!selectionIn(div)) caretToEnd();
+            switch (key) {
+                case 'bold': exec('bold'); break;
+                case 'italic': exec('italic'); break;
+                case 'ul': exec('insertUnorderedList'); break;
+                case 'ol': exec('insertOrderedList'); break;
+                case 'indent': if (inList()) exec('indent'); else exec('insertUnorderedList'); break;
+                case 'outdent': if (inList()) exec('outdent'); break;
+                case 'link': openLink(); return;
+            }
+            sync();
+        }
+
+        // mousedown keeps the selection in the area; the click does the work (a finger fires both).
+        bar.addEventListener('mousedown', function (e) {
+            if (e.target.closest('.dwf-btn') && !e.target.closest('.dwf-linkrow')) e.preventDefault();
+        });
         bar.addEventListener('click', function (e) {
-            var b = e.target.closest('.dwf-btn'); if (!b || ta.readOnly || ta.disabled) return;
+            var l = e.target.closest('[data-dwf-link]');
+            if (l) {
+                e.preventDefault(); e.stopPropagation();
+                if (l.getAttribute('data-dwf-link') === 'add') addLink();
+                else { bar.querySelector('.dwf-linkrow').hidden = true; caretToEnd(); }
+                return;
+            }
+            var b = e.target.closest('.dwf-btn[data-dwf-act]'); if (!b || ta.readOnly || ta.disabled) return;
             e.preventDefault();
             e.stopPropagation();
-            act(ta, b.getAttribute('data-dwf-act'));
+            richAct(b.getAttribute('data-dwf-act'));
+        });
+        bar.querySelector('.dwf-linkurl').addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); addLink(); }
+            else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); bar.querySelector('.dwf-linkrow').hidden = true; caretToEnd(); }
         });
 
+        div.addEventListener('keydown', function (e) {
+            if (e.isComposing) return;
+            if (e.ctrlKey || e.metaKey) {
+                var hot = hotkeyAction(e);
+                if (hot === 'bold' || hot === 'italic') { e.preventDefault(); richAct(hot); return; }
+                if (hot) { e.preventDefault(); richAct(hot); }
+                return;
+            }
+            if (e.key === 'Tab' && inList()) {
+                e.preventDefault();
+                exec(e.shiftKey ? 'outdent' : 'indent');
+                sync();
+            }
+        });
+
+        // A paste keeps bullets, bold and links and nothing else (no fonts, colors or pictures).
+        div.addEventListener('paste', function (e) {
+            var cd = e.clipboardData; if (!cd) return;
+            var text = cd.getData('text/plain') || '', html = cd.getData('text/html') || '';
+            var s = selectionIn(div);
+            if (s && !s.getRangeAt(0).collapsed && isUrl(text)) {
+                e.preventDefault(); exec('createLink', text.trim()); sync(); return;
+            }
+            var marks = tsvToTable(text) || (html && hasStructure(html) ? htmlToMarkdown(html) : '');
+            e.preventDefault();
+            if (marks) exec('insertHTML', md(marks));
+            else exec('insertText', text || plainOfHtml(html));
+            sync();
+        });
+        div.addEventListener('drop', function (e) { e.preventDefault(); });   // no dragged-in pictures or markup
+
+        // The old plain box (shown by </>) keeps the marks helpers: Enter continues a list, Tab indents, paste.
         ta.addEventListener('keydown', function (e) {
-            if (e.isComposing || ta.readOnly) return;
+            if (!raw || e.isComposing || ta.readOnly) return;
             if (e.ctrlKey || e.metaKey || e.altKey) {
                 var hot = hotkeyAction(e);
                 if (hot) { e.preventDefault(); act(ta, hot); }
@@ -549,14 +810,13 @@
                 if (r2) { e.preventDefault(); if (r2.value !== v) applyEdit(ta, r2); }
             }
         });
-
         ta.addEventListener('paste', function (e) {
-            if (ta.readOnly) return;
+            if (!raw || ta.readOnly) return;
             var cd = e.clipboardData; if (!cd) return;
             var text = cd.getData('text/plain') || '', html = cd.getData('text/html') || '';
             var s = ta.selectionStart, en = ta.selectionEnd, v = ta.value;
             if (inFence(v, s)) return;
-            if (s !== en && isUrl(text)) {           // a web address pasted over words makes them a link
+            if (s !== en && isUrl(text)) {
                 e.preventDefault();
                 applyEdit(ta, insertInline(v, s, en, emitLink(v.slice(s, en), text.trim())));
                 return;
@@ -564,10 +824,10 @@
             var table = tsvToTable(text);
             if (table) { e.preventDefault(); applyEdit(ta, insertBlock(v, s, en, table)); return; }
             if (html && hasStructure(html)) {
-                var md = htmlToMarkdown(html);
-                if (md && md !== text.trim()) {
+                var m = htmlToMarkdown(html);
+                if (m && m !== text.trim()) {
                     e.preventDefault();
-                    applyEdit(ta, /\n/.test(md) ? insertBlock(v, s, en, md) : insertInline(v, s, en, md));
+                    applyEdit(ta, /\n/.test(m) ? insertBlock(v, s, en, m) : insertInline(v, s, en, m));
                 }
             }
         });
@@ -608,7 +868,7 @@
     }
 
     window.DWFormat = {
-        attach: attach, enhance: enhance, md: md, plain: plain, plainOfHtml: plainOfHtml,
+        attach: attach, enhance: enhance, md: md, plain: plain, plainOfHtml: plainOfHtml, applyLook: applyLook, setLook: setLook,
         pure: {
             wrap: wrap, prefixLines: prefixLines, continueList: continueList, indentLines: indentLines,
             indentAny: indentAny, linkAt: linkAt, inFence: inFence, insertBlock: insertBlock, insertInline: insertInline,
@@ -619,6 +879,11 @@
 
     // Every note box is found on its own: the ones on the page now and every one a sheet builds later.
     function start() {
+        applyLook();   // Story 6958: the remembered font and size
+        try {
+            if (window.PicassoViewState && window.PicassoViewState.sync)
+                window.PicassoViewState.sync('echo.dw.note').then(function () { applyLook(); }, function () { /* the cache stands */ });
+        } catch (e) { /* the cache stands */ }
         enhance(document);
         if (!window.MutationObserver) return;
         new MutationObserver(function (list) {

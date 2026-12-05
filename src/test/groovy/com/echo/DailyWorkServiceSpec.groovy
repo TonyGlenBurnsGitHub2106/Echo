@@ -1151,6 +1151,31 @@ class DailyWorkServiceSpec extends EchoSpockBaseSpec {
         got.is(found)
     }
 
+    def "readerNoteMarkdown should answer the one note when it is on the story, and nothing otherwise (Story 6959)"() {
+
+        given:
+        def note = new Note(7, 6, java.time.LocalDate.of(2026, 12, 4), 'Hello **there**', false, 'tony', null, null, null, null, null, 'Hi')
+        def e = DailyWorkReaderDocSpec.story(noteItems: [note])
+        repo.get(6) >> Optional.of(e)
+        repo.get(8) >> Optional.empty()
+
+        expect:
+        service.readerNoteMarkdown(6, 7).get().contains('Hello **there**')
+        !service.readerNoteMarkdown(6, 99).isPresent()
+        !service.readerNoteMarkdown(8, 7).isPresent()
+    }
+
+    def "readerMarkdown should answer the whole story, reading a cut item detail whole (Story 6958)"() {
+
+        given:
+        def item = DailyWorkReaderDocSpec.item(4, null, 'Item', 'open', 'cut', true)
+        repo.get(6) >> Optional.of(DailyWorkReaderDocSpec.story(items: [item]))
+        repo.getItem(4) >> Optional.of(DailyWorkReaderDocSpec.item(4, null, 'Item', 'open', 'the whole detail'))
+
+        expect:
+        service.readerMarkdown(6).get().contains('    the whole detail')
+    }
+
     @Unroll
     def "setFollowUp should answer #answer when the repository answers #answer"() {
 
