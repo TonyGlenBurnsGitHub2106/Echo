@@ -135,3 +135,30 @@ a.dw-title:hover { text-decoration: underline; }
 /* Story 6949: the story's add arrow (new items at the top or the bottom), on its header bar */
 .dwi-add-dir { font-size: 15px; font-weight: 700; }
 .dwi-add-dir.top { background: #EFF6FF; border-color: #2563EB; color: #1D4ED8; }
+
+/* Story 6958: formatted text in Daily Work (the same look as Solutions' .sl-md, which daily-work.html does not load) */
+.sl-md.sl-md.sl-md { white-space: normal; }
+.sl-md > :first-child { margin-top: 0; }
+.sl-md > :last-child { margin-bottom: 0; }
+.sl-md p { margin: 0 0 6px; }
+.sl-md ul, .sl-md ol { margin: 0 0 6px; padding-left: 22px; }
+.sl-md li { margin: 0 0 2px; }
+.sl-md li > ul, .sl-md li > ol { margin: 2px 0 0; }
+.sl-md h1, .sl-md h2, .sl-md h3, .sl-md h4, .sl-md h5, .sl-md h6 { font-size: 1.05em; font-weight: 700; margin: 8px 0 4px; line-height: 1.3; }
+.sl-md h1 { font-size: 1.15em; }
+.sl-md blockquote { margin: 0 0 6px; padding: 0 0 0 10px; border-left: 3px solid #D1D5DB; color: #4B5563; }
+.sl-md pre { background: #F3F4F6; border-radius: 4px; padding: 6px 8px; overflow-x: auto; white-space: pre-wrap; margin: 0 0 6px; }
+.sl-md code { font-family: Consolas, Menlo, monospace; font-size: .92em; background: #F3F4F6; border-radius: 3px; padding: 0 3px; }
+.sl-md pre code { background: none; padding: 0; }
+.sl-md table { border-collapse: collapse; margin: 0 0 6px; font-size: .95em; }
+.sl-md th, .sl-md td { border: 1px solid #DDE1E8; padding: 3px 6px; text-align: left; }
+.sl-md hr { border: none; border-top: 1px solid #DDE1E8; margin: 8px 0; }
+.sl-md a { color: #2563EB; overflow-wrap: anywhere; }
+.dwn-cut { color: #6B7280; font-size: 12px; font-style: italic; }
+/* The formatting toolbar over every note box (daily-work-format.js) */
+.dwf-bar { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 4px; }
+.dwf-btn { min-width: 34px; height: 30px; padding: 0 8px; border: 1px solid #d8c9a6; border-radius: 6px; background: #fbf7ee;
+           color: #5a4630; font-size: 14px; line-height: 1; cursor: pointer; }
+.dwf-btn:hover { background: #f3e9d4; }
+.dwf-btn:active { background: #eadcbf; }
+.dw-note-main .dwf-bar { margin-top: 0; }

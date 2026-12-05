@@ -82,6 +82,7 @@ class DailyWorkControllerSpec extends EchoWebSpec {
         17  | 'item status' | 'PUT'    | '/api/daily-work/items/5/status'     | '{"status":"done"}'
         18  | 'delete item' | 'DELETE' | '/api/daily-work/items/5'            | null
         19  | 'todo order'  | 'PUT'    | '/api/daily-work/entries/todo-order' | '{"entryIds":[3,1]}'
+        20  | 'reader'      | 'GET'    | '/api/daily-work/entries/3/reader'   | null
     }
 
     @Unroll
@@ -118,6 +119,7 @@ class DailyWorkControllerSpec extends EchoWebSpec {
         17  | 'item status' | 'PUT'    | '/api/daily-work/items/5/status'     | '{"status":"done"}'
         18  | 'delete item' | 'DELETE' | '/api/daily-work/items/5'            | null
         19  | 'todo order'  | 'PUT'    | '/api/daily-work/entries/todo-order' | '{"entryIds":[3,1]}'
+        20  | 'reader'      | 'GET'    | '/api/daily-work/entries/3/reader'   | null
     }
 
     def "create should record the writer as service when the house key calls it"() {
@@ -127,6 +129,31 @@ class DailyWorkControllerSpec extends EchoWebSpec {
 
         then:
         1 * service.save(0, _, 'service') >> 3
+    }
+
+    // ---- Story 6958: the whole story for the Reader ------------------------------------------------
+
+    def "reader should answer the story as markdown when it is in Echo"() {
+
+        given:
+        service.readerMarkdown(3) >> Optional.of('# W-3: Fix it\n')
+
+        expect:
+        mvc.perform(asUser(get('/api/daily-work/entries/3/reader')))
+            .andExpect(status().isOk())
+            .andExpect(content().contentTypeCompatibleWith('text/markdown'))
+            .andExpect(content().string('# W-3: Fix it\n'))
+    }
+
+    def "reader should answer 404 when the story is not in Echo"() {
+
+        given:
+        service.readerMarkdown(9) >> Optional.empty()
+
+        expect:
+        mvc.perform(asUser(get('/api/daily-work/entries/9/reader')))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath('$.error').value('That story is not in Echo.'))
     }
 
     // ---- lookups -------------------------------------------------------------------------------

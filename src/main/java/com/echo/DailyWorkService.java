@@ -300,6 +300,14 @@ public class DailyWorkService {
         return repo.setItemCompletedDate(itemId, day, user);
     }
 
+    /**
+     * Story 6958: the whole story as one markdown document for the Reader (title, details, checklist, notes,
+     * links). An item detail the list cut short is read whole. Empty when the story is not in Echo.
+     */
+    public Optional<String> readerMarkdown(int id) {
+        return get(id).map(e -> DailyWorkReaderDoc.markdown(e, itemId -> getItem(itemId).map(Item::detail).orElse(null)));
+    }
+
     /** Story 6949: one item, whole. */
     public Optional<Item> getItem(int itemId) {
         return itemId <= 0 ? Optional.empty() : repo.getItem(itemId);

@@ -55,6 +55,9 @@
         return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
+    /** Story 6958: What I did shows its formatting (bullets, bold, indents). */
+    function md(t) { return window.DWFormat ? window.DWFormat.md(t) : esc(t).replace(/\n/g, '<br>'); }
+    function mdPrint(t) { return '<div class="sl-md" style="white-space:normal">' + md(t) + '</div>'; }
     function pad(n) { return n < 10 ? '0' + n : '' + n; }
     function isoDay(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
     function hhmm(d) { return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
@@ -1043,7 +1046,7 @@
     function storyBody(e) {
         var d = parseLocal(e.workDate);
         return '<div class="dw-started">Started ' + (d ? esc(dayLabel(d) + ', ' + clock(d)) : '') + '</div>' +
-            (e.workDone ? '<div class="dw-what" data-testid="dw-entry-what">' + esc(e.workDone) + '</div>' : '') +
+            (e.workDone ? '<div class="dw-what sl-md" data-testid="dw-entry-what">' + md(e.workDone) + '</div>' : '') +
             (isResolved(e) ? '<div class="dw-resolution" data-testid="dw-entry-resolution">&#10003; Resolved ' +
                 esc(shortDay(isoDay(parseLocal(e.resolvedDate)))) + (e.resolution ? ': ' + esc(e.resolution) : '') + '</div>' : '') +
             metaHtml(e) + linksHtml(e) + window.DWChecklist.html(e) + notesHtml(mNotesByEntry[e.id], true);
@@ -1054,7 +1057,7 @@
         var key = 'd' + g.key + '-' + e.id;
         var body = (it.started
                 ? '<div class="dw-started">Started this day</div>' +
-                  (e.workDone ? '<div class="dw-what" data-testid="dw-entry-what">' + esc(e.workDone) + '</div>' : '')
+                  (e.workDone ? '<div class="dw-what sl-md" data-testid="dw-entry-what">' + md(e.workDone) + '</div>' : '')
                 : '<div class="dw-started">Started ' + (d ? esc(shortDay(isoDay(d))) : '') + '</div>') +
             metaHtml(e) + linksHtml(e) + window.DWChecklist.html(e) + notesHtml(it.notes, false);
         var side = it.started && d ? esc(clock(d)) : 'note';
@@ -1235,7 +1238,7 @@
                 { label: 'Started', value: d ? dayLabel(d) + ', ' + clock(d) : '' },
                 { label: 'Checklist', type: 'html', html: checklist },
                 { label: 'Title', value: e.title || '' },
-                { label: 'What I did', type: 'textarea', value: e.workDone },
+                { label: 'What I did', type: 'html', html: e.workDone ? mdPrint(e.workDone) : '' },   // Story 6958
                 { label: 'Notes', type: 'html', html: notes },
                 { label: 'Web links', type: 'html', html: linksOf(e).map(function (l) { return linkHtml(l.url, l.name || l.url); }).join('<br>') },
                 { label: 'Who for', value: (e.contacts || []).map(function (c) { return c.name; }).join(', ') },
@@ -1415,7 +1418,7 @@
                     tableHead(['Story', 'What I did that day', 'Who / team / kind', 'Jira / links']) +
                     g.items.map(function (it) {
                         var e = it.entry, d = parseLocal(e.workDate);
-                        var did = (it.started ? '<i>Started ' + (d ? esc(clock(d)) : '') + '</i>' + (e.workDone ? '<br>' + esc(e.workDone) : '') : '') +
+                        var did = (it.started ? '<i>Started ' + (d ? esc(clock(d)) : '') + '</i>' + (e.workDone ? mdPrint(e.workDone) : '') : '') +
                             printNotes(it.notes, false);
                         return '<tr><td ' + CELL + '><b>' + numberOf(e) + ' ' + esc(titleOf(e).text) + '</b>' + (e.followUp ? ' (follow up)' : '') + '</td>' +
                             '<td ' + CELL + '>' + did + '</td><td ' + CELL + '>' + printWho(e) + '</td><td ' + CELL + '>' + printRefs(e) + '</td></tr>';
@@ -1432,7 +1435,7 @@
                             (e.resolution ? ': ' + esc(e.resolution) : '') + '</span>' : '') +
                         '<br><span style="color:#555">Started ' + (d ? esc(usDate(d)) : '') +
                         (last && d && isoDay(last) !== isoDay(d) ? ', last ' + esc(usDate(last)) : '') + '</span></td>' +
-                    '<td ' + CELL + '>' + (e.workDone ? esc(e.workDone) : '') + (cl ? '<div style="margin:4px 0">' + cl + '</div>' : '') +
+                    '<td ' + CELL + '>' + (e.workDone ? mdPrint(e.workDone) : '') + (cl ? '<div style="margin:4px 0">' + cl + '</div>' : '') +
                         printNotes(mNotesByEntry[e.id], true) + '</td>' +
                     '<td ' + CELL + '>' + printWho(e) + '</td><td ' + CELL + '>' + printRefs(e) + '</td></tr>';
             }).join('') + '</tbody></table>';

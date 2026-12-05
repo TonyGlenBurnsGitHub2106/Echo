@@ -13,10 +13,14 @@
 
     function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
     function fail(r, f) { return window.LWAuth.errorText(r, f); }
+    /** Story 6958: a note shows its formatting (bullets, bold, indents). */
+    function md(t, cut) { return window.DWFormat ? window.DWFormat.md(t, cut) : esc(t).replace(/\n/g, '<br>'); }
     function short(t) { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > 60 ? t.slice(0, 57) + '...' : t; }
     /** Story 6949 (Tony: "Notes need a label and then rollup to just the label ... If I leave the label field
      *  blank, it should just default to the first line of the note."): what a rolled-up note shows. */
     function firstLine(t) {
+        // Story 6958: a formatted note's label is its first line WITHOUT the marks (no "- " or "**").
+        if (window.DWFormat && t && String(t).trim()) return window.DWFormat.plain(t, 140) || '(empty note)';
         var lines = String(t || '').split(/\r?\n/);
         for (var i = 0; i < lines.length; i++) { var l = lines[i].trim(); if (l) return l.length > 140 ? l.slice(0, 137) + '...' : l; }
         return '(empty note)';
@@ -77,7 +81,7 @@
                     (n.itemId && !done ? '<span class="dwn-on">' + esc(n.itemTitle || 'An item') + ':</span> ' : '') + esc(labelOf(n)) + '</span>' +
                 (opts.tools === false ? '' : toolsHtml(n)) +
             '</div>' +
-            (more ? '<div class="dwn-body" data-testid="dw-note-text">' + esc(n.text) + (n.cut ? '... <span class="dwn-cut">(View shows all of it)</span>' : '') + '</div>' : '') +
+            (more ? '<div class="dwn-body sl-md" data-testid="dw-note-text">' + md(n.text, n.cut) + (n.cut ? '<div class="dwn-cut">(View shows all of it)</div>' : '') + '</div>' : '') +
         '</div>';
     }
     function usShort(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? m[2] + '/' + m[3] : ''; }
@@ -104,7 +108,7 @@
         return (notes || []).map(function (n) {
             var head = '<b>' + esc(usDate(n.noteDate)) + '</b> ' + (n.itemId && !/^Done: /.test(n.text || '') ? '<i>' + esc(n.itemTitle || 'an item') + ':</i> ' : '') + esc(labelOf(n));
             return hasMore(n)
-                ? '<details class="dwn-view"><summary>' + head + '</summary><div class="dwn-view-text">' + esc(n.text).replace(/\n/g, '<br>') + '</div></details>'
+                ? '<details class="dwn-view"><summary>' + head + '</summary><div class="dwn-view-text sl-md">' + md(n.text) + '</div></details>'
                 : '<div class="dwn-view">' + head + '</div>';
         }).join('');
     }
@@ -112,7 +116,7 @@
     /** For print: the label in bold when the note has one of its own, then the text. */
     function printHtml(n) {
         var own = String(n.label || '').trim();
-        return (own ? '<b>' + esc(own) + '</b><br>' : '') + esc(n.text).replace(/\n/g, '<br>');
+        return (own ? '<b>' + esc(own) + '</b><br>' : '') + '<div class="sl-md" style="white-space:normal">' + md(n.text) + '</div>';   // Story 6958
     }
 
     function usDate(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? m[2] + '/' + m[3] + '/' + m[1] : ''; }

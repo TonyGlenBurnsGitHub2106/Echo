@@ -681,6 +681,25 @@ pair with the same name works the same way.
 (`\\server\share`), a bare site name. Only `javascript:`, `vbscript:` and `data:` addresses are refused, because
 they run code when tapped.
 
+**Bullets, bold and indents** (since 12/05/2026, Story 6958). Every box where you write a note, an item's
+detail or What I did has a small toolbar over it: **B** (bold), **I** (italic), bullets, a numbered list,
+outdent, indent and a link. Select some words first to format just those.
+
+- **Enter** on a bullet or numbered line starts the next one. Enter on an empty bullet ends the list.
+- **Tab** on a bullet moves it in one level, **Shift+Tab** moves it back out. Indent on a plain line makes
+  it a bullet.
+- The keys: **Ctrl+B** bold, **Ctrl+I** italic, **Ctrl+K** link, **Ctrl+Shift+8** bullets, **Ctrl+Shift+7**
+  numbers.
+- **Pasting** from Outlook, Teams, Word or a web page keeps the bullets, bold and links. Cells copied from
+  Excel become a table.
+- Notes, item details and What I did **show** their formatting everywhere: the To Do, Stories and Days tabs,
+  a story's own page, View, the reports and Print. A note rolled up shows its first line without the marks.
+
+**Read a whole story** (since 12/05/2026, Story 6958). On a story's own page, tap **Read**. The Reader opens
+in a new tab with the whole story as one document: its details, What I did, the checklist with each item's
+detail, every note by day, and the links. **Listen** reads it aloud, highlights and notes work as they do on
+a file, and the Reader remembers where you stopped.
+
 **Daily Work reports** (the Reports tab, Story 6947). Pick a report, fill in what it asks, and tap **Show it
 here** to read it in the tab, or **Print** for the Print menu (print it, display it as a PDF, put it on
 the clipboard, or download it). The reports:

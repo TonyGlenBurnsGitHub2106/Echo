@@ -123,6 +123,18 @@ public class DailyWorkController {
             .orElseGet(() -> ResponseEntity.status(404).body(Map.of("error", "That entry is not in Echo.")));
     }
 
+    /**
+     * Story 6958: the whole story as ONE markdown document (title, details, checklist, notes, links), for the
+     * Reader's Read button: /reader/reader.html?src=/api/daily-work/entries/{id}/reader&amp;type=md&amp;md=full.
+     */
+    @GetMapping("/entries/{id}/reader")
+    public ResponseEntity<?> reader(@PathVariable int id) {
+        return service.readerMarkdown(id).<ResponseEntity<?>>map(md -> ResponseEntity.ok()
+                .contentType(new org.springframework.http.MediaType("text", "markdown", java.nio.charset.StandardCharsets.UTF_8))
+                .body(md))
+            .orElseGet(() -> ResponseEntity.status(404).body(Map.of("error", "That story is not in Echo.")));
+    }
+
     @PostMapping("/entries")
     public ResponseEntity<?> create(@RequestBody(required = false) EntryDraft draft) {
         return answer(() -> Map.of("id", service.save(0, draft, user())));

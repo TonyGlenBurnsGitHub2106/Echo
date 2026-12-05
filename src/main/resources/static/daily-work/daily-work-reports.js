@@ -21,6 +21,10 @@
 
     // ---- small helpers ------------------------------------------------------------------------
     function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+    /** Story 6958: notes, details and What I did print with their formatting. */
+    function md(t) {
+        return '<div class="sl-md" style="white-space:normal">' + (window.DWFormat ? window.DWFormat.md(t) : esc(t).replace(/\n/g, '<br>')) + '</div>';
+    }
     function pad(n) { return n < 10 ? '0' + n : '' + n; }
     function iso(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
     function parse(s) {
@@ -97,7 +101,7 @@
                     (i.status === 'blocked' ? ' <b style="color:#DC2626">(blocked)</b>' : '') +
                     (i.dueDate && !closed(i) ? ' <span style="color:#a00">(due ' + esc(us(parse(i.dueDate))) + ')</span>' : '') +
                     (bits.length ? ' <span style="color:#555;font-size:9pt">| ' + bits.join(' | ') + '</span>' : '') +
-                    (full && i.detail ? '<div style="margin:1px 0 0 16px;color:#444;font-size:9.5pt;white-space:pre-wrap">' + esc(i.detail) +
+                    (full && i.detail ? '<div style="margin:1px 0 0 16px;color:#444;font-size:9.5pt">' + md(i.detail) +
                         (i.detailCut ? '...' : '') + '</div>' : '') +
                     '</div>' + level(i.id, depth + 1);
             }).join('');
@@ -141,7 +145,7 @@
         return '<div ' + S.story + '>' +
             '<div ' + S.head + '>' + (e.resolvedDate ? '<span style="color:#1E7B34">&#10003;</span> ' : '') + num(e) + ' ' + esc(titleOf(e)) + '</div>' +
             (o.meta === false ? '' : '<div ' + S.meta + '>' + metaLine(e) + '</div>') +
-            (o.what !== false && e.workDone ? '<div ' + S.note + '>' + esc(e.workDone) + '</div>' : '') +
+            (o.what !== false && e.workDone ? '<div ' + S.note + '>' + md(e.workDone) + '</div>' : '') +
             (links ? '<div ' + S.meta + '>Links: ' + links + '</div>' : '') +
             (cl ? '<div ' + S.label + '>' + (o.onlyOpen ? 'Still to do' : 'Checklist') + '</div>' + cl : '') +
             (o.notes && o.notes.length ? '<div ' + S.label + '>' + esc(o.notesLabel || 'Notes') + '</div>' + notesHtml(o.notes, o.noteDay !== false, o.labelsOnly) : '') +

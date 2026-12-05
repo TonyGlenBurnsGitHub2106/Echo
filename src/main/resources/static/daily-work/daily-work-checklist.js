@@ -188,7 +188,8 @@
         var kids = kidsOf(i.entryId, i.id);
         var notesHtml = notes.length ? '<div class="dw-nm-label">Notes on it</div><div class="dw-it-notes" data-testid="dw-item-sheet-notes">' +
             notes.map(function (n) {
-                return '<div class="dw-it-note"><b>' + H.esc(H.shortDay(n.noteDate)) + '</b> ' + H.esc(n.text) + '</div>';
+                return '<div class="dw-it-note"><b>' + H.esc(H.shortDay(n.noteDate)) + '</b>' +   // Story 6958: formatted
+                    (window.DWFormat ? '<div class="sl-md">' + window.DWFormat.md(n.text) + '</div>' : ' ' + H.esc(n.text)) + '</div>';
             }).join('') + '</div>' : '';
         var skipLabel = i.status === 'skipped' ? 'Not skipped' : 'Skip';
         window.DWSheet.open({

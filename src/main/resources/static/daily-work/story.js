@@ -132,7 +132,7 @@
         var rows = [
             ['Story', 'W-' + e.id],
             ['Title', e.title || ''],
-            ['What I did', e.workDone || ''],
+            ['What I did', e.workDone || '', 'md'],   // Story 6958: shown with its formatting
             ['Started', d ? shortDay(iso(d)) + ', ' + clock(d) : ''],
             ['Who for', (e.contacts || []).map(function (c) { return c.name; }).join(', ')],
             ['Team', e.teamName || ''],
@@ -142,7 +142,7 @@
             ['Resolved', e.resolvedDate ? shortDay(e.resolvedDate) + (e.resolution ? ': ' + e.resolution : '') : 'Not yet']
         ];
         $('stDetails').innerHTML = rows.map(function (r) {
-            return '<dt>' + esc(r[0]) + '</dt><dd' + (r[1] ? '' : ' class="none"') + '>' + (r[1] ? esc(r[1]) : 'none') + '</dd>';
+            return '<dt>' + esc(r[0]) + '</dt><dd' + (r[1] ? '' : ' class="none"') + '>' + (!r[1] ? 'none' : r[2] === 'md' && window.DWFormat ? '<div class="sl-md">' + window.DWFormat.md(r[1]) + '</div>' : esc(r[1])) + '</dd>';
         }).join('');
         $('statusBar').textContent = 'Echo | Daily Work | W-' + e.id;
     }
@@ -153,6 +153,17 @@
      * it left my page ... It is jarring"). The form is Daily Work's own, drawn alone in a frame (?embed=1) that
      * covers this page; it tells us when it is saved, cancelled or deleted, and we close it and read the story again.
      */
+    /**
+     * Story 6958 (step 2 of SPIKE 6952): Read opens the whole story (title, details, checklist, notes, links) as ONE
+     * document in the Reader, in a new tab as a file does, with Listen, highlights and the place you stopped kept.
+     */
+    function read() {
+        if (!mId) return;
+        var title = 'W-' + mId + ' ' + (mStory ? titleOf(mStory) : 'Story');
+        window.open('/reader/reader.html?src=' + encodeURIComponent('/api/daily-work/entries/' + mId + '/reader') +
+            '&type=md&md=full&title=' + encodeURIComponent(title), '_blank');
+    }
+
     var mEditFrame = null;
     function edit() {
         if (mEditFrame) return;
@@ -308,6 +319,7 @@
         }
         var saved = vsGet(KEY_TAB);
         setTab(saved === 'notes' || saved === 'links' || saved === 'checklist' || saved === 'files' ? saved : 'details');   // Story 6949: Details first
+        $('btnStRead').addEventListener('click', read);   // Story 6958
         $('btnStEdit').addEventListener('click', edit);
         $('btnStEdit2').addEventListener('click', edit);
         $('btnStLinks').addEventListener('click', edit);

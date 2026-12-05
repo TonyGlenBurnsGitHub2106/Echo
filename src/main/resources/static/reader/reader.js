@@ -1218,6 +1218,14 @@
   // ---------------------------------------------------------------- text / md
 
   function startText(isMarkdown) {
+    // Story 6958 (Echo): a document asked for with md=full (a whole Daily Work story) is drawn by the full
+    // markdown renderer, so nested bullets, bold and line breaks show as written; then it is read as HTML
+    // (cleaned the same way: no script, no handlers). Other markdown files keep the mini renderer, so the
+    // highlights already saved on them stay where they were.
+    if (isMarkdown && qs.get("md") === "full" && window.marked) {
+      showHtml(window.marked.parse(state.textData || "", { breaks: true, gfm: true }));
+      return;
+    }
     setStatus("");
     clearContent();
     var prose = document.createElement("div");

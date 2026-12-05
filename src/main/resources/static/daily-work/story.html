@@ -24,7 +24,7 @@
     <link rel="stylesheet" href="/picasso-select.css?v=5">
     <link rel="stylesheet" href="/contacts/entity-detail.css?v=23">
     <link rel="stylesheet" href="/picasso-crumbs.css?v=2">
-    <link rel="stylesheet" href="daily-work-items.css?v=5">
+    <link rel="stylesheet" href="daily-work-items.css?v=6">
     <link rel="stylesheet" href="daily-work.css?v=13">
     <link rel="stylesheet" href="story.css?v=3">
     <script src="/theme-concepts/theme-concepts-data.js?v=1"></script>
@@ -46,6 +46,8 @@
     <div class="st-bar" data-testid="story-bar">
         <div class="st-status" id="stStatus" data-testid="story-status"></div>
         <div class="st-actions">
+            <!-- Story 6958: the whole story as one document in the Reader (Listen, highlights, your place kept) -->
+            <button type="button" class="dw-act" id="btnStRead" data-testid="story-read" title="Read the whole story in the Reader"><span class="dw-act-ico">&#128214;</span>Read</button>
             <button type="button" class="dw-act" id="btnStEdit" data-testid="story-edit"><span class="dw-act-ico">&#9998;</span>Edit</button>
             <button type="button" class="dw-act dw-flag" id="btnStFlag" data-testid="story-flag"><span class="dw-act-ico">&#9872;</span>Follow up</button>
             <button type="button" class="dw-act resolve" id="btnStResolve" data-testid="story-resolve"><span class="dw-act-ico">&#10003;</span>Resolve</button>
@@ -170,9 +172,10 @@
 <script src="/picasso-picker.js?v=4"></script>
 <script src="/picasso-crumbs.js?v=1"></script>
 <script src="daily-work-sheet.js?v=3"></script>
-<script src="daily-work-checklist.js?v=5"></script>
-<script src="daily-work-notes.js?v=2"></script>
-<script src="daily-work-reports.js?v=9"></script>
+<script src="daily-work-format.js?v=1"></script>
+<script src="daily-work-checklist.js?v=6"></script>
+<script src="daily-work-notes.js?v=3"></script>
+<script src="daily-work-reports.js?v=10"></script>
 <script src="/marked.min.js?v=1"></script>
 <script src="/solutions/solutions-common.js?v=13"></script>
 <script src="/contacts/entity-detail.js?v=126"></script>
@@ -180,6 +183,6 @@
 <script src="daily-work-items.js?v=6"></script>
 <script src="/files/file-kit.js?v=8"></script>
 <script src="daily-work-files.js?v=1"></script>
-<script src="story.js?v=10"></script>
+<script src="story.js?v=11"></script>
 </body>
 </html>
