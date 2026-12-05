@@ -282,6 +282,12 @@ at the right of the icon band to sign out.
 
 Five wrong passwords in a row lock the account for fifteen minutes.
 
+**When Echo cannot reach its database.** If the computer runs short of memory, SQL Server can slow to a crawl,
+and Echo cannot read anything. Echo then says **Echo cannot reach its database right now** instead of asking
+you to sign in. You are still signed in and nothing on the page is lost. Close a heavy program or two, wait a
+minute and tap **Try again**. If it lasts, restart SQL Server, then Echo. The sign-in page says the same thing,
+because no password can work until the database answers.
+
 ### The icon band and the main menu
 
 Every page has the icon band across the top, exactly as in LeonardoWeb:

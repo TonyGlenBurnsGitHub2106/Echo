@@ -196,7 +196,7 @@ public class DailyWorkFileService {
         if (t.isEmpty()) throw new IllegalArgumentException("A file needs a title.");
         if (t.length() > 300) throw new IllegalArgumentException("A title can be at most 300 characters.");
         String n = notes == null ? current.notes() : notes;
-        if (n != null && n.length() > 1000) throw new IllegalArgumentException("Notes can be at most 1000 characters.");
+        // Story 6957: notes have no length cap (the 1000-character limit is gone).
         if (!repo.update(fileId, t, n, by)) throw new SolutionNotFoundException("File");
         return repo.find(fileId);
     }

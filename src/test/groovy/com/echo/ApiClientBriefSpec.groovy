@@ -32,7 +32,7 @@ class ApiClientBriefSpec extends EchoSpockBaseSpec {
         t.contains('GET http://localhost:8770/api/solutions/spec')
         t.contains('GET http://localhost:8770/api/solutions/whoami')
         t.contains('GET http://localhost:8770/api/solutions          to see')
-        t.endsWith('adjust, retry once.\n')
+        t.endsWith('try once more, then tell your human.\n')   // Story 6957: the 503 line is last now
     }
 
     def "textFor should hold every section in order when built"() {

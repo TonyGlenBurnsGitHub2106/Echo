@@ -889,7 +889,7 @@ BEGIN
         StoredFileName       NVARCHAR(400)  NOT NULL,
         ContentType          NVARCHAR(200)  NULL,
         FileSizeBytes        BIGINT         NOT NULL CONSTRAINT DF_DailyWorkFile_Size DEFAULT (0),
-        FileNotes            NVARCHAR(1000) NULL,
+        FileNotes            NVARCHAR(MAX)  NULL,   -- Story 6957: no length cap (was 1000)
         CurrentVersionNumber INT            NOT NULL CONSTRAINT DF_DailyWorkFile_Version DEFAULT (1),
         UploadedBy           NVARCHAR(100)  NULL,
         CreatedBy            NVARCHAR(100)  NULL,
@@ -909,10 +909,18 @@ BEGIN
         DeletedDate    DATETIME NULL,
         DailyWorkFileID INT NULL, DailyWorkEntryID INT NULL, FileTitle NVARCHAR(300) NULL, OriginalFileName NVARCHAR(300) NULL,
         StoredFolder NVARCHAR(400) NULL, StoredFileName NVARCHAR(400) NULL, ContentType NVARCHAR(200) NULL, FileSizeBytes BIGINT NULL,
-        FileNotes NVARCHAR(1000) NULL, CurrentVersionNumber INT NULL, UploadedBy NVARCHAR(100) NULL,
+        FileNotes NVARCHAR(MAX) NULL, CurrentVersionNumber INT NULL, UploadedBy NVARCHAR(100) NULL,
         CreatedBy NVARCHAR(100) NULL, CreatedDate DATETIME NULL, ModifiedBy NVARCHAR(100) NULL, ModifiedDate DATETIME NULL
     );
 END;
+GO
+-- Story 6957 (Story 5653): a file's notes have no length cap, as notes elsewhere (Tony, 2026-12-04: "it will only
+-- allow me to save a 1000 characters ... make the note a max/unlimited"). Widens the Daily Work and Solutions file
+-- notes, and their _LOG mirrors, where an earlier install made them NVARCHAR(1000). Widening keeps every row.
+IF COL_LENGTH('dbo.DailyWorkFile', 'FileNotes') = 2000 ALTER TABLE dbo.DailyWorkFile ALTER COLUMN FileNotes NVARCHAR(MAX) NULL;
+IF COL_LENGTH('dbo.DailyWorkFile_LOG', 'FileNotes') = 2000 ALTER TABLE dbo.DailyWorkFile_LOG ALTER COLUMN FileNotes NVARCHAR(MAX) NULL;
+IF COL_LENGTH('dbo.SolutionFile', 'FileNotes') = 2000 ALTER TABLE dbo.SolutionFile ALTER COLUMN FileNotes NVARCHAR(MAX) NULL;
+IF COL_LENGTH('dbo.SolutionFile_LOG', 'FileNotes') = 2000 ALTER TABLE dbo.SolutionFile_LOG ALTER COLUMN FileNotes NVARCHAR(MAX) NULL;
 GO
 IF OBJECT_ID('dbo.DailyWorkFileVersion') IS NULL
 BEGIN

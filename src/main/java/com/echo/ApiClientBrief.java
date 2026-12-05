@@ -129,6 +129,8 @@ final class ApiClientBrief {
             + "- 401 or 429: stop and tell your human. Do not retry in a loop." + nl
             + "- 403: that path or action is not yours. Do not retry; ask in a conversation." + nl
             + "- 404: re-read the list you got the id from." + nl
-            + "- 409: read the 'message' field -- it says what rule refused the request -- adjust, retry once." + nl;
+            + "- 409: read the 'message' field -- it says what rule refused the request -- adjust, retry once." + nl
+            // Story 6957: the database not answering is its own answer now
+            + "- 503: Echo cannot reach its database right now. Wait a minute or two, try once more, then tell your human." + nl;
     }
 }

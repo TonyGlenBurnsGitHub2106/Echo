@@ -36,6 +36,18 @@
             injectQuickLaunchScript();
             return _token;
         }
+        // Story 6957 (Story 5653): the refresh failed because Echo or its database is in trouble, not
+        // because the sign-in ended. Say what is wrong and offer Try again; never the sign-in screen.
+        if (_refreshTrouble) {
+            if (await requestRecovery()) {
+                _authMode = 'jwt';
+                installIdleWatcher();
+                injectLogoutLink();
+                injectQuickLaunchScript();
+                return _token;
+            }
+            return null;
+        }
         // In demo mode, SQL Server is stopped so JWT auth cannot work.
         // SecurityConfig opens all /api/** to permitAll; no token needed.
         try {
@@ -92,6 +104,7 @@
 
     // One attempt: the token, null when the session is gone, or 'throttled'.
     async function tryTokenRefresh(timeoutMs) {
+        _refreshTrouble = null;   // Story 6957 (Story 5653)
         try {
             var opts = { method: 'POST', cache: 'no-store', credentials: 'same-origin' };
             // Always bound the wait. Beyond keeping the login screen
@@ -106,8 +119,120 @@
             if (res.status === 429) return 'throttled';
             var json = await res.json().catch(function () { return {}; });
             if (res.ok && json.accessToken) { _token = json.accessToken; return _token; }
-        } catch (_) {}
+            // Story 6957 (Story 5653): only a 401 means the sign-in is gone. Anything else (the
+            // database not answering = 503, a server fault = 500) is trouble, not a signed-out user.
+            if (res.status !== 401) _refreshTrouble = res.status === 503 ? 'database' : 'server';
+        } catch (e) {
+            // Story 6957: our own time limit ran out (Echo or its database is slow) or Echo did not answer.
+            _refreshTrouble = (e && e.name === 'AbortError') ? 'database' : 'echo';
+        }
         return null;
+    }
+
+    // ---- Story 6957 (Story 5653): trouble is not a signed-out user --------
+    // Set by tryTokenRefresh when the refresh failed for a reason other than a
+    // dead sign-in: 'database' (503 or our time limit), 'server' (500) or
+    // 'echo' (no answer at all). Then the page says what is wrong and what to
+    // do, and offers Try again, instead of asking for a password.
+    let _refreshTrouble = null;
+    let _troublePromise = null;
+
+    var TROUBLE_TEXT = {
+        database: ['Echo cannot reach its database right now',
+                   'You are still signed in, and nothing on this page is lost. The computer is probably short of memory, '
+                 + 'which slows SQL Server down. Close a heavy program or two, wait a minute, then tap Try again. '
+                 + 'If it lasts, restart SQL Server, then Echo.'],
+        server:   ['Echo ran into a problem',
+                   'You are still signed in, and nothing on this page is lost. Wait a moment and tap Try again. '
+                 + 'If it keeps happening, restart Echo.'],
+        echo:     ['Echo is not answering',
+                   'Echo itself may be stopped or restarting. Nothing on this page is lost. Wait a minute and tap Try again. '
+                 + 'If it lasts, start Echo again (start-echo in the Echo folder).']
+    };
+
+    // Resolves true once a fresh token is in hand, false when the user closes
+    // the panel. If a retry finds the sign-in really gone, it hands over to
+    // the usual sign-in panel.
+    function requestRecovery() {
+        if (_troublePromise) return _troublePromise;
+        _troublePromise = new Promise(function (resolve) {
+            buildTroublePanel(function (ok) { _troublePromise = null; resolve(ok); });
+        });
+        return _troublePromise;
+    }
+    Auth.refreshTrouble = function () { return _refreshTrouble; };
+
+    function buildTroublePanel(done) {
+        var overlay = document.createElement('div');
+        overlay.id = 'lwTroubleOverlay';
+        overlay.setAttribute('data-testid', 'auth-trouble-overlay');
+        overlay.setAttribute('style',
+            'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.72);' +
+            'display:flex;align-items:center;justify-content:center;padding:16px;');
+        var card = document.createElement('div');
+        card.setAttribute('style',
+            'background:#fff;color:#222;border-radius:12px;max-width:440px;width:100%;' +
+            'padding:20px;box-shadow:0 10px 40px rgba(0,0,0,.5);' +
+            'font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;');
+        var h = document.createElement('div');
+        h.setAttribute('data-testid', 'auth-trouble-title');
+        h.setAttribute('style', 'font-size:19px;font-weight:700;margin-bottom:6px;');
+        var p = document.createElement('div');
+        p.setAttribute('data-testid', 'auth-trouble-text');
+        p.setAttribute('style', 'font-size:14px;line-height:1.45;margin-bottom:14px;color:#444;');
+        var note = document.createElement('div');
+        note.setAttribute('style', 'color:#b00020;font-size:13px;min-height:18px;margin-bottom:8px;');
+        var btnStyle = 'width:100%;padding:12px;border-radius:8px;border:0;font-size:15px;'
+                     + 'font-weight:600;cursor:pointer;margin-bottom:10px;';
+        var again = document.createElement('button');
+        again.type = 'button';
+        again.textContent = 'Try again';
+        again.setAttribute('data-testid', 'auth-trouble-retry');
+        again.setAttribute('style', btnStyle + 'background:#2e7d32;color:#fff;');
+        var closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.textContent = 'Close';
+        closeBtn.setAttribute('data-testid', 'auth-trouble-close');
+        closeBtn.setAttribute('style', btnStyle + 'background:#eee;color:#333;margin-bottom:0;');
+
+        function show() {
+            var t = TROUBLE_TEXT[_refreshTrouble] || TROUBLE_TEXT.database;
+            h.textContent = t[0];
+            p.textContent = t[1];
+        }
+        function close(ok) {
+            document.removeEventListener('keydown', onKey, true);
+            if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+            done(ok);
+        }
+        function onKey(e) { if (e.key === 'Escape') { e.preventDefault(); close(false); } }
+
+        again.addEventListener('click', async function () {
+            note.textContent = '';
+            again.disabled = true;
+            again.textContent = 'Trying...';
+            var t = await refreshOnce();
+            again.disabled = false;
+            again.textContent = 'Try again';
+            if (t) { _authMode = 'jwt'; close(true); return; }
+            if (_refreshTrouble) { show(); note.textContent = 'Still not answering. Give it another minute.'; return; }
+            // The database is back but the sign-in really has ended: the usual sign-in panel.
+            if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+            document.removeEventListener('keydown', onKey, true);
+            done(await requestReauth());
+        });
+        closeBtn.addEventListener('click', function () { close(false); });
+        document.addEventListener('keydown', onKey, true);
+
+        show();
+        card.appendChild(h);
+        card.appendChild(p);
+        card.appendChild(note);
+        card.appendChild(again);
+        card.appendChild(closeBtn);
+        overlay.appendChild(card);
+        document.body.appendChild(overlay);
+        setTimeout(function () { again.focus(); }, 0);
     }
 
     // ---- Cross-tab refresh coordination ----------------------------------
@@ -258,6 +383,14 @@
             res = await fetch(url, build());
             // Refresh worked, so anything still refused is a real business
             // rule, not an expiry. Hand it back as-is.
+            return res;
+        }
+
+        // Story 6957 (Story 5653): Echo or its database is in trouble, not the sign-in. Say so.
+        if (_refreshTrouble) {
+            var back = await requestRecovery();
+            if (back) return await fetch(url, build());
+            res.__lwAuthExpired = true;
             return res;
         }
 

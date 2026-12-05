@@ -83,6 +83,13 @@ working session; it is always current.
 > longer fails on them. And a person's reply now waits on the agent that last wrote in the thread
 > (when a solution is shared with more than one). Nothing else changed.
 
+> **Added 2026-12-04 -- 503 when the database is not answering, and file notes without a cap.** When Echo
+> cannot reach its database (the computer short of memory, SQL Server stopped or slow), every call now answers
+> **503** with `{"ok": false, "databaseDown": true, "error": "...", "message": "..."}` instead of a bare 500.
+> It is not your request: wait a minute or two and try once more; if it still fails, tell your human. A file's
+> `notes` (on `POST /api/solutions/{id}/files` and `PUT /api/solutions/files/{fileId}`) no longer stop at
+> 1,000 characters.
+
 ## 1. Connecting
 
 - Base URL: `{{BASE_URL}}`
@@ -115,6 +122,7 @@ Answers you will see:
 | 413 | An upload over 60 MB in all. | Send a smaller file. |
 | 415 | The body is not of the type the call takes (JSON without its `Content-Type`, or an upload that is not multipart). | Fix the header. |
 | 429 | Ten failed key attempts from your address inside fifteen minutes. | Stop for fifteen minutes. |
+| 503 | Echo cannot reach its database right now (`databaseDown: true`). Not your request. | Wait a minute or two and try once more. If it still fails, tell your human. Do not retry in a loop. |
 | 500 | A fault on the server, not in your request. | Do not retry in a loop. Tell your human the call and the time it failed. |
 
 Error bodies look like `{"ok": false, "error": "rule", "message": "..."}`.
@@ -843,7 +851,7 @@ of it, not a second file.
 | Call | Note |
 |---|---|
 | `GET /api/solutions/{id}/files` | every file of the solution, newest first, a plain list (not paged). Optional `?itemId=` for one item's files (0 = all). |
-| `POST /api/solutions/{id}/files` | multipart fields: `file` (required, not empty), `title` (at most 300; absent means the file's name), `notes` (at most 1,000; longer is cut), `itemId` (an item of this solution). At most 50 MB (52,428,800 bytes). The stored name is made safe: the folder part is dropped, any character other than letters, digits, `.`, `_`, space, `(`, `)` and `-` becomes `_`, leading dots go, and it keeps at most its last 120 characters -- `originalFileName` shows the name as stored. The same bytes uploaded twice make two files; nothing checks for a copy. Answers the file. |
+| `POST /api/solutions/{id}/files` | multipart fields: `file` (required, not empty), `title` (at most 300; absent means the file's name), `notes` (no length limit), `itemId` (an item of this solution). At most 50 MB (52,428,800 bytes). The stored name is made safe: the folder part is dropped, any character other than letters, digits, `.`, `_`, space, `(`, `)` and `-` becomes `_`, leading dots go, and it keeps at most its last 120 characters -- `originalFileName` shows the name as stored. The same bytes uploaded twice make two files; nothing checks for a copy. Answers the file. |
 | `GET /api/solutions/files/{fileId}` | the file's details |
 | `PUT /api/solutions/files/{fileId}` | JSON `{title, notes, itemId}`, a merge: a field you leave out keeps its value, a blank `title` is kept, `""` clears `notes`, `"itemId":0` takes it off its item. The bytes never change here. Answers the file. |
 | `GET /api/solutions/files/{fileId}/content` | the current bytes, always as a download: `Content-Type: application/octet-stream`, `Content-Disposition: attachment` named by its `originalFileName`, `X-Content-Type-Options: nosniff`, whatever the file is. 404 `"File not found."` when the bytes are missing on the server. |

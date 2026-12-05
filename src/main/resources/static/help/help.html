@@ -41,7 +41,7 @@
 </div>
 <script src="/marked.min.js?v=1"></script>
 <script src="/picasso-utils.js?v=64"></script>
-<script src="/auth.js?v=37"></script>
+<script src="/auth.js?v=38"></script>
 <script>
 (function () {
     'use strict';
@@ -49,7 +49,7 @@
     async function load() {
         var doc = document.getElementById('doc');
         try {
-            var r = await fetch('/help/Echo.md?v=21', { cache: 'no-store' });
+            var r = await fetch('/help/Echo.md?v=22', { cache: 'no-store' });
             var text = await r.text();
             doc.innerHTML = window.marked ? window.marked.parse(text, { gfm: true }) : '<pre></pre>';
             if (!window.marked) doc.firstChild.textContent = text;

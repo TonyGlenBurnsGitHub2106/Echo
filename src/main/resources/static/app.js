@@ -45,10 +45,22 @@
         return true;
     }
 
+    // Story 6957 (Story 5653): when the refresh failed because Echo or its database is in trouble,
+    // say so on the sign-in screen instead of a bare "sign in again" -- a password cannot fix it.
+    function troubleMessage() {
+        var t = window.LWAuth && window.LWAuth.refreshTrouble ? window.LWAuth.refreshTrouble() : null;
+        if (t === 'database') return 'Echo cannot reach its database right now, so signing in will not work yet. '
+            + 'You are probably still signed in. Close a heavy program or two, wait a minute and reload this page. '
+            + 'If it lasts, restart SQL Server, then Echo.';
+        if (t === 'server') return 'Echo ran into a problem. Wait a moment and reload this page. If it keeps happening, restart Echo.';
+        if (t === 'echo') return 'Echo is not answering. Wait a minute and reload this page. If it lasts, start Echo again.';
+        return '';
+    }
+
     function scheduleRefresh() {
         setTimeout(async function () {
             const ok = await tryRefresh();
-            if (!ok) showLogin('Session expired \u2014 please sign in again.');
+            if (!ok) showLogin(troubleMessage() || 'Session expired \u2014 please sign in again.');
         }, 14 * 60 * 1000);
     }
 
@@ -195,9 +207,9 @@
         }
         const params = new URLSearchParams(window.location.search);
         const reason = params.get('reason');
-        const msg = (reason === 'idle')
+        const msg = troubleMessage() || ((reason === 'idle')
             ? 'You were signed out after a period of inactivity. Please sign in again.'
-            : '';
+            : '');
         showLogin(msg);
     }
 

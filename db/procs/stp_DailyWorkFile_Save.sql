@@ -13,7 +13,7 @@ CREATE PROCEDURE dbo.stp_DailyWorkFile_Save
     @prmStoredFileName    NVARCHAR(400)  = NULL,
     @prmContentType       NVARCHAR(200)  = NULL,
     @prmFileSizeBytes     BIGINT         = 0,
-    @prmFileNotes         NVARCHAR(1000) = NULL,
+    @prmFileNotes         NVARCHAR(MAX)  = NULL,   -- Story 6957: no cap (was 1000)
     @prmBy                NVARCHAR(100)  = NULL
 AS
 

@@ -15,7 +15,7 @@ CREATE PROCEDURE dbo.stp_SolutionFile_Save
     @prmStoredFileName        NVARCHAR(400),
     @prmContentType           NVARCHAR(200),
     @prmFileSizeBytes         BIGINT,
-    @prmFileNotes             NVARCHAR(1000),
+    @prmFileNotes             NVARCHAR(MAX),   -- Story 6957: no cap (was 1000)
     @prmAuthorCode            VARCHAR(20)
 AS
 
