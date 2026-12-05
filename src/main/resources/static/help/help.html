@@ -40,7 +40,7 @@
     <div class="sl-status" data-testid="help-status">Echo | Help</div>
 </div>
 <script src="/marked.min.js?v=1"></script>
-<script src="/picasso-utils.js?v=64"></script>
+<script src="/picasso-utils.js?v=65"></script>
 <script src="/auth.js?v=38"></script>
 <script>
 (function () {
@@ -49,7 +49,7 @@
     async function load() {
         var doc = document.getElementById('doc');
         try {
-            var r = await fetch('/help/Echo.md?v=25', { cache: 'no-store' });
+            var r = await fetch('/help/Echo.md?v=26', { cache: 'no-store' });
             var text = await r.text();
             doc.innerHTML = window.marked ? window.marked.parse(text, { gfm: true }) : '<pre></pre>';
             if (!window.marked) doc.firstChild.textContent = text;

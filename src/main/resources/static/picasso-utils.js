@@ -1908,6 +1908,10 @@
      * (it pastes as a table into Word or Outlook) and always as plain text. The report is opts.html
      * (a page's setPrintReport); a page with no report copies what its main area shows.
      */
+    /** Story 6961 (Echo, Story 5653): put a report's HTML on the clipboard from a page's own Copy button,
+     *  the same way the Print menu's Clipboard choice does (formatted where the browser allows, else text). */
+    Picasso.copyReport = function (html) { return copyReportToClipboard({ html: html }); };
+
     async function copyReportToClipboard(opts) {
         var html = opts && opts.html;
         if (!html) {

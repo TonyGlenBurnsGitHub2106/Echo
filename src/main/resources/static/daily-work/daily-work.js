@@ -752,6 +752,7 @@
         $('dwListCard').hidden = !list;
         $('dwTodoCard').hidden = v !== 'todo';
         $('dwReportsCard').hidden = v !== 'reports';
+        $('dwSavedCard').hidden = v !== 'saved';   // Story 6961
         $('btnTools').hidden = !list;
         if (!list) $('dwHeadTools').hidden = true;
         else $('dwHeadTools').hidden = false;
@@ -847,6 +848,12 @@
                 resolve: function (id) { resolveEntry(id); }, edit: function (id) { startEdit(id); } });
         }
         if (view() === 'reports') { $('statusBar').textContent = 'Echo | Daily Work | Reports'; return window.DWReports.mount($('dwReports')); }
+        if (view() === 'saved') {   // Story 6961: Change Settings on a saved report opens the Reports tab with its choices
+            $('statusBar').textContent = 'Echo | Daily Work | Saved Reports';
+            return window.DWReports.mountSaved($('dwSaved'), { goReports: function () {
+                setView('reports'); rememberFilters(); loadList();
+            } });
+        }
         paintFilters();
         var f = filterNow();
         var qs = ['activity=true'];
@@ -1442,6 +1449,11 @@
     }
 
     function printReport() {
+        if (view() === 'saved') {   // Story 6961: the Saved Reports tab on paper
+            $('dwReport').innerHTML = window.DWReports.savedListHtml();
+            window.Picasso.printThisPage({ selector: '#dwReport', title: 'Daily Work - Saved Reports' });
+            return;
+        }
         if (view() === 'todo' || view() === 'reports') {   // Story 6947
             var kind = view() === 'todo' ? 'todo' : null;
             if (kind) {
@@ -1556,7 +1568,7 @@
         var savedAnchor = vsGet(KEY_ANCHOR);
         $('fldAnchor').value = savedAnchor && parseLocal(savedAnchor) ? savedAnchor : isoDay(new Date());
         var savedView = vsGet(KEY_VIEW);
-        setView(savedView === 'days' || savedView === 'todo' || savedView === 'reports' ? savedView : 'stories');
+        setView(savedView === 'days' || savedView === 'todo' || savedView === 'reports' || savedView === 'saved' ? savedView : 'stories');
         $('btnClearFilters').addEventListener('click', clearFilters);
         var savedStatus = vsGet(KEY_STATUS);
         setStatus(savedStatus === 'resolved' || savedStatus === 'all' ? savedStatus : 'open');

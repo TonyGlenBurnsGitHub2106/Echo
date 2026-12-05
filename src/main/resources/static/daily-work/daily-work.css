@@ -337,7 +337,29 @@ a.dw-act { text-decoration: none; }
 .dw-rp-btns { display: flex; flex-wrap: wrap; gap: 8px; }
 .dw-rp-out { min-width: 0; border: 1px solid #E5E7EB; border-radius: 8px; background: #FAFBFC; padding: 14px; max-height: 70vh; overflow: auto; }
 .dw-rp-paper { background: #fff; padding: 18px 22px; box-shadow: 0 1px 4px rgba(0,0,0,.08); color: #111; font: 10.5pt/1.45 "Segoe UI", system-ui, sans-serif; }
+/* Story 6961: the fields, the date-range link, More choices, and the Saved Reports tab */
+.dw-rp-form [data-rp][hidden], .dw-rp-form .dw-rp-opt[hidden] { display: none; }
+.dw-rp-chips { display: flex; flex-wrap: wrap; gap: 0 14px; }
+.dw-rp-fields .dw-rp-opt { margin: 3px 0; }
+.dw-rp-link { display: inline-block; align-self: flex-start; text-align: left; margin-top: 4px; padding: 2px 0; border: none; background: none; color: #2563EB; font: inherit;
+              font-size: 13px; cursor: pointer; text-decoration: underline; }
+.dw-rp-link[hidden] { display: none; }
+.dw-rp-range select { margin-bottom: 6px; }
+.dw-rp-more { margin: 0 0 12px; }
+.dw-rp-morebtn { text-decoration: none; font-weight: 600; }
+.dw-rp-morebody { margin-top: 8px; padding: 10px 12px 2px; border: 1px solid #E5E7EB; border-radius: 8px; background: #FAFBFC; }
+.dw-rp-morebody[hidden] { display: none; }
+.dw-rp-more .dw-rp-opt { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; margin: 0 0 12px; }
+.dw-rp-more .dw-rp-opt input { width: 18px; height: 18px; margin: 1px 0 0; flex: 0 0 auto; }
+.dw-sr-list { display: flex; flex-direction: column; gap: 10px; padding-top: 6px; }
+.dw-sr { border: 1px solid #E5E7EB; border-radius: 8px; padding: 10px 12px; background: #fff; }
+.dw-sr-name { font-weight: 700; font-size: 15px; color: #111827; }
+.dw-sr-desc { margin: 3px 0 0; font-size: 14px; color: #374151; }
+.dw-sr-what { margin: 4px 0 8px; font-size: 12.5px; color: #6B7280; }
+.dw-sr-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.dw-sr-out:not(:empty) { margin-top: 10px; border: 1px solid #E5E7EB; border-radius: 8px; background: #FAFBFC; padding: 12px; max-height: 70vh; overflow: auto; }
 @media (max-width: 760px) {
     .dw-rp { grid-template-columns: 1fr; }
     .dw-rp-out { max-height: none; }
+    .dw-sr-out:not(:empty) { max-height: none; }
 }

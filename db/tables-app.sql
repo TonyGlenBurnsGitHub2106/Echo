@@ -1008,3 +1008,37 @@ BEGIN
     );
 END;
 GO
+-- Story 6961 (Story 5653): Daily Work saved reports. Tony (2026-12-05): "a report that I name and it saves the params
+-- I selected for it". One row per report: its name, what it is for, which report it runs (ReportKey) and the choices
+-- (ParamsJson: the Reports tab's settings, dates kept as a preset such as "last week" when one was picked).
+IF OBJECT_ID('dbo.DailyWorkSavedReport') IS NULL
+BEGIN
+    CREATE TABLE dbo.DailyWorkSavedReport (
+        DailyWorkSavedReportID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_DailyWorkSavedReport PRIMARY KEY CLUSTERED,
+        ReportName        NVARCHAR(100)  NOT NULL,
+        NormalizedName    NVARCHAR(100)  NOT NULL,
+        ReportDescription NVARCHAR(1000) NULL,
+        ReportKey         VARCHAR(40)    NOT NULL,
+        ParamsJson        NVARCHAR(4000) NOT NULL,
+        SortOrder         INT            NOT NULL CONSTRAINT DF_DailyWorkSavedReport_SortOrder DEFAULT (0),
+        CreatedBy         NVARCHAR(100)  NULL,
+        CreatedDate       DATETIME       NOT NULL CONSTRAINT DF_DailyWorkSavedReport_CreatedDate DEFAULT (GETDATE()),
+        ModifiedBy        NVARCHAR(100)  NULL,
+        ModifiedDate      DATETIME       NULL
+    );
+    CREATE UNIQUE INDEX UX_DailyWorkSavedReport_Name ON dbo.DailyWorkSavedReport (NormalizedName);
+END;
+GO
+IF OBJECT_ID('dbo.DailyWorkSavedReport_LOG') IS NULL
+BEGIN
+    CREATE TABLE dbo.DailyWorkSavedReport_LOG (
+        DailyWorkSavedReport_LOGID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_DailyWorkSavedReport_LOG PRIMARY KEY CLUSTERED,
+        LogCreatedDate DATETIME NOT NULL CONSTRAINT DF_DailyWorkSavedReport_LOG_LCD DEFAULT (GETDATE()),
+        IsInsertion    BIT      NOT NULL CONSTRAINT DF_DailyWorkSavedReport_LOG_INS DEFAULT (0),
+        DeletedDate    DATETIME NULL,
+        DailyWorkSavedReportID INT NULL, ReportName NVARCHAR(100) NULL, NormalizedName NVARCHAR(100) NULL,
+        ReportDescription NVARCHAR(1000) NULL, ReportKey VARCHAR(40) NULL, ParamsJson NVARCHAR(4000) NULL, SortOrder INT NULL,
+        CreatedBy NVARCHAR(100) NULL, CreatedDate DATETIME NULL, ModifiedBy NVARCHAR(100) NULL, ModifiedDate DATETIME NULL
+    );
+END;
+GO

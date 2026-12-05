@@ -739,6 +739,37 @@ the clipboard, or download it). The reports:
 - **Resolved between dates**: what got finished.
 - **Follow-ups**. (**Time spent** is hidden for now, with the minutes field, Story 6949.)
 
+**Choosing what a report shows** (since 12/05/2026, Story 6961). Every choice is remembered:
+
+- **Each story shows**: tick what each story's line carries: the story number, its title, when it started,
+  **Who for** (who you worked with), team, kind of work, Jira, needs a follow-up, resolved or open, and the
+  items done. Each report starts the way it always looked (the stories worked on reports show the number and
+  title only, the others show everything) and keeps your ticks for itself. **As it always looked** puts them
+  back.
+- **Which stories**: **Open and resolved** (the default), **Open only** or **Resolved only**.
+- **A date range on a day or week report**: tap the small **Use dates instead** under the day. **Dates**
+  offers ready-made ranges (Today, Yesterday, This week, Last week, The last 7 days, This month, Last month,
+  The last 30 days, This year) or **The dates below**. **Use one day** (or week) goes back.
+- **More choices** (folded): **Only for** one person, **Only team**, **Only kind of work**, **Group by** who
+  for, team or kind of work (on the reports that list stories), and **A summary at the top**: how many
+  stories, open and resolved, and how many by person, kind of work and team (the What I did reports add the
+  days worked, the notes and the items checked off).
+- **Copy** beside Print puts the report on the clipboard in one tap, formatted, ready to paste into an email
+  or Teams. Print's own menu still has Clipboard too.
+
+**Saved Reports** (the Saved Reports tab, since 12/05/2026, Story 6961). On the Reports tab, set up a report
+the way you like it and tap **Save New Report**: give it a name and, if you like, what it is for. It keeps
+every choice. A ready-made range is kept by its name, so a report saved as **Last week** always runs for last
+week, and a day report saved on today's date runs for the day you open it. Names are unique.
+
+- The **Saved Reports** tab lists them, each with what it runs. **Show it here** runs it on the tab,
+  **Print** gives the Print menu, **Copy** puts it on the clipboard.
+- **Change Settings** opens its choices on the Reports tab. Change anything, then **Save changes to** it,
+  or **Save New Report** for a copy under another name.
+- **Edit** changes its name and what it is for. **Delete** asks first; it deletes only the saved choices,
+  never your stories.
+- Print on the Saved Reports tab prints the list of saved reports.
+
 Echo remembers the last report you chose. On the To Do tab, the header's **Print** prints the To Do list.
 
 **The Days tab opens with every day folded except today** (since 12/04/2026, Story 6949), each time you
