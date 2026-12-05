@@ -105,8 +105,12 @@
         return level(0, 0);
     }
 
-    function notesHtml(notes, showDay) {
+    function notesHtml(notes, showDay, labelsOnly) {
         return (notes || []).map(function (n) {
+            if (labelsOnly && window.DWNotes) {   // Story 6949: the report option "Note labels only"
+                return '<div ' + S.note + '>' + (showDay ? '<b>' + esc(dayName(parse(n.noteDate))) + ':</b> ' : '') +
+                    esc(window.DWNotes.labelOf(n)) + '</div>';
+            }
             var done = n.itemId && /^Done: /.test(n.text || '');
             return '<div ' + S.note + '>' + (showDay ? '<b>' + esc(dayName(parse(n.noteDate))) + ':</b> ' : '') +
                 (done ? '<span style="color:#1E7B34">&#10003; ' : '') +
@@ -136,11 +140,11 @@
         var cl = o.items && o.items.length ? checklistHtml(o.items, o.onlyOpen) : '';
         return '<div ' + S.story + '>' +
             '<div ' + S.head + '>' + (e.resolvedDate ? '<span style="color:#1E7B34">&#10003;</span> ' : '') + num(e) + ' ' + esc(titleOf(e)) + '</div>' +
-            '<div ' + S.meta + '>' + metaLine(e) + '</div>' +
+            (o.meta === false ? '' : '<div ' + S.meta + '>' + metaLine(e) + '</div>') +
             (o.what !== false && e.workDone ? '<div ' + S.note + '>' + esc(e.workDone) + '</div>' : '') +
             (links ? '<div ' + S.meta + '>Links: ' + links + '</div>' : '') +
             (cl ? '<div ' + S.label + '>' + (o.onlyOpen ? 'Still to do' : 'Checklist') + '</div>' + cl : '') +
-            (o.notes && o.notes.length ? '<div ' + S.label + '>' + esc(o.notesLabel || 'Notes') + '</div>' + notesHtml(o.notes, o.noteDay !== false) : '') +
+            (o.notes && o.notes.length ? '<div ' + S.label + '>' + esc(o.notesLabel || 'Notes') + '</div>' + notesHtml(o.notes, o.noteDay !== false, o.labelsOnly) : '') +
         '</div>';
     }
 
@@ -165,30 +169,65 @@
         return null;
     }
 
-    /** What I did in a span: day by day, each story with that day's notes (and whether it started then). */
+    /** A checking-off note: the "Done: <item>" note Echo writes when an item is checked off. */
+    function isDoneNote(n) { return !!n.itemId && /^Done: /.test(n.text || ''); }
+
+    /**
+     * What I did in a span: day by day, each story with that day's notes (and whether it started then).
+     * Story 6949 (Tony: "should also show all of the items and sub items I checked off (perhaps in its own section
+     * after regular stuff" ... "a report with options, such as show these or do not, show only note labels"):
+     * p.optChecked (default on) puts the items checked off that day in their own Checked off section after the
+     * stories, each with its parent items (Parent > Sub-item); off, they stay among the notes as before.
+     * p.optLabels shows only each note's label; p.optMeta / p.optWhat show the details line / What I did (default on).
+     */
     async function didReport(kind, p) {
         var sp = spanOf(kind, p);
+        var checkedApart = p.optChecked !== false, labelsOnly = !!p.optLabels;
         var list = await stories({ activity: true, from: sp.from, to: sp.to });
         var ids = list.map(function (e) { return e.id; });
         var notes = group(await notesOf(ids, sp.from, sp.to), 'entryId');
+        var itemById = {};
+        if (checkedApart) (await itemsOf(ids)).forEach(function (i) { itemById[i.id] = i; });
         var byId = {}; list.forEach(function (e) { byId[e.id] = e; });
         var days = {};
+        function slot(k, id, started) {
+            days[k] = days[k] || {};
+            return (days[k][id] = days[k][id] || { started: started, notes: [], done: [] });
+        }
         list.forEach(function (e) {
             var d = parse(e.workDate);
-            if (d && iso(d) >= sp.from && iso(d) <= sp.to) (days[iso(d)] = days[iso(d)] || {})[e.id] = { started: true, notes: [] };
+            if (d && iso(d) >= sp.from && iso(d) <= sp.to) slot(iso(d), e.id, true);
             (notes[e.id] || []).forEach(function (n) {
-                var k = n.noteDate; (days[k] = days[k] || {});
-                (days[k][e.id] = days[k][e.id] || { started: false, notes: [] }).notes.push(n);
+                var x = slot(n.noteDate, e.id, false);
+                if (checkedApart && isDoneNote(n)) x.done.push(n); else x.notes.push(n);
             });
         });
+        function pathOf(n) {
+            var i = itemById[n.itemId], names = [];
+            if (!i) return String(n.text || '').replace(/^Done: /, '');
+            for (var guard = 0; i && guard < 20; guard++) { names.unshift(i.title); i = i.parentId ? itemById[i.parentId] : null; }
+            return names.join(' > ');
+        }
         var keys = Object.keys(days).sort();
         var body = keys.map(function (k) {
-            var ents = Object.keys(days[k]).map(function (id) { return { e: byId[id], x: days[k][id] }; });
-            return '<h2 ' + S.h2 + '>' + esc(dayName(parse(k))) + ' (' + ents.length + (ents.length === 1 ? ' story' : ' stories') + ')</h2>' +
+            var all = Object.keys(days[k]).map(function (id) { return { e: byId[id], x: days[k][id] }; });
+            // a story whose only work that day was checking items off shows only in the Checked off section
+            var ents = all.filter(function (it) { return it.x.started || it.x.notes.length || !it.x.done.length; });
+            var ticked = all.filter(function (it) { return it.x.done.length; });
+            var nTicks = ticked.reduce(function (s, it) { return s + it.x.done.length; }, 0);
+            return '<h2 ' + S.h2 + '>' + esc(dayName(parse(k))) + ' (' + all.length + (all.length === 1 ? ' story' : ' stories') + ')</h2>' +
                 ents.map(function (it) {
-                    return storyBlock(it.e, { what: it.x.started, notes: it.x.notes.sort(function (a, b) { return a.id - b.id; }), noteDay: false,
+                    return storyBlock(it.e, { what: it.x.started && p.optWhat !== false, meta: p.optMeta !== false, labelsOnly: labelsOnly,
+                        notes: it.x.notes.sort(function (a, b) { return a.id - b.id; }), noteDay: false,
                         notesLabel: it.x.started ? 'Started this day; notes' : 'What I did' });
-                }).join('');
+                }).join('') +
+                (ticked.length ? '<div ' + S.story + ' data-dw-checked="1"><div ' + S.head + '>Checked off (' + nTicks + (nTicks === 1 ? ' item' : ' items') + ')</div>' +
+                    ticked.map(function (it) {
+                        return '<div ' + S.label + '>' + esc(num(it.e) + ' ' + titleOf(it.e)) + '</div>' +
+                            it.x.done.sort(function (a, b) { return a.id - b.id; }).map(function (n) {
+                                return '<div ' + S.note + '><span style="color:#1E7B34;font-weight:700">&#10003;</span> ' + esc(pathOf(n)) + '</div>';
+                            }).join('');
+                    }).join('') + '</div>' : '');
         }).join('');
         return page(kind.title, sp.label, body, list.length);
     }
@@ -395,6 +434,9 @@
         var ps = mHost.querySelector('#dwRpPerson'), ts = mHost.querySelector('#dwRpTeam');
         c.contactName = ps && ps.selectedOptions[0] ? ps.selectedOptions[0].textContent : '';
         c.teamName = ts && ts.selectedOptions[0] ? ts.selectedOptions[0].textContent : '';
+        function on(id) { var el = mHost.querySelector('#' + id); return !el || el.checked; }   // Story 6949
+        c.optChecked = on('dwRpOptChecked'); var lb = mHost.querySelector('#dwRpOptLabels'); c.optLabels = !!(lb && lb.checked);
+        c.optMeta = on('dwRpOptMeta'); c.optWhat = on('dwRpOptWhat');
         return c;
     }
 
@@ -408,6 +450,7 @@
         show('team', k.who === 'team');
         show('status', !!k.who);
         show('story', !!k.story);
+        show('opts', k.run === didReport);   // Story 6949
         mHost.querySelector('#dwRpHelp').textContent = k.help;
     }
 
@@ -434,6 +477,13 @@
                 '<div class="dw-fld" data-rp="status"><label for="dwRpStatus">Stories</label><select id="dwRpStatus" data-testid="dw-report-status">' +
                     '<option value="open">Open ones</option><option value="all">All of them</option></select></div>' +
                 '<div class="dw-fld" data-rp="story"><label for="dwRpStory">Story</label><select id="dwRpStory" data-testid="dw-report-story" data-ps-placeholder="Pick a story, or type to find one"></select></div>' +
+                // Story 6949: options for the What I did reports
+                '<div class="dw-fld dw-rp-opts" data-rp="opts"><label>Show</label>' +
+                    '<label class="dw-rp-opt"><input type="checkbox" id="dwRpOptChecked" data-testid="dw-report-opt-checked" checked> Checked-off items, in their own section</label>' +
+                    '<label class="dw-rp-opt"><input type="checkbox" id="dwRpOptLabels" data-testid="dw-report-opt-labels"> Note labels only</label>' +
+                    '<label class="dw-rp-opt"><input type="checkbox" id="dwRpOptMeta" data-testid="dw-report-opt-meta" checked> Each story\'s details line</label>' +
+                    '<label class="dw-rp-opt"><input type="checkbox" id="dwRpOptWhat" data-testid="dw-report-opt-what" checked> What I did, on the day a story started</label>' +
+                '</div>' +
                 '<div class="dw-rp-help" id="dwRpHelp"></div>' +
                 '<div class="dw-rp-btns">' +
                     '<button type="button" class="dw-btn" id="dwRpShow" data-testid="dw-report-show">Show it here</button>' +
@@ -448,6 +498,12 @@
         host.querySelector('#dwRpFrom').value = iso(addDays(today(), -6));
         host.querySelector('#dwRpTo').value = iso(today());
         if (last.status) host.querySelector('#dwRpStatus').value = last.status;
+        // Story 6949: the remembered report options
+        [['optChecked', 'dwRpOptChecked'], ['optLabels', 'dwRpOptLabels'], ['optMeta', 'dwRpOptMeta'], ['optWhat', 'dwRpOptWhat']].forEach(function (o) {
+            var el = host.querySelector('#' + o[1]);
+            if (typeof last[o[0]] === 'boolean') el.checked = last[o[0]];
+            el.addEventListener('change', remember);
+        });
         kind.addEventListener('change', function () { paintFields(); remember(); });
         host.querySelector('#dwRpShow').addEventListener('click', function () { run(false); });
         host.querySelector('#dwRpPrint').addEventListener('click', function () { run(true); });
@@ -467,7 +523,8 @@
 
     function remember() {
         var c = readChoices();
-        vsSet(VS_KEY, JSON.stringify({ kind: c.kind, status: c.status, contactId: c.contactId, teamId: c.teamId, storyId: c.storyId }));
+        vsSet(VS_KEY, JSON.stringify({ kind: c.kind, status: c.status, contactId: c.contactId, teamId: c.teamId, storyId: c.storyId,
+            optChecked: c.optChecked, optLabels: c.optLabels, optMeta: c.optMeta, optWhat: c.optWhat }));   // Story 6949
     }
 
     async function run(print) {

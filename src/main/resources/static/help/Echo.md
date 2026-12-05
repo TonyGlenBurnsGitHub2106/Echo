@@ -665,7 +665,12 @@ here** to read it in the tab, or **Print** for the Print menu (print it, display
 the clipboard, or download it). The reports:
 
 - **A day: what I did** and **A week: what I did** (Monday to Sunday of the week the date falls in), and
-  **Any dates: what I did**: day by day, each story with that day's notes and ticks.
+  **Any dates: what I did**: day by day, each story with that day's notes. After the stories, each day
+  has a **Checked off** section: every item and sub-item you checked off that day, under its story,
+  a sub-item shown with its parent (Parent > Sub-item). Under **Show** you choose what goes in (Echo
+  remembers your choice): **Checked-off items, in their own section** (off puts them back among the
+  notes), **Note labels only** (each note's label, or its first line, instead of the whole note), each
+  story's **details line**, and **What I did** on the day a story started.
 - **A day: stories worked on**, **A week: stories worked on**, **Any dates: stories worked on**: only
   the stories you worked on, one line each with the number and title, and nothing else. Print gives the
   usual menu, Clipboard included.

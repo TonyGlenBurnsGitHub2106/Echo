@@ -331,6 +331,9 @@ a.dw-act { text-decoration: none; }
 .dw-rp-two { display: flex; gap: 6px; align-items: center; }
 .dw-rp-two input { flex: 1 1 0; min-width: 0; }
 .dw-rp-help { font-size: 13px; color: #4B5563; margin: 0 0 12px; line-height: 1.45; }
+/* Story 6949: the What I did report's options */
+.dw-rp-opts .dw-rp-opt { display: flex; align-items: center; gap: 8px; font-weight: 400; font-size: 14px; margin: 4px 0; text-transform: none; letter-spacing: 0; }
+.dw-rp-opts .dw-rp-opt input { width: 18px; height: 18px; margin: 0; flex: 0 0 auto; }
 .dw-rp-btns { display: flex; flex-wrap: wrap; gap: 8px; }
 .dw-rp-out { min-width: 0; border: 1px solid #E5E7EB; border-radius: 8px; background: #FAFBFC; padding: 14px; max-height: 70vh; overflow: auto; }
 .dw-rp-paper { background: #fff; padding: 18px 22px; box-shadow: 0 1px 4px rgba(0,0,0,.08); color: #111; font: 10.5pt/1.45 "Segoe UI", system-ui, sans-serif; }
