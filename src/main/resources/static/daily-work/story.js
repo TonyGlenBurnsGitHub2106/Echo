@@ -125,8 +125,8 @@
         document.querySelector('[data-tab="links"]').textContent = 'Links' + (links.length ? ' (' + links.length + ')' : '');
         $('stLinks').innerHTML = (e.storyRef ? '<div class="st-link"><span class="st-dt">Jira</span> ' + esc(e.storyRef) + '</div>' : '') +
             (links.length ? links.map(function (l) {
-                return '<div class="st-link">&#128279; <a href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(l.name || l.url) + '</a></div>';
-            }).join('') : (e.storyRef ? '' : '<div class="dw-empty">No links yet. Edit links adds one.</div>'));
+                return '<div class="st-link">&#128279; <a href="' + esc(window.DWSheet.hrefFor(l.url)) + '" target="_blank" rel="noopener">' + esc(l.name || l.url) + '</a></div>';   // Story 6954
+            }).join('') : (e.storyRef ? '' : '<div class="dw-empty">No links yet. + Add link adds one.</div>'));
 
         // Details
         var rows = [
@@ -241,6 +241,32 @@
         });
     }
 
+    /**
+     * Story 6954 (Tony: "From links tab, I would like an add button that just lets me add the link name and URL.
+     * Currently I have to edit, then scroll data and then add the link." ... "the name field should focus first."
+     * ... "It should not validate what the link starts with."): name and address, Save, done.
+     */
+    function addLink() {
+        window.DWSheet.open({
+            badge: 'Link',
+            title: 'Add a link to W-' + mId + ' ' + titleOf(mStory),
+            html: '<label class="dw-nm-label" for="stLinkName">Name (optional)</label>' +
+                '<input type="text" id="stLinkName" class="dw-nm-input" maxlength="200" autocomplete="off" data-testid="story-link-name" placeholder="What it is: Spec, Jira, the test plan ...">' +
+                '<label class="dw-nm-label" for="stLinkUrl">Address</label>' +
+                '<input type="text" id="stLinkUrl" class="dw-nm-input" maxlength="1000" autocomplete="off" data-testid="story-link-url" placeholder="https://..., a share, any link">',
+            onOpen: function (sh) { sh.querySelector('#stLinkName').focus(); },
+            onSave: async function (sh, warn) {
+                var url = sh.querySelector('#stLinkUrl').value.trim();
+                if (!url) { warn('Give the link its address.'); sh.querySelector('#stLinkUrl').focus(); return false; }
+                var r = await window.LWAuth.apiPost('/api/daily-work/entries/' + mId + '/links',
+                    { url: url, name: sh.querySelector('#stLinkName').value.trim() || null }, 'POST');
+                if (!r || !r.ok) { warn(fail(r, 'The link was not added.')); return false; }
+                await load(null);
+                return true;
+            }
+        });
+    }
+
     async function toggleFlag() {
         var r = await window.LWAuth.apiPost('/api/daily-work/entries/' + mId + '/follow-up', { followUp: !mStory.followUp }, 'PUT');
         if (!r || !r.ok) { window.Picasso.error(fail(r, 'The follow-up flag was not changed.')); return; }
@@ -285,6 +311,7 @@
         $('btnStEdit').addEventListener('click', edit);
         $('btnStEdit2').addEventListener('click', edit);
         $('btnStLinks').addEventListener('click', edit);
+        $('btnStAddLink').addEventListener('click', addLink);   // Story 6954
         $('btnStNote').addEventListener('click', addNote);
         window.DWNotes.wireFolds($('stNotes'));   // Story 6949: a tap on a note's label rolls it down
         $('btnStNotesAll').addEventListener('click', function () {   // Open all / Fold all

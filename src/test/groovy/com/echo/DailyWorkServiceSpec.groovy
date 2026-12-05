@@ -512,23 +512,44 @@ class DailyWorkServiceSpec extends EchoSpockBaseSpec {
     }
 
     @Unroll
-    def "save should refuse a link that does not start with http:// or https:// when it is #scenario"() {
+    def "save should take a link that does not start with http:// or https:// when it is #scenario"() {   // Story 6954
+
+        given:
+        EntryDraft sent = null
+
+        when:
+        service.save(0, new EntryDraft(null, 'W', null, null, null, null, null, null, null, linesOf(links)), 'tony')
+
+        then:
+        1 * repo.save(0, _, 'tony') >> { args -> sent = args[1]; 1 }
+        sent.links() == expected
+
+        where:
+        scenario                     | links                                 || expected
+        'a bare host'                | 'confluence.example/page'             || ['confluence.example/page']
+        'ftp'                        | 'ftp://files.example'                 || ['ftp://files.example']
+        'a file share'               | '\\\\server\\share\\spec.docx'        || ['\\\\server\\share\\spec.docx']
+        'a scheme with no slashes'   | 'https:a.example'                     || ['https:a.example']
+        'one bare among good'        | 'https://a.example\nwww.b.example'    || ['https://a.example', 'www.b.example']
+    }
+
+    @Unroll
+    def "save should refuse a link that runs code when it is #scenario"() {   // Story 6954
 
         when:
         service.save(0, new EntryDraft(null, 'W', null, null, null, null, null, null, null, linesOf(links)), 'tony')
 
         then:
         IllegalArgumentException ex = thrown()
-        ex.message == 'A link should start with http:// or https://'
+        ex.message == 'A link cannot be a javascript:, vbscript: or data: address.'
         0 * repo._
 
         where:
-        scenario                     | links
-        'a bare host'                | 'confluence.example/page'
-        'ftp'                        | 'ftp://files.example'
-        'javascript'                 | 'javascript:alert(1)'
-        'a scheme with no slashes'   | 'https:a.example'
-        'one bad among good'         | 'https://a.example\nwww.b.example'
+        scenario       | links
+        'javascript'   | 'javascript:alert(1)'
+        'upper case'   | 'JavaScript:alert(1)'
+        'vbscript'     | 'vbscript:msgbox'
+        'data'         | 'data:text/html,x'
     }
 
     @Unroll
@@ -655,10 +676,10 @@ class DailyWorkServiceSpec extends EchoSpockBaseSpec {
 
         where:
         seq | scenario                  | url                          || message
-        1   | 'a bare host'             | 'confluence.example/page'    || 'A link should start with http:// or https://'
-        2   | 'ftp'                     | 'ftp://files.example'        || 'A link should start with http:// or https://'
-        3   | 'javascript'              | 'javascript:alert(1)'        || 'A link should start with http:// or https://'
-        4   | 'a scheme with no slashes'| 'https:a.example'            || 'A link should start with http:// or https://'
+        1   | 'javascript'              | 'javascript:alert(1)'        || 'A link cannot be a javascript:, vbscript: or data: address.'
+        2   | 'data'                    | 'data:text/html,x'           || 'A link cannot be a javascript:, vbscript: or data: address.'
+        3   | 'vbscript'                | 'vbscript:x'                 || 'A link cannot be a javascript:, vbscript: or data: address.'
+        4   | 'too long'                | 'https://a.example/' + ('x' * 1000) || 'A link is longer than 1000 characters.'
         5   | 'holding a tab'           | 'https://a.example/\tx'      || 'A link cannot hold a tab or a line break.'
         6   | 'holding a newline'       | 'https://a.example/\nx'      || 'A link cannot hold a tab or a line break.'
         7   | 'holding a CR'            | 'https://a.example/\rx'      || 'A link cannot hold a tab or a line break.'

@@ -664,14 +664,32 @@ the same items:
 **Resolve** on a story closes it: one tap, with an optional line on how it ended ("handed to QA"). It
 leaves the Open list and shows a green tick and the line. **Reopen** puts it back. When items on it are not
 done or skipped, Resolve asks first and names them (since 12/04/2026, Story 6949): **No** leaves the story open,
-**Yes** goes on to resolve it and the items stay as they are.
+**Yes** goes on to resolve it and the items stay as they are. A story with **no notes at all** gets a warning
+first too (since 12/05/2026, Story 6954): the What I did reports would never show it.
+
+**Change the day an item was closed** (since 12/05/2026, Story 6954). Did the paperwork late? Edit a done or
+skipped item (the pencil on its row): a **Closed on** box shows under the status. Set the day you really did it
+and Save. Its check-off moves to that day on the reports. A future day is refused. Unchecking an item clears
+its closed day, so it drops off the reports.
+
+**Who for and Kind of work follow each other** (since 12/05/2026, Story 6954). Pick **Sprint work** as the
+Kind of work (or as Who for) while the other is still empty, and the other is set to Sprint work too. Any
+pair with the same name works the same way.
+
+**Links** (since 12/05/2026, Story 6954). On a story's **Links** tab, **+ Add link** asks only for a name
+(the cursor starts there) and the address. A link can be any address: a web page, a shared folder
+(`\\server\share`), a bare site name. Only `javascript:`, `vbscript:` and `data:` addresses are refused, because
+they run code when tapped.
 
 **Daily Work reports** (the Reports tab, Story 6947). Pick a report, fill in what it asks, and tap **Show it
 here** to read it in the tab, or **Print** for the Print menu (print it, display it as a PDF, put it on
 the clipboard, or download it). The reports:
 
 - **A day: what I did** and **A week: what I did** (Monday to Sunday of the week the date falls in), and
-  **Any dates: what I did**: day by day, each story with that day's notes. After the stories, each day
+  **Any dates: what I did**: day by day, each story with that day's notes. **What counts as work**
+  (since 12/05/2026, Story 6954): the notes you wrote that day and the items you checked off that day,
+  plus What did you do? on the day a story started. Only opening or starting a story does not put it on
+  any report (it still shows on the Days tab). After the stories, each day
   has a **Checked off** section: every item and sub-item you checked off that day, under its story,
   a sub-item shown with its parent (Parent > Sub-item). Under **Show** you choose what goes in (Echo
   remembers your choice): **Checked-off items, in their own section** (off puts them back among the

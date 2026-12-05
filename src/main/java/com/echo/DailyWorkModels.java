@@ -177,6 +177,9 @@ public final class DailyWorkModels {
     }
 
     /** Story 6936: tick, untick or skip. day = the page's today (the Done note's day); null = today here. */
+    /** Story 6954: body of PUT /items/{itemId}/closed-date. */
+    public record ItemClosedDate(LocalDate day) {}
+
     public record ItemStatus(String status, LocalDate day, Boolean withSubItems) {
 
         /** Story 6949: withSubItems null or true = the item and everything under it (a tick); false = the item alone. */

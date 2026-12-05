@@ -138,6 +138,7 @@
         var r = await window.LWAuth.apiGet('/api/daily-work/items?entryIds=' + entryId);
         if (!r || !r.ok || !Array.isArray(r.data)) return true;   // the Resolve sheet still says how many are open
         var open = r.data.filter(function (i) { return i.status !== 'done' && i.status !== 'skipped'; });
+        if (!(await confirmHasNotes(entryId, storyLabel))) return false;   // Story 6954
         if (!open.length) return true;
         var names = open.slice(0, 8).map(function (i) { return '- ' + i.title; }).join('\n') +
             (open.length > 8 ? '\n- and ' + (open.length - 8) + ' more' : '');
@@ -145,4 +146,29 @@
             ' not done:\n\n' + names + '\n\nResolve it anyway? The items stay as they are.', { title: 'Resolve' });
     }
     window.DWSheet.confirmOpenItems = confirmOpenItems;
+
+    /**
+     * Story 6954: where a link goes when tapped. Any address is kept as typed (no http:// rule); for the tap, an
+     * address with no scheme gets https:// and a Windows share (\server\share) becomes a file: address.
+     * (javascript:, vbscript: and data: are refused when saved, so never reach here.)
+     */
+    window.DWSheet.hrefFor = function (url) {
+        var u = String(url || '').trim();
+        if (/^[a-z][a-z0-9+.-]*:/i.test(u)) return u;
+        if (/^\\\\/.test(u)) return 'file:' + u.replace(/\\/g, '/');
+        return 'https://' + u;
+    };
+
+    /**
+     * Story 6954 (Tony: "If I resolve a story and it has zero notes, that should be a warning that it will not show
+     * on some reports."): the What I did reports count the notes written and the items checked off, so a story
+     * with no notes at all never shows on them. Ask before resolving one. A read that fails does not block.
+     */
+    async function confirmHasNotes(entryId, storyLabel) {
+        var r = await window.LWAuth.apiGet('/api/daily-work/notes?entryIds=' + entryId + '&top=1');
+        if (!r || !r.ok || !Array.isArray(r.data) || r.data.length) return true;
+        return await window.Picasso.yesNo(storyLabel + ' has no notes.\n\nThe What I did reports and Stories worked on ' +
+            'show a story only on the days it has notes or checked-off items, so this one will not show on them.\n\n' +
+            'Resolve it anyway?', { title: 'Resolve' });
+    }
 })();

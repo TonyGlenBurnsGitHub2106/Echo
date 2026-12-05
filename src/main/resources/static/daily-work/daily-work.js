@@ -139,8 +139,9 @@
         }
     }
     function linkHtml(url, label) {
-        if (!isUrl(url)) return esc(url);
-        return '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" data-testid="dw-link">' + esc(label || linkLabel(url)) + '</a>';
+        if (!url) return '';
+        if (/^\s*(javascript|vbscript|data):/i.test(url)) return esc(url);   // Story 6954: never a tappable script
+        return '<a href="' + esc(window.DWSheet.hrefFor(url)) + '" target="_blank" rel="noopener noreferrer" data-testid="dw-link">' + esc(label || linkLabel(url)) + '</a>';
     }
     function storyHtml(story) {
         if (!story) return '';
@@ -230,6 +231,43 @@
             refreshSelect($('fldTeam'));
         }
         paintChips();
+        mirrorToKind(c);   // Story 6954
+    }
+
+    // ---- Story 6954: Who for and Kind of work follow each other ------------------------------
+    // Tony: "If I set kind of work or Who For as Sprint work and the other is not yet filled in, default it to
+    // the same." When one is picked and the other is still empty, the other takes the option with the same name.
+    // For Sprint work the missing option is made, so it works the first time too.
+    var SAME_NAME_MADE = /^sprint work$/i;
+    function sameName(list, name) {
+        var n = String(name || '').trim().toLowerCase();
+        for (var i = 0; n && i < list.length; i++) if (String(list[i].name || '').trim().toLowerCase() === n) return list[i];
+        return null;
+    }
+    async function mirrorToKind(contact) {
+        if (!contact || $('fldKind').value) return;
+        var k = sameName(mLookups.kinds, contact.name);
+        if (!k && SAME_NAME_MADE.test(String(contact.name || '').trim())) {
+            k = await addNamed('kinds', contact.name);
+            if (k) fillKinds('');
+        }
+        if (!k || $('fldKind').value) return;
+        $('fldKind').value = String(k.id);
+        refreshSelect($('fldKind'));
+        paintMoreSummary();
+    }
+    async function mirrorToContact() {
+        var kid = +$('fldKind').value;
+        if (!kid || mPicked.length) return;
+        var kind = null;
+        for (var i = 0; i < mLookups.kinds.length; i++) if (mLookups.kinds[i].id === kid) kind = mLookups.kinds[i];
+        if (!kind) return;
+        var c = sameName(mLookups.contacts, kind.name);
+        if (!c && SAME_NAME_MADE.test(String(kind.name || '').trim())) {
+            c = await addNamed('contacts', kind.name);
+            if (c) fillContacts();
+        }
+        if (c && !mPicked.length) pickContact(c.id);
     }
 
     function paintChips() {
@@ -295,7 +333,7 @@
         $('dwLinks').innerHTML = mLinks.length ? mLinks.map(function (l, i) {
             return '<div class="dw-link-row" data-i="' + i + '" data-testid="dw-link-row">' +
                 '<input type="text" class="dw-link-name" maxlength="200" autocomplete="off" value="' + esc(l.name || '') + '" placeholder="Name (optional)" data-testid="dw-link-name" aria-label="Link name">' +
-                '<input type="url" class="dw-link-url" maxlength="1000" autocomplete="off" value="' + esc(l.url || '') + '" placeholder="https://..." data-testid="dw-link-url" aria-label="Link address">' +
+                '<input type="text" class="dw-link-url" maxlength="1000" autocomplete="off" value="' + esc(l.url || '') + '" placeholder="Address: https://..., a share, any link" data-testid="dw-link-url" aria-label="Link address">' +
                 '<button type="button" class="dw-x" data-drop-link="' + i + '" data-testid="dw-link-remove" title="Remove this link" aria-label="Remove this link">&times;</button>' +
             '</div>';
         }).join('') : '<div class="dw-empty small">No links yet.</div>';
@@ -306,7 +344,7 @@
         readRows();
         mLinks.push({ url: '', name: '' });
         paintLinks();
-        var rows = document.querySelectorAll('#dwLinks .dw-link-url');
+        var rows = document.querySelectorAll('#dwLinks .dw-link-name');   // Story 6954: the name first
         if (rows.length) rows[rows.length - 1].focus();
     }
 
@@ -627,8 +665,9 @@
         }
         var noUrl = body.webLinks.filter(function (l) { return !l.url; });
         if (noUrl.length) { warn('The link named "' + noUrl[0].name + '" needs its address.'); return; }
-        var bad = body.webLinks.filter(function (l) { return !isUrl(l.url); });
-        if (bad.length) { warn('A link should start with http:// or https:// (' + bad[0].url + ')'); return; }
+        // Story 6954: any address is taken (Tony: "It should not validate what the link starts with")
+        var bad = body.webLinks.filter(function (l) { return /^\s*(javascript|vbscript|data):/i.test(l.url); });
+        if (bad.length) { warn('A link cannot be a javascript:, vbscript: or data: address (' + bad[0].url + ')'); return; }
         var undated = body.noteItems.filter(function (n) { return n.text.trim() && !n.noteDate; });
         if (undated.length) { warn('Each note needs its day.'); return; }
         // Story 6949 (Tony: "do not allow me to save a story without a who for, team, and kind of work supplied")
@@ -1498,6 +1537,7 @@
             fillKinds('');
             window.PicassoSelect.addOption($('fldKind'), k.id, k.name);
             paintMoreSummary();
+            mirrorToContact();   // Story 6954
         });
 
         ['fldDate', 'fldTime'].forEach(function (id) {
@@ -1505,7 +1545,7 @@
         });
         ['fldStory', 'fldMinutes'].forEach(function (id) { $(id).addEventListener('input', paintMoreSummary); });
         $('fldFollowUp').addEventListener('change', paintMoreSummary);
-        $('fldKind').addEventListener('change', paintMoreSummary);
+        $('fldKind').addEventListener('change', function () { paintMoreSummary(); mirrorToContact(); });   // Story 6954
 
         // The filters (remembered in Echo's database).
         var savedRange = vsGet(KEY_RANGE);

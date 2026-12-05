@@ -46,6 +46,7 @@ import java.util.function.Supplier;
  *   PUT    /api/daily-work/entries/{id}/follow-up {followUp}
  *   DELETE /api/daily-work/entries/{id}
  *   POST   /api/daily-work/entries/{id}/notes {noteDate, text, itemId?}  one note (Story 6935 / 6936)
+ *   POST   /api/daily-work/entries/{id}/links {url, name?}   one link, any address (Story 6954)
  *   Story 6936 -- a story's checklist, and resolving it (?status=open|resolved|all on GET /entries):
  *   PUT    /api/daily-work/entries/{id}/resolved {resolved, resolution?}
  *   GET    /api/daily-work/items?entryIds              the checklist items of those stories
@@ -53,6 +54,7 @@ import java.util.function.Supplier;
  *   PUT    /api/daily-work/entries/{id}/items/{itemId} {title, dueDate?}       -> {id}
  *   PUT    /api/daily-work/entries/{id}/items/order {parentId?, itemIds}       -> {arranged}
  *   PUT    /api/daily-work/items/{itemId}/status {status, day?}                -> {entryId}
+ *   PUT    /api/daily-work/items/{itemId}/closed-date {day}                    -> {entryId}  (Story 6954)
  *   DELETE /api/daily-work/items/{itemId}?day
  *   Story 6947: PUT /api/daily-work/entries/todo-order {entryIds}; GET /entries?sort=todo
  *   Story 6949: GET /api/daily-work/items/{itemId}; PUT /api/daily-work/items/{itemId}/check {check, result};
@@ -146,6 +148,13 @@ public class DailyWorkController {
     public ResponseEntity<?> addNote(@PathVariable int id, @RequestBody(required = false) NoteDraft draft) {
         if (id <= 0) return ResponseEntity.badRequest().body(Map.of("error", "invalid id"));
         return answer(() -> Map.of("id", service.addNote(id, draft, user())));
+    }
+
+    /** Story 6954: add one link to a story (the Links tab's + Add link), body {url, name}. Any address. */
+    @PostMapping("/entries/{id}/links")
+    public ResponseEntity<?> addLink(@PathVariable int id, @RequestBody(required = false) DailyWorkModels.WebLink link) {
+        if (id <= 0) return ResponseEntity.badRequest().body(Map.of("error", "invalid id"));
+        return answer(() -> Map.of("id", service.addLink(id, link, user())));
     }
 
     /** Story 6949: change one note, body {noteDate, text}. */
@@ -251,6 +260,12 @@ public class DailyWorkController {
     @PutMapping("/items/{itemId}/status")
     public ResponseEntity<?> itemStatus(@PathVariable int itemId, @RequestBody(required = false) ItemStatus status) {
         return answer(() -> Map.of("entryId", service.setItemStatus(itemId, status, user())));
+    }
+
+    /** Story 6954: change the day a done or skipped item was closed (body {day}). */
+    @PutMapping("/items/{itemId}/closed-date")
+    public ResponseEntity<?> itemClosedDate(@PathVariable int itemId, @RequestBody(required = false) DailyWorkModels.ItemClosedDate body) {
+        return answer(() -> Map.of("entryId", service.setItemCompletedDate(itemId, body == null ? null : body.day(), user())));
     }
 
     /** Delete a checklist item and its sub-items (?day= the page's today, for the parent that follows). */

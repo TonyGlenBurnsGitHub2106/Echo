@@ -51,6 +51,9 @@ public interface DailyWorkRepository {
     /** Story 6935: add one dated note to a story; returns the new note's id. Story 6936: itemId = on a checklist item. */
     int addNote(int entryId, LocalDate noteDate, String text, String user, Integer itemId, String label);
 
+    /** Story 6954: one link, last on the story. Returns its id. */
+    int addLink(int entryId, String url, String name, String user);
+
     /** Story 6949: change one note's day and text; false when it is not in Echo. */
     boolean updateNote(int noteId, LocalDate noteDate, String text, String user, String label);
 
@@ -73,6 +76,9 @@ public interface DailyWorkRepository {
 
     /** Story 6949: a status for this item alone (withSubItems false) or with everything under it. */
     int setItemStatus(int id, String status, LocalDate day, String user, boolean withSubItems);
+
+    /** Story 6954: move a closed item's closed date (and its Done note) to that day. Returns the story's id. */
+    int setItemCompletedDate(int id, LocalDate day, String user);
 
     /** Story 6949: one item, whole. */
     java.util.Optional<Item> getItem(int id);

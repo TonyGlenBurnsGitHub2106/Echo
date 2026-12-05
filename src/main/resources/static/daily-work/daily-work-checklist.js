@@ -195,6 +195,10 @@
             badge: 'Item',
             title: i.title,
             html: fieldsHtml(i) +
+                // Story 6954: a closed item's closed day can be moved (paperwork done late)
+                (isClosedItem(i) ? '<label class="dw-nm-label" for="dwItClosed">Closed on</label>' +
+                    '<input type="date" id="dwItClosed" class="dw-nm-date" data-testid="dw-item-sheet-closed" max="' + H.today() + '" value="' +
+                    H.esc(i.completedDate ? String(i.completedDate).slice(0, 10) : H.today()) + '">' : '') +
                 '<label class="dw-nm-label" for="dwItNote">Add a note on it (optional)</label>' +
                 '<textarea id="dwItNote" class="dw-nm-text small" rows="3" data-testid="dw-item-sheet-note" placeholder="What happened with it today"></textarea>' +
                 notesHtml,
@@ -221,6 +225,11 @@
                     var rn = await window.LWAuth.apiPost('/api/daily-work/entries/' + i.entryId + '/notes',
                         { noteDate: H.today(), text: note, itemId: i.id }, 'POST');
                     if (!rn || !rn.ok) { warn(H.fail(rn, 'The note was not saved.')); return false; }
+                }
+                var closed = sh.querySelector('#dwItClosed');   // Story 6954
+                if (closed && closed.value && closed.value !== String(i.completedDate || '').slice(0, 10)) {
+                    var rc = await window.LWAuth.apiPost('/api/daily-work/items/' + i.id + '/closed-date', { day: closed.value }, 'PUT');
+                    if (!rc || !rc.ok) { warn(H.fail(rc, 'The closed date was not changed.')); return false; }
                 }
                 await H.reload(i.entryId, '.dw-ci[data-item="' + i.id + '"]');
                 return true;

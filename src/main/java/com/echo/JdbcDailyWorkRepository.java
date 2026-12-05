@@ -170,6 +170,17 @@ public class JdbcDailyWorkRepository implements DailyWorkRepository {
     }
 
     @Override
+    public int addLink(int entryId, String url, String name, String user) {   // Story 6954
+        try {
+            Map<String, Object> r = jdbc.queryForMap("EXEC dbo.stp_DailyWorkEntryLink_Add @prmDailyWorkEntryID=?, @prmLinkUrl=?, @prmLinkName=?, @prmUser=?",
+                entryId, url, name, user);
+            return intVal(r.get("DailyWorkEntryLinkID"));
+        } catch (DataAccessException ex) {
+            throw SaveRefusedException.translate(ex);
+        }
+    }
+
+    @Override
     public int addNote(int entryId, LocalDate noteDate, String text, String user, Integer itemId, String label) {   // Story 6935 / 6936 / 6949
         try {
             Map<String, Object> r = jdbc.queryForMap(
@@ -281,6 +292,17 @@ public class JdbcDailyWorkRepository implements DailyWorkRepository {
             Map<String, Object> r = jdbc.queryForMap(
                 "EXEC dbo.stp_DailyWorkItem_SetCheck @prmItemID=?, @prmCheck=?, @prmResult=?, @prmUser=?", id, check, result, user);
             return intVal(r.get("Updated")) > 0;
+        } catch (DataAccessException ex) {
+            throw SaveRefusedException.translate(ex);
+        }
+    }
+
+    @Override
+    public int setItemCompletedDate(int id, LocalDate day, String user) {   // Story 6954
+        try {
+            Map<String, Object> r = jdbc.queryForMap("EXEC dbo.stp_DailyWorkItem_SetCompletedDate @prmItemID=?, @prmDay=?, @prmUser=?",
+                id, day == null ? null : Date.valueOf(day), user);
+            return intVal(r.get("EntryID"));
         } catch (DataAccessException ex) {
             throw SaveRefusedException.translate(ex);
         }

@@ -386,6 +386,12 @@
               '<div><label class="dw-nm-label" for="dwiPerson">Assigned to</label><select id="dwiPerson" data-testid="dwi-sheet-person" data-ps-add="Add person">' + personOptions(i ? i.assigneeId : 0) + '</select></div>' +
               '<div><label class="dw-nm-label" for="dwiDue">Due (optional)</label><input type="date" id="dwiDue" class="dw-nm-date" data-testid="dw-item-sheet-due" value="' + esc(i && i.dueDate ? i.dueDate : '') + '"></div>' +
             '</div>' +
+            // Story 6954: the day it was closed, for paperwork done late (shown only for done or skipped)
+            '<div class="dwi-form-row" id="dwiClosedRow"' + (i && isClosed(i) ? '' : ' hidden') + '>' +
+              '<div><label class="dw-nm-label" for="dwiClosed">Closed on</label><input type="date" id="dwiClosed" class="dw-nm-date" data-testid="dwi-sheet-closed"' +
+                ' max="' + today() + '" value="' + esc(i && i.completedDate ? String(i.completedDate).slice(0, 10) : today()) + '"></div>' +
+              '<div class="dw-nm-hint" style="align-self:end">Done late? Set the day you really did it; the reports move it there.</div>' +
+            '</div>' +
             (isNew ? '' : '<label class="dw-nm-label" for="dwiNote">Add a note on it (optional)</label>' +
                 '<textarea id="dwiNote" class="dw-nm-text small" rows="3" data-testid="dw-item-sheet-note" placeholder="What happened with it today"></textarea>' +
                 '<div id="dwiNotes"></div>');
@@ -393,6 +399,9 @@
 
     function wirePerson(sh) {
         var sel = sh.querySelector('#dwiPerson');
+        // Story 6954: Closed on shows only while the status is Done or Skipped
+        var st = sh.querySelector('#dwiStatus'), row = sh.querySelector('#dwiClosedRow');
+        if (st && row) st.addEventListener('change', function () { row.hidden = !(st.value === 'done' || st.value === 'skipped'); });
         if (window.PicassoSelect && window.PicassoSelect.refresh) Array.prototype.forEach.call(sh.querySelectorAll('select'), function (s) { window.PicassoSelect.refresh(s); });
         sel.addEventListener('ps-add', async function (ev) {
             var name = String((ev.detail && ev.detail.text) || '').trim();
@@ -412,8 +421,21 @@
             priority: +sh.querySelector('#dwiPriority').value,
             assigneeId: +sh.querySelector('#dwiPerson').value || 0,
             dueDate: sh.querySelector('#dwiDue').value || null,
+            closedOn: sh.querySelector('#dwiClosed') ? sh.querySelector('#dwiClosed').value || null : null,   // Story 6954
             note: sh.querySelector('#dwiNote') ? sh.querySelector('#dwiNote').value.trim() : ''
         };
+    }
+
+    // ---- Story 6954: the closed date ------------------------------------------------------------
+    function closedDay(f) { return (f.status === 'done' || f.status === 'skipped') && f.closedOn ? f.closedOn : today(); }
+    /** After the status is saved: move the closed date when it is not the one stored (was = the item before, unchanged status). */
+    async function moveClosed(itemId, f, was, warn) {
+        if (!(f.status === 'done' || f.status === 'skipped') || !f.closedOn) return true;
+        var stored = was && was.completedDate ? String(was.completedDate).slice(0, 10) : (was ? null : today());
+        if (f.closedOn === stored) return true;
+        var r = await window.LWAuth.apiPost('/api/daily-work/items/' + itemId + '/closed-date', { day: f.closedOn }, 'PUT');
+        if (!r || !r.ok) { warn(fail(r, 'The closed date was not changed.')); return false; }
+        return true;
     }
 
     function add(entryId, parentId) {
@@ -431,8 +453,9 @@
                     day: today(), detail: f.detail, priority: f.priority, assigneeId: f.assigneeId, atTop: addTop(entryId) }, 'POST');
                 if (!r || !r.ok || !r.data) { warn(fail(r, 'The item was not added.')); return false; }
                 if (f.status !== 'open') {
-                    var rs = await window.LWAuth.apiPost('/api/daily-work/items/' + r.data.id + '/status', { status: f.status, day: today(), withSubItems: false }, 'PUT');
+                    var rs = await window.LWAuth.apiPost('/api/daily-work/items/' + r.data.id + '/status', { status: f.status, day: closedDay(f), withSubItems: false }, 'PUT');
                     if (!rs || !rs.ok) { warn(fail(rs, 'The item was added, but its status was not set.')); }
+                    else if (!(await moveClosed(r.data.id, f, null, warn))) return false;   // Story 6954
                 }
                 var open = idSet(K.open);
                 if (parentId) open[String(parentId)] = true;
@@ -468,9 +491,10 @@
                     { title: f.title, dueDate: f.dueDate, detail: f.detail, priority: f.priority, assigneeId: f.assigneeId }, 'PUT');
                 if (!rs || !rs.ok) { warn(fail(rs, 'The item was not saved.')); return false; }
                 if (f.status !== i.status) {
-                    var rt = await window.LWAuth.apiPost('/api/daily-work/items/' + i.id + '/status', { status: f.status, day: today(), withSubItems: false }, 'PUT');
+                    var rt = await window.LWAuth.apiPost('/api/daily-work/items/' + i.id + '/status', { status: f.status, day: closedDay(f), withSubItems: false }, 'PUT');
                     if (!rt || !rt.ok) { warn(fail(rt, 'The item was saved, but its status was not changed.')); return false; }
                 }
+                if (!(await moveClosed(i.id, f, f.status === i.status ? i : null, warn))) return false;   // Story 6954
                 if (f.note) {
                     var rn = await window.LWAuth.apiPost('/api/daily-work/entries/' + i.entryId + '/notes', { noteDate: today(), text: f.note, itemId: i.id }, 'POST');
                     if (!rn || !rn.ok) { warn(fail(rn, 'The note was not saved.')); return false; }

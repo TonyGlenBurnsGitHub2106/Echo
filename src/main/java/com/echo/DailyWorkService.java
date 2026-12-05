@@ -41,6 +41,7 @@ public class DailyWorkService {
     static final int MAX_LINKS     = 50;
     static final int MAX_CONTACTS  = 50;
     static final int MAX_LINK_NAME = 200;     // Story 6934
+    static final int MAX_LINK_URL  = 1000;    // Story 6954: the column's size
     static final int MAX_NOTES     = 500;     // Story 6934
     static final int MAX_ITEM_TITLE = 300;    // Story 6936
     static final int MAX_RESOLUTION = 400;    // Story 6936
@@ -132,8 +133,9 @@ public class DailyWorkService {
                 if (w == null) continue;
                 String u = w.url() == null ? "" : w.url().trim();
                 if (u.isEmpty()) continue;
-                if (!u.regionMatches(true, 0, "http://", 0, 7) && !u.regionMatches(true, 0, "https://", 0, 8))
-                    throw new IllegalArgumentException("A link should start with http:// or https://");
+                // Story 6954: any address is taken (Tony: "It should not validate what the link starts with").
+                if (u.length() > MAX_LINK_URL) throw new IllegalArgumentException("A link is longer than " + MAX_LINK_URL + " characters.");
+                refuseScript(u);
                 if (u.contains("\t") || u.contains("\n") || u.contains("\r"))
                     throw new IllegalArgumentException("A link cannot hold a tab or a line break.");
                 String n = w.name() == null ? null : w.name().replaceAll("[\\t\\r\\n]+", " ").trim();
@@ -164,9 +166,9 @@ public class DailyWorkService {
                 for (String one : l.split("\\r?\\n")) {
                     String t = one.trim();
                     if (t.isEmpty()) continue;
-                    if (!t.regionMatches(true, 0, "http://", 0, 7) && !t.regionMatches(true, 0, "https://", 0, 8))
-                        throw new IllegalArgumentException("A link should start with http:// or https://");
-                    links.add(t);
+                    if (t.length() > MAX_LINK_URL) throw new IllegalArgumentException("A link is longer than " + MAX_LINK_URL + " characters.");
+                    refuseScript(t);
+                    links.add(t);   // Story 6954: no http:// rule
                 }
             }
         }
@@ -183,6 +185,29 @@ public class DailyWorkService {
     }
 
     /** Story 6935: one note from the Note modal. A missing day means today; the text is required. */
+    /** Story 6954: any address is taken except the three kinds that run code when tapped. */
+    static void refuseScript(String url) {
+        String l = url.trim().toLowerCase(java.util.Locale.ROOT);
+        if (l.startsWith("javascript:") || l.startsWith("vbscript:") || l.startsWith("data:"))
+            throw new IllegalArgumentException("A link cannot be a javascript:, vbscript: or data: address.");
+    }
+
+    /** Story 6954: add one link (the Links tab's + Add link). Any address; a name is optional. Returns its id. */
+    public int addLink(int entryId, WebLink link, String user) {
+        if (entryId <= 0) throw new IllegalArgumentException("invalid id");
+        String u = link == null || link.url() == null ? "" : link.url().trim();
+        if (u.isEmpty()) throw new IllegalArgumentException("The link needs its address.");
+        if (u.length() > MAX_LINK_URL) throw new IllegalArgumentException("A link is longer than " + MAX_LINK_URL + " characters.");
+        refuseScript(u);
+        if (u.contains("\t") || u.contains("\n") || u.contains("\r"))
+            throw new IllegalArgumentException("A link cannot hold a tab or a line break.");
+        String n = link.name() == null ? null : link.name().replaceAll("[\\t\\r\\n]+", " ").trim();
+        if (n != null && n.isEmpty()) n = null;
+        if (n != null && n.length() > MAX_LINK_NAME)
+            throw new IllegalArgumentException("A link name is longer than " + MAX_LINK_NAME + " characters.");
+        return repo.addLink(entryId, u, n, user);
+    }
+
     public int addNote(int entryId, NoteDraft draft, String user) {
         if (entryId <= 0) throw new IllegalArgumentException("invalid id");
         if (draft == null || draft.text() == null || draft.text().isBlank())
@@ -266,6 +291,13 @@ public class DailyWorkService {
             throw new IllegalArgumentException("status is open, inprogress, blocked, done or skipped");
         if (s.withSubItems() != null && !s.withSubItems()) return repo.setItemStatus(itemId, status, s.day(), user, false);   // Story 6949
         return repo.setItemStatus(itemId, status, s.day(), user);
+    }
+
+    /** Story 6954: the day a done or skipped item was closed (paperwork done late). Returns the story's id. */
+    public int setItemCompletedDate(int itemId, LocalDate day, String user) {
+        if (itemId <= 0) throw new IllegalArgumentException("invalid id");
+        if (day == null) throw new IllegalArgumentException("Give the day it was closed.");
+        return repo.setItemCompletedDate(itemId, day, user);
     }
 
     /** Story 6949: one item, whole. */

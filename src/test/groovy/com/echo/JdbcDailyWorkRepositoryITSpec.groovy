@@ -370,8 +370,8 @@ class JdbcDailyWorkRepositoryITSpec extends EchoDbITSpec {
 
         where:
         seq | scenario                     | entryId   | teamId    | kindId    | minutes | contacts    | links                           || message
-        1   | 'a link is ftp'              | 0         | null      | null      | null    | null        | 'ftp://files.example'           || 'A link should start with http:// or https://. Nothing was saved.'
-        2   | 'a link is javascript'       | 0         | null      | null      | null    | null        | 'https://a.example|javascript:x'|| 'A link should start with http:// or https://. Nothing was saved.'
+        1   | 'a link is data'             | 0         | null      | null      | null    | null        | 'data:text/html,x'              || 'A link cannot be a javascript:, vbscript: or data: address. Nothing was saved.'   // Story 6954
+        2   | 'a link is javascript'       | 0         | null      | null      | null    | null        | 'https://a.example|javascript:x'|| 'A link cannot be a javascript:, vbscript: or data: address. Nothing was saved.'
         3   | 'the team is not in Echo'    | 0         | 987654321 | null      | null    | null        | null                            || 'That team is not in Echo. Nothing was saved.'
         4   | 'the kind is not in Echo'    | 0         | null      | 987654321 | null    | null        | null                            || 'That kind of work is not in Echo. Nothing was saved.'
         5   | 'a contact is not in Echo'   | 0         | null      | null      | null    | '987654321' | null                            || 'A contact on this entry is not in Echo. Nothing was saved.'

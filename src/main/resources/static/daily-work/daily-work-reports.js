@@ -195,13 +195,19 @@
             return (days[k][id] = days[k][id] || { started: started, notes: [], done: [] });
         }
         list.forEach(function (e) {
-            var d = parse(e.workDate);
-            if (d && iso(d) >= sp.from && iso(d) <= sp.to) slot(iso(d), e.id, true);
             (notes[e.id] || []).forEach(function (n) {
                 var x = slot(n.noteDate, e.id, false);
                 if (checkedApart && isDoneNote(n)) x.done.push(n); else x.notes.push(n);
             });
+            // Story 6954 (Tony: "what I did in a day needs to be the sum of the notes I added for that day and the items
+            // and subitems I checked off that day ... opening a story ... will not make it show on the reports"): a story
+            // started that day shows only when it has notes or check-offs that day; starting it is not work by itself.
+            // What did you do?, typed when the story was made, is work on its first day (the story's first note).
+            var d = parse(e.workDate);
+            if (startedWork(e, sp)) slot(iso(d), e.id, true).started = true;
+            else if (d && days[iso(d)] && days[iso(d)][e.id]) days[iso(d)][e.id].started = true;
         });
+        list = list.filter(function (e) { return (notes[e.id] || []).length || startedWork(e, sp); });   // Story 6954: stories worked
         function pathOf(n) {
             var i = itemById[n.itemId], names = [];
             if (!i) return String(n.text || '').replace(/^Done: /, '');
@@ -240,19 +246,36 @@
         var sp = spanOf(kind, p);
         var list = (await stories({ activity: true, from: sp.from, to: sp.to })).slice()
             .sort(function (a, b) { return a.id - b.id; });
+        list = await workedOnly(list, sp);   // Story 6954
         var body = list.map(function (e) {
             return '<div style="font-size:10.5pt;margin:0 0 4px 0">' + num(e) + ' ' + esc(titleOf(e)) + '</div>';
         }).join('');
         return page(kind.title, sp.label, body, list.length);
     }
 
+    /**
+     * Story 6954: the stories actually worked in the span -- a note written or an item checked off then (a check-off
+     * writes its own "Done:" note). A story only started or opened in the span is not work by itself.
+     */
+    async function workedOnly(list, sp) {
+        var has = group(await notesOf(list.map(function (e) { return e.id; }), sp.from, sp.to), 'entryId');
+        return list.filter(function (e) { return (has[e.id] || []).length || startedWork(e, sp); });
+    }
+
+    /** Story 6954: started in the span with What did you do? filled in -- that line is the day's work. */
+    function startedWork(e, sp) {
+        var d = parse(e.workDate);
+        return !!d && iso(d) >= sp.from && iso(d) <= sp.to && !!String(e.workDone || '').trim();
+    }
+
     /** What is still open from a span: the open stories worked in it, with what is left to do. */
     async function openReport(kind, p) {
         var sp = spanOf(kind, p);
         var list = await stories({ activity: true, from: sp.from, to: sp.to, status: 'open' });
+        var notes = group(await notesOf(list.map(function (e) { return e.id; }), sp.from, sp.to), 'entryId');
+        list = list.filter(function (e) { return (notes[e.id] || []).length || startedWork(e, sp); });   // Story 6954: worked only
         var ids = list.map(function (e) { return e.id; });
         var items = group(await itemsOf(ids), 'entryId');
-        var notes = group(await notesOf(ids, sp.from, sp.to), 'entryId');
         var body = list.map(function (e) {
             return storyBlock(e, { items: items[e.id] || [], onlyOpen: true, notes: notes[e.id] || [], notesLabel: 'Notes from ' + sp.label });
         }).join('');

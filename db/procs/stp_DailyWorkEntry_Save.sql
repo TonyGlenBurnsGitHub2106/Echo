@@ -33,7 +33,7 @@ nothing (SaveRefusedException shows it as is):
   - the title and what I did are both blank
   - the entry, team, kind or a contact is not in Echo
   - minutes outside 0 .. 1440
-  - a link that does not start with http:// or https:// (no javascript: in an href)
+  - a javascript:, vbscript: or data: link (Story 6954: any other address is taken)
   - a new entry with the same title and words as one saved in the last two minutes (a double tap)
 
 Story 6934: links may carry a name (the URL, a TAB, the name). @prmNoteItems, when given, is the
@@ -62,6 +62,7 @@ Date        Developer    Description
 2026-12-03  Felix        Story 6934: link names; @prmNoteItems, the dated notes as a set.
 2026-12-04  Felix        Story 6936: the set is the story's OWN notes; notes written on a checklist item
                          (and the Done notes its ticks write) are left alone here.
+2026-12-05  Felix        Story 6954: links need not start with http:// or https:// (script addresses still refused).
 
 */
 
@@ -140,9 +141,11 @@ BEGIN
             RAISERROR('A link is longer than 1000 characters. Nothing was saved.', 16, 1)
             RETURN
         END
-        IF @one NOT LIKE N'http://%' AND @one NOT LIKE N'https://%'
+        -- Story 6954: any address is taken (Tony: "It should not validate what the link starts with"), except the
+        -- three kinds that run code when tapped.
+        IF @one LIKE N'javascript:%' OR @one LIKE N'vbscript:%' OR @one LIKE N'data:%'
         BEGIN
-            RAISERROR('A link should start with http:// or https://. Nothing was saved.', 16, 1)
+            RAISERROR('A link cannot be a javascript:, vbscript: or data: address. Nothing was saved.', 16, 1)
             RETURN
         END
         IF LEN(ISNULL(@name, N'')) > 200
