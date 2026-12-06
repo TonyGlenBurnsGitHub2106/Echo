@@ -25,6 +25,7 @@ VERSION HISTORY
 
 Date        Developer    Description
 2026-12-05  Felix        New (Story 6954).
+2026-12-06  Felix        Story 6981: the messages say "action item" (Leonardo has its own Checklists).
 
 */
 
@@ -36,7 +37,7 @@ SELECT @status = StatusCode, @entry = DailyWorkEntryID, @note = DoneNoteID, @don
 FROM   dbo.DailyWorkItem WHERE DailyWorkItemID = @prmItemID
 
 IF @entry IS NULL
-BEGIN RAISERROR('That checklist item is not in Echo. Nothing was saved.', 16, 1) RETURN END
+BEGIN RAISERROR('That action item is not in Echo. Nothing was saved.', 16, 1) RETURN END
 IF @status NOT IN ('done', 'skipped')
 BEGIN RAISERROR('Only a done or skipped item has a closed date. Nothing was saved.', 16, 1) RETURN END
 IF @prmDay IS NULL

@@ -258,7 +258,7 @@ public class DailyWorkController {
     @GetMapping("/items/{itemId}")
     public ResponseEntity<?> item(@PathVariable int itemId) {
         return service.getItem(itemId).<ResponseEntity<?>>map(ResponseEntity::ok)
-            .orElseGet(() -> ResponseEntity.status(404).body(Map.of("error", "That checklist item is not in Echo.")));
+            .orElseGet(() -> ResponseEntity.status(404).body(Map.of("error", "That action item is not in Echo.")));   // Story 6981: was "checklist item"
     }
 
     /** Story 6949: set one check (body {check: reviewed | qa | automated, result: pass | fail | done | wontdo | null}). */
@@ -266,7 +266,7 @@ public class DailyWorkController {
     public ResponseEntity<?> itemCheck(@PathVariable int itemId, @RequestBody(required = false) ItemCheck check) {
         try {
             if (!service.setItemCheck(itemId, check, user()))
-                return ResponseEntity.status(404).body(Map.of("error", "That checklist item is not in Echo."));
+                return ResponseEntity.status(404).body(Map.of("error", "That action item is not in Echo."));   // Story 6981
         } catch (IllegalArgumentException ex) {
             return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
         } catch (SaveRefusedException ex) {
@@ -293,7 +293,7 @@ public class DailyWorkController {
             @RequestParam(name = "day", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate day) {
         try {
             if (!service.deleteItem(itemId, day, user()))
-                return ResponseEntity.status(404).body(Map.of("error", "That checklist item is not in Echo."));
+                return ResponseEntity.status(404).body(Map.of("error", "That action item is not in Echo."));   // Story 6981
         } catch (SaveRefusedException ex) {
             return ResponseEntity.status(409).body(Map.of("error", ex.getMessage()));
         }

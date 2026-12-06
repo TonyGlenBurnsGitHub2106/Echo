@@ -107,7 +107,7 @@
                 onChange: function () { load(null); } });
         }
         var tabBtn = document.querySelector('[data-tab="checklist"]');
-        tabBtn.textContent = 'Checklist' + (e.itemCount ? ' (' + (e.itemCount - e.itemOpenCount) + '/' + e.itemCount + ')' : '');
+        tabBtn.textContent = 'Action Items' + (e.itemCount   /* Story 6981: was 'Checklist' */ ? ' (' + (e.itemCount - e.itemOpenCount) + '/' + e.itemCount + ')' : '');
 
         // Notes (newest first: what happened last is what you look for)
         var notes = (e.noteItems || []).slice().sort(function (a, b) { return a.noteDate < b.noteDate ? 1 : (a.noteDate > b.noteDate ? -1 : b.id - a.id); });
@@ -238,7 +238,7 @@
         window.DWSheet.open({
             badge: 'Resolve',
             title: 'Resolve W-' + mId + ' ' + titleOf(mStory) + '?',
-            html: (open ? '<div class="dw-nm-hint">' + open + (open === 1 ? ' checklist item is' : ' checklist items are') + ' still open. They stay as they are.</div>' : '') +
+            html: (open ? '<div class="dw-nm-hint">' + open + (open === 1 ? ' action item is' : ' action items are') + ' still open. They stay as they are.</div>' : '') +   // Story 6981
                 '<label class="dw-nm-label" for="stResLine">How it ended (optional)</label>' +
                 '<input type="text" id="stResLine" class="dw-nm-input" maxlength="400" autocomplete="off" data-testid="story-resolve-line" placeholder="Shipped, handed to QA, not needed ...">',
             onOpen: function (sh) { sh.querySelector('#stResLine').focus(); },

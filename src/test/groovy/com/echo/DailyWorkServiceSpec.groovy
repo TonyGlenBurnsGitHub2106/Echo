@@ -1467,7 +1467,7 @@ class DailyWorkServiceSpec extends EchoSpockBaseSpec {
 
         then:
         (saved ? 1 : 0) * repo.listItems({ List<Integer> l -> l.size() == Math.min(count, 2000) }) >> []
-        saved ? err == null : err.message == 'Ask for the checklists of up to 2000 stories at a time.'
+        saved ? err == null : err.message == 'Ask for the action items of up to 2000 stories at a time.'
 
         where:
         scenario                 | count | repeats || saved | outcome

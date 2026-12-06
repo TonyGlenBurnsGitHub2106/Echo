@@ -1010,8 +1010,8 @@
                 (isResolved(e) ? '<span class="dw-resolved-mark" title="Resolved" data-testid="dw-entry-resolved">&#10003;</span>' : '') +
                 // Story 6949 (Tony: "I also need a quick way to go into a story"): the title opens its own page.
                 '<a class="dw-title' + (t.untitled ? ' untitled' : '') + '" href="/daily-work/story.html?id=' + e.id + '" title="Open the story" data-testid="dw-entry-title">' + esc(t.text) + '</a>' +
-                (isReady(e) ? '<span class="dw-ready" data-testid="dw-entry-ready" title="Every checklist item is done: resolve it when you are ready">All done</span>' : '') +
-                (progress && !isReady(e) ? '<span class="dw-progress" data-testid="dw-entry-progress" title="Checklist items done">' + progress + '</span>' : '') +
+                (isReady(e) ? '<span class="dw-ready" data-testid="dw-entry-ready" title="Every action item is done: resolve it when you are ready">All done</span>' : '') +   // Story 6981
+                (progress && !isReady(e) ? '<span class="dw-progress" data-testid="dw-entry-progress" title="Action items done">' + progress + '</span>' : '') +
                 (badge ? '<span class="dw-badge" data-testid="dw-entry-badge">' + esc(badge) + '</span>' : '') +
                 (e.followUp ? '<span class="dw-mark" title="Needs a follow-up">&#9873;</span>' : '') +
                 // Story 6949 (Tony: "I don't see a way to edit, resolve, etc. stories anymore"): the story's own actions
@@ -1243,7 +1243,7 @@
                 { label: 'Story', value: numberOf(e) + (isResolved(e) ? ', resolved ' + shortDay(isoDay(parseLocal(e.resolvedDate))) +
                     (e.resolution ? ': ' + e.resolution : '') : ', open') },
                 { label: 'Started', value: d ? dayLabel(d) + ', ' + clock(d) : '' },
-                { label: 'Checklist', type: 'html', html: checklist },
+                { label: 'Action Items', type: 'html', html: checklist },   // Story 6981: was 'Checklist'
                 { label: 'Title', value: e.title || '' },
                 { label: 'What I did', type: 'html', html: e.workDone ? mdPrint(e.workDone) : '' },   // Story 6958
                 { label: 'Notes', type: 'html', html: notes },
@@ -1305,7 +1305,7 @@
             badge: 'Resolve',
             title: 'Resolve ' + entryTitle(id) + '?',
             html: (open ? '<div class="dw-nm-hint" data-testid="dw-resolve-open-items">' + open +
-                    (open === 1 ? ' checklist item is' : ' checklist items are') + ' still open. They stay as they are.</div>' : '') +
+                    (open === 1 ? ' action item is' : ' action items are') + ' still open. They stay as they are.</div>' : '') +   // Story 6981
                 '<label class="dw-nm-label" for="dwResLine">How it ended (optional)</label>' +
                 '<input type="text" id="dwResLine" class="dw-nm-input" maxlength="400" autocomplete="off" data-testid="dw-resolve-line"' +
                 ' placeholder="Shipped, handed to QA, not needed ...">',

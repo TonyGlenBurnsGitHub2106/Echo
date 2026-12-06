@@ -38,6 +38,7 @@ Date        Developer    Description
 2026-12-04  Felix        New (Story 6936).
 2026-12-04  Felix        Story 6949: @prmDetail, @prmPriority, @prmAssigneeContactID (NULL = leave alone).
 2026-12-04  Felix        Story 6949: @prmAtTop (Tony: "a remembered arrow ... added at the top of the list or the bottom").
+2026-12-06  Felix        Story 6981: the messages say "action item" (Leonardo has its own Checklists).
 
 */
 
@@ -59,7 +60,7 @@ BEGIN
 END
 IF @id > 0 AND NOT EXISTS (SELECT 1 FROM dbo.DailyWorkItem WHERE DailyWorkItemID = @id AND DailyWorkEntryID = @prmEntryID)
 BEGIN
-    RAISERROR('That checklist item is no longer on this story. Nothing was saved.', 16, 1)
+    RAISERROR('That action item is no longer on this story. Nothing was saved.', 16, 1)
     RETURN
 END
 IF @id = 0 AND @prmParentItemID IS NOT NULL
@@ -70,7 +71,7 @@ BEGIN
 END
 IF @id = 0 AND (SELECT COUNT(*) FROM dbo.DailyWorkItem WHERE DailyWorkEntryID = @prmEntryID) >= 500
 BEGIN
-    RAISERROR('A story can hold up to 500 checklist items. Nothing was saved.', 16, 1)
+    RAISERROR('A story can hold up to 500 action items. Nothing was saved.', 16, 1)
     RETURN
 END
 IF @id = 0 AND EXISTS (SELECT 1 FROM dbo.DailyWorkItem

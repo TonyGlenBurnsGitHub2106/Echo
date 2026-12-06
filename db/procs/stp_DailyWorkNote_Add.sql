@@ -32,6 +32,7 @@ Date        Developer    Description
 2026-12-04  Felix        New (Story 6935).
 2026-12-04  Felix        Story 6936: @prmDailyWorkItemID, a note on one of the story's checklist items.
 2026-12-04  Felix        Story 6949: @prmNoteLabel.
+2026-12-06  Felix        Story 6981: the messages say "action item" (Leonardo has its own Checklists).
 
 */
 
@@ -59,7 +60,7 @@ END
 IF @prmDailyWorkItemID IS NOT NULL
    AND NOT EXISTS (SELECT 1 FROM dbo.DailyWorkItem WHERE DailyWorkItemID = @prmDailyWorkItemID AND DailyWorkEntryID = @prmDailyWorkEntryID)
 BEGIN
-    RAISERROR('That checklist item is no longer on this story. Nothing was saved.', 16, 1)
+    RAISERROR('That action item is no longer on this story. Nothing was saved.', 16, 1)
     RETURN
 END
 IF EXISTS (SELECT 1 FROM dbo.DailyWorkNote

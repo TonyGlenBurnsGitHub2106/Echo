@@ -67,7 +67,7 @@
     }
     async function itemsOf(ids) {
         if (!ids.length) return [];
-        return get('/api/daily-work/items?' + ids.map(function (id) { return 'entryIds=' + id; }).join('&'), 'the checklists');
+        return get('/api/daily-work/items?' + ids.map(function (id) { return 'entryIds=' + id; }).join('&'), 'the action items');   // Story 6981
     }
     function group(list, key) { var m = {}; list.forEach(function (x) { (m[x[key]] = m[x[key]] || []).push(x); }); return m; }
 
@@ -282,7 +282,7 @@
             (meta ? '<div ' + S.meta + '>' + meta + '</div>' : '') +
             (o.what !== false && e.workDone ? '<div ' + S.note + '>' + md(e.workDone) + '</div>' : '') +
             (links ? '<div ' + S.meta + '>Links: ' + links + '</div>' : '') +
-            (cl ? '<div ' + S.label + '>' + (o.onlyOpen ? 'Still to do' : 'Checklist') + '</div>' + cl : '') +
+            (cl ? '<div ' + S.label + '>' + (o.onlyOpen ? 'Still to do' : 'Action Items') + '</div>' + cl : '') +   // Story 6981: was 'Checklist'
             (o.notes && o.notes.length ? '<div ' + S.label + '>' + esc(o.notesLabel || 'Notes') + '</div>' + notesHtml(o.notes, o.noteDay !== false, o.labelsOnly) : '') +
         '</div>';
     }
@@ -482,8 +482,8 @@
         if (tab === 'checklist') {
             var items = await itemsOf([id]);
             var done = items.filter(function (i) { return i.status === 'done' || i.status === 'skipped'; }).length;
-            sub = 'Checklist | ' + items.length + (items.length === 1 ? ' item' : ' items') + ', ' + done + ' closed';
-            body = items.length ? checklistHtml(items, false, true) : '<p>No items.</p>';
+            sub = 'Action Items | ' + items.length   /* Story 6981 */ + (items.length === 1 ? ' item' : ' items') + ', ' + done + ' closed';
+            body = items.length ? checklistHtml(items, false, true) : '<p>No action items.</p>';   // Story 6981
         } else if (tab === 'notes') {
             var notes = (e.noteItems || []).slice().sort(function (a, b) { return a.noteDate < b.noteDate ? 1 : (a.noteDate > b.noteDate ? -1 : b.id - a.id); });
             sub = 'Notes, newest first | ' + notes.length + (notes.length === 1 ? ' note' : ' notes');
@@ -571,7 +571,7 @@
                 '<td style="padding:3px 6px;border-bottom:1px solid #ddd">' + esc(i.title) + '</td>' +
                 '<td style="padding:3px 6px;border-bottom:1px solid #ddd">' + (e ? headOf(e, F) : '') + '</td></tr>';
         }).join('');
-        return page(kind.title, 'Open checklist items with a due day, soonest first' + filterLabel(p),
+        return page(kind.title, 'Open action items with a due day, soonest first' + filterLabel(p),   // Story 6981
             due.length ? '<table style="width:100%;border-collapse:collapse;font-size:10pt"><thead><tr>' +
                 '<th style="text-align:left;padding:3px 6px;border-bottom:2px solid #333">Due</th><th style="text-align:left;padding:3px 6px;border-bottom:2px solid #333">Item</th>' +
                 '<th style="text-align:left;padding:3px 6px;border-bottom:2px solid #333">Story</th></tr></thead><tbody>' + rows + '</tbody></table>' : '', null);
@@ -598,7 +598,7 @@
         { key: 'day-done',   title: 'A day: what I did',          span: 'day',   run: didReport,     which: true, filters: true, summary: true, help: 'Every story worked on that day, with that day\'s notes and ticks.' },
         // Story 6949: just the stories worked on, one line each
         { key: 'day-worked', title: 'A day: stories worked on',    span: 'day',   run: workedReport,  oneLine: true, which: true, filters: true, group: true, summary: true, help: 'Only the stories worked on that day, one line each: number and title, nothing else.' },
-        { key: 'day-open',   title: 'A day: what is not done',     span: 'day',   run: openReport,    filters: true, group: true, summary: true, help: 'The open stories worked on that day, with the checklist items still open.' },
+        { key: 'day-open',   title: 'A day: what is not done',     span: 'day',   run: openReport,    filters: true, group: true, summary: true, help: 'The open stories worked on that day, with the action items still open.' },   // Story 6981
         { key: 'week-done',  title: 'A week: what I did',          span: 'week',  run: didReport,     which: true, filters: true, summary: true, help: 'Day by day, Monday to Sunday of the week the date falls in.' },
         { key: 'week-worked', title: 'A week: stories worked on',  span: 'week',  run: workedReport,  oneLine: true, which: true, filters: true, group: true, summary: true, help: 'Only the stories worked on that week, one line each: number and title, nothing else.' },
         { key: 'week-open',  title: 'A week: what is not done',    span: 'week',  run: openReport,    filters: true, group: true, summary: true, help: 'The open stories worked on that week, with what is left on each.' },
@@ -608,8 +608,8 @@
         { key: 'todo',       title: 'My To Do list',                              run: todoReport,    filters: true, summary: true, help: 'The To Do tab on paper: open stories in your order, open items under each.' },
         { key: 'person',     title: 'By person',                   who: 'person', run: whoReport,     summary: true, help: 'Every story for one person: open ones, or all of them (optionally within dates).' },
         { key: 'team',       title: 'By team',                     who: 'team',   run: whoReport,     summary: true, help: 'Every story for one team.' },
-        { key: 'story',      title: 'One story',                   story: true,   run: storyReport,   noFields: true, help: 'Everything on one story: details, checklist and every note.' },
-        { key: 'due',        title: 'Items with a due day',                       run: dueReport,     filters: true, help: 'Open checklist items with a due day, soonest (and late) first.' },
+        { key: 'story',      title: 'One story',                   story: true,   run: storyReport,   noFields: true, help: 'Everything on one story: details, action items and every note.' },   // Story 6981
+        { key: 'due',        title: 'Items with a due day',                       run: dueReport,     filters: true, help: 'Open action items with a due day, soonest (and late) first.' },   // Story 6981
         { key: 'resolved',   title: 'Resolved between dates',      span: 'range', run: resolvedReport, filters: true, group: true, summary: true, help: 'What got finished: the stories resolved between the dates.' },
         { key: 'followups',  title: 'Follow-ups',                                 run: followReport,  filters: true, group: true, summary: true, help: 'Open stories flagged for a follow-up.' },
         // Story 6949: Time spent is hidden for now, with the minutes fields (Tony, 2026-12-04).

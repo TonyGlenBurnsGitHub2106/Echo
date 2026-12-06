@@ -1171,10 +1171,10 @@ class DailyWorkControllerSpec extends EchoWebSpec {
         when:
         mvc.perform(asUser(get('/api/daily-work/items').param('entryIds', '1')))
             .andExpect(status().isBadRequest())
-            .andExpect(content().json('{"error":"Ask for the checklists of up to 2000 stories at a time."}', true))
+            .andExpect(content().json('{"error":"Ask for the action items of up to 2000 stories at a time."}', true))
 
         then:
-        1 * service.listItems(_) >> { throw new IllegalArgumentException('Ask for the checklists of up to 2000 stories at a time.') }
+        1 * service.listItems(_) >> { throw new IllegalArgumentException('Ask for the action items of up to 2000 stories at a time.') }
     }
 
     def "items should answer 400 and never reach the service when an entry id is not a number"() {
@@ -1442,7 +1442,7 @@ class DailyWorkControllerSpec extends EchoWebSpec {
         when:
         mvc.perform(asUser(delete('/api/daily-work/items/' + id)))
             .andExpect(status().isNotFound())
-            .andExpect(content().json('{"error":"That checklist item is not in Echo."}', true))
+            .andExpect(content().json('{"error":"That action item is not in Echo."}', true))
 
         then:
         1 * service.deleteItem(id, null, 'tony') >> false

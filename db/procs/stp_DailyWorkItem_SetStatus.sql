@@ -32,6 +32,7 @@ Date        Developer    Description
 ----------  -----------  ------------------------------------------------------------
 2026-12-04  Felix        New (Story 6936).
 2026-12-04  Felix        Story 6949: five statuses; @prmWithSubItems = 0 sets the item alone.
+2026-12-06  Felix        Story 6981: the messages say "action item" (Leonardo has its own Checklists).
 
 */
 
@@ -40,14 +41,14 @@ SET XACT_ABORT ON
 
 IF ISNULL(@prmStatusCode, '') NOT IN ('open', 'inprogress', 'blocked', 'done', 'skipped')
 BEGIN
-    RAISERROR('A checklist item is Not started, In progress, Blocked, Done or Skipped. Nothing was saved.', 16, 1)
+    RAISERROR('An action item is Not started, In progress, Blocked, Done or Skipped. Nothing was saved.', 16, 1)
     RETURN
 END
 DECLARE @entry INT, @parent INT
 SELECT @entry = DailyWorkEntryID, @parent = ParentItemID FROM dbo.DailyWorkItem WHERE DailyWorkItemID = @prmItemID
 IF @entry IS NULL
 BEGIN
-    RAISERROR('That checklist item is no longer in Echo. Nothing was saved.', 16, 1)
+    RAISERROR('That action item is no longer in Echo. Nothing was saved.', 16, 1)
     RETURN
 END
 DECLARE @day DATE = ISNULL(@prmDay, CAST(GETDATE() AS DATE))

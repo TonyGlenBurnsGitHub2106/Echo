@@ -58,9 +58,9 @@
             var left = c.total - c.closed;
             var body = c.total
                 ? (left ? window.DWChecklist.html(e, { onlyOpen: true, title: 'Still to do' })
-                        : '<div class="dw-td-done" data-testid="dw-todo-all-done">&#10003; Every checklist item is done. ' +
+                        : '<div class="dw-td-done" data-testid="dw-todo-all-done">&#10003; Every action item is done. ' +   // Story 6981 (this file is no longer loaded; kept in step)
                           '<button type="button" class="dw-act resolve ready" data-td-resolve="' + e.id + '" data-testid="dw-todo-resolve"><span class="dw-act-ico">&#10003;</span>Resolve</button></div>')
-                : '<div class="dw-td-none">No checklist yet. <button type="button" class="dw-act" data-cl="add-item" data-entry="' + e.id + '" data-testid="dw-todo-add-item"><span class="dw-act-ico">&#9745;</span>Add an item</button></div>';
+                : '<div class="dw-td-none">No action items yet. <button type="button" class="dw-act" data-cl="add-item" data-entry="' + e.id + '" data-testid="dw-todo-add-item"><span class="dw-act-ico">&#9745;</span>Add an item</button></div>';
             return '<div class="dw-td' + (e.followUp ? ' follow' : '') + '" data-id="' + e.id + '" data-testid="dw-todo-story">' +
                 '<div class="dw-td-head">' +
                     '<span class="dw-td-grip" data-td-grip title="Drag to put it in a new place" aria-hidden="true">&#8942;&#8942;</span>' +
@@ -68,7 +68,7 @@
                     '<a class="dw-td-title" data-td-open="' + e.id + '" data-testid="dw-todo-title" href="/daily-work/story.html?id=' + e.id + '">' +
                         '<span class="dw-num">W-' + e.id + '</span> ' + esc(titleOf(e)) + '</a>' +
                     (e.followUp ? '<span class="dw-mark" title="Needs a follow-up">&#9873;</span>' : '') +
-                    (c.total ? '<span class="dw-progress" title="Checklist items done">' + c.closed + '/' + c.total + '</span>' : '') +
+                    (c.total ? '<span class="dw-progress" title="Action items done">' + c.closed + '/' + c.total + '</span>' : '') +
                 '</div>' +
                 '<div class="dw-td-body">' + body + '</div>' +
             '</div>';

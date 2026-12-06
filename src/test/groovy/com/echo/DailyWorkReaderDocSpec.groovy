@@ -70,7 +70,7 @@ class DailyWorkReaderDocSpec extends Specification {
         def md = DailyWorkReaderDoc.markdown(story(items: items), null)
 
         then:
-        md.contains('## Checklist\n\n- First *(done 12/04/2026)*\n\n    - step one\n    - **step two**\n\n    - Child *(skipped)*\n- Second *(open, due 12/10/2026)*')
+        md.contains('## Action Items\n\n- First *(done 12/04/2026)*\n\n    - step one\n    - **step two**\n\n    - Child *(skipped)*\n- Second *(open, due 12/10/2026)*')
     }
 
     def "an item detail the list cut short is read whole"() {
@@ -125,7 +125,7 @@ class DailyWorkReaderDocSpec extends Specification {
         def md = DailyWorkReaderDoc.markdown(story(), null)
 
         then:
-        !md.contains('## Checklist')
+        !md.contains('## Action Items')
         !md.contains('## Notes')
         !md.contains('## Links')
         !md.contains('\n\n\n')

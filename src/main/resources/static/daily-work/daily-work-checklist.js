@@ -18,6 +18,10 @@
  *
  * Needs daily-work-sheet.js (DWSheet) and a host: DWChecklist.setHost({ reload(entryId, anchorSel),
  * esc, shortDay, today, fail, notesOf(entryId) }).
+ *
+ * Story 6981: the user sees "Action Items" now, never "Checklist" (Tony: "It Leonardo it should not be
+ * called checklists ... as we have that concept already ... It should also be renamed in echo to match.").
+ * Names in code, test ids, CSS classes and view-state keys keep "checklist" so nothing breaks.
  */
 (function () {
     'use strict';
@@ -101,7 +105,7 @@
 
     /**
      * The checklist block for a story. o.always = draw it even with no items (the story page);
-     * o.onlyOpen = only what is still open (the To Do tab); o.title = the heading ('Checklist').
+     * o.onlyOpen = only what is still open (the To Do tab); o.title = the heading ('Action Items', Story 6981).
      * Story 6947: the heading carries + Add item, so adding is where the list is.
      */
     function html(entry, o) {
@@ -114,8 +118,8 @@
         var shown = kidsOf(entry.id, null).filter(function (i) { return !o.onlyOpen || !isClosedItem(i); });
         return '<div class="dw-cl' + (arranging ? ' arranging' : '') + '" data-entry="' + entry.id + '" data-testid="dw-checklist">' +
             '<div class="dw-cl-head">' +
-                '<span class="dw-cl-name">' + H.esc(o.title || 'Checklist') + '</span>' +
-                '<span class="dw-sub" data-testid="dw-checklist-count">' + (c.total ? c.closed + ' of ' + c.total + ' done' : 'no items yet') + '</span>' +
+                '<span class="dw-cl-name">' + H.esc(o.title || 'Action Items') + '</span>' +   // Story 6981: was 'Checklist'
+                '<span class="dw-sub" data-testid="dw-checklist-count">' + (c.total ? c.closed + ' of ' + c.total + ' done' : 'no action items yet') + '</span>' +
                 '<span class="dw-spacer"></span>' +
                 '<button type="button" class="dw-btn dw-cl-btn add" data-cl="add-item" data-entry="' + entry.id + '" data-testid="dw-checklist-add">+ Add item</button>' +
                 (all.length > 1 ? '<button type="button" class="dw-btn dw-cl-btn' + (arranging ? ' on' : '') + '" data-cl="arrange" data-testid="dw-checklist-arrange"' +
@@ -163,7 +167,7 @@
         var story = H.entryTitle(entryId);
         window.DWSheet.open({
             badge: 'Item',
-            title: parent ? 'Add a sub-item under: ' + parent.title : 'Add a checklist item to: ' + story,
+            title: parent ? 'Add a sub-item under: ' + parent.title : 'Add an action item to: ' + story,   // Story 6981
             html: fieldsHtml(null),
             onOpen: function (sh) { sh.querySelector('#dwItTitle').focus(); },
             onSave: async function (sh, warn) {
@@ -247,7 +251,7 @@
     }
 
     async function deleteItem(i, kidCount) {
-        var ok = await window.Picasso.confirmDelete('Delete checklist item: ' + i.title + '?\n\n' +
+        var ok = await window.Picasso.confirmDelete('Delete action item: ' + i.title   /* Story 6981 */ + '?\n\n' +
             (kidCount ? 'Its ' + kidCount + (kidCount === 1 ? ' sub-item goes' : ' sub-items go') + ' with it, and so do their Done notes. ' : 'Its Done note goes with it. ') +
             'Notes written on it stay on the story. This cannot be undone.');
         if (!ok) return;

@@ -61,7 +61,8 @@ public final class DailyWorkReaderDoc {
 
         List<Item> items = e.items() == null ? List.of() : e.items();
         if (!items.isEmpty()) {
-            md.append("## Checklist\n\n");
+            // Story 6981: the heading says Action Items (was Checklist)
+            md.append("## Action Items\n\n");
             checklist(md, items, null, 0, fullDetail);
             md.append("\n");
         }

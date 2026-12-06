@@ -201,7 +201,7 @@
             (M.mode === 'todo' ? '<span class="dw-td-rank" data-testid="dw-todo-rank">' + (n + 1) + '</span>' : '') +
             (M.mode === 'todo'
                 ? '<a class="dwi-band-name" href="/daily-work/story.html?id=' + e.id + '" data-testid="dw-todo-title" title="Open the story"><span class="dw-num">W-' + e.id + '</span> ' + esc(titleOf(e)) + '</a>'
-                : '<span class="dwi-band-name">Checklist</span>') +
+                : '<span class="dwi-band-name">Action Items</span>') +   // Story 6981: was "Checklist"
             (items.length ? '<span class="dwi-prog" title="Items closed">' + closed + '/' + items.length + '</span>' : '') +
             // Tony: "I don't see a way to edit, resolve, etc. stories anymore" -- the story's own actions, always on its band.
             (M.mode === 'todo' ? '<span class="dw-head-acts">' +
@@ -215,7 +215,7 @@
             '<button type="button" class="dw-btn primary dwi-add" data-dwi="add" data-entry="' + e.id + '" data-testid="dw-checklist-add">+ Item</button>' +
         '</div>';
         var body = kidsOf(e.id, null).filter(shows).map(function (i, idx, arr) { return rowHtml(e.id, i, 0, openSet); }).join('');
-        if (!items.length) body = '<div class="dwi-none">No items yet. + Item adds one.</div>';
+        if (!items.length) body = '<div class="dwi-none">No action items yet. + Item adds one.</div>';   // Story 6981
         else if (!body) body = '<div class="dwi-none">Nothing here matches the filters.</div>';
         return '<div class="dwi-band' + (folded ? ' collapsed' : '') + (e.followUp ? ' follow' : '') + '" data-id="' + e.id + '" data-testid="dw-todo-story">' +
             head + '<div class="dwi-band-body" data-parent="" data-entry="' + e.id + '">' + body + '</div></div>';

@@ -257,7 +257,7 @@ public class DailyWorkService {
     public List<Item> listItems(List<Integer> entryIds) {
         List<Integer> ids = entryIds == null ? List.of()
             : new ArrayList<>(new LinkedHashSet<>(entryIds.stream().filter(x -> x != null && x > 0).toList()));
-        if (ids.size() > 2000) throw new IllegalArgumentException("Ask for the checklists of up to 2000 stories at a time.");
+        if (ids.size() > 2000) throw new IllegalArgumentException("Ask for the action items of up to 2000 stories at a time.");   // Story 6981
         return ids.isEmpty() ? List.of() : repo.listItems(ids);
     }
 
