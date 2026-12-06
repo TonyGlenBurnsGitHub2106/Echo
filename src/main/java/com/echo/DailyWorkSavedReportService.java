@@ -3,6 +3,9 @@ package com.echo;
 import com.echo.DailyWorkSavedReportModels.SavedReport;
 import com.echo.DailyWorkSavedReportModels.SavedReportDraft;
 import org.springframework.stereotype.Service;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.util.List;
 import java.util.regex.Pattern;
@@ -19,6 +22,7 @@ public class DailyWorkSavedReportService {
     static final int DESCRIPTION_MAX = 1000;
     static final int PARAMS_MAX = 4000;
     private static final Pattern KEY = Pattern.compile("^[a-z0-9][a-z0-9-]{0,39}$");
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     private final DailyWorkSavedReportRepository repo;
 
@@ -49,8 +53,24 @@ public class DailyWorkSavedReportService {
         String params = trim(d.params());
         if (params.isEmpty()) params = "{}";
         if (!params.startsWith("{") || !params.endsWith("}")) throw new IllegalArgumentException("The report's choices could not be read.");
+        params = withoutDates(params);
         if (params.length() > PARAMS_MAX) throw new IllegalArgumentException("The report has too many choices to save.");
         return new SavedReportDraft(name, desc.isEmpty() ? null : desc, key, params);
+    }
+
+    /** Story 6974 (Tony: "The report saves the day also. This should still be supplied by the user ... once it has a
+     *  saved date ... it is of no value"): a saved report never keeps a day or dates. A ready-made range ("Last week")
+     *  is not a date and stays. */
+    static final List<String> DATE_KEYS = List.of("day", "from", "to", "dayRel");
+
+    static String withoutDates(String params) {
+        JsonNode n;
+        try { n = JSON.readTree(params); }
+        catch (RuntimeException e) { throw new IllegalArgumentException("The report's choices could not be read."); }
+        if (!(n instanceof ObjectNode o)) throw new IllegalArgumentException("The report's choices could not be read.");
+        if (DATE_KEYS.stream().noneMatch(o::has)) return params;
+        DATE_KEYS.forEach(o::remove);
+        return JSON.writeValueAsString(o);
     }
 
     private static String trim(String s) { return s == null ? "" : s.strip(); }

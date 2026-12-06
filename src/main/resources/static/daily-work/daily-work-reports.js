@@ -849,7 +849,7 @@
             if (last.fKind) host.querySelector('#dwRpFKind').value = last.fKind;
         } catch (e) { host.querySelector('#dwRpHelp').textContent = e.message; }
         refreshSelects();
-        if (mPending) { var p = mPending; mPending = null; openSaved(p); }
+        if (mPending) { var p = mPending; mPending = null; openSaved(p.report, p.dates); }
     }
 
     function remember() {
@@ -908,23 +908,32 @@
 
     var mSavedHost = null, mSavedOpts = {}, mSaved = [], mPending = null;
 
-    /** The choices a saved report keeps: everything on the form, with "today" kept as today. */
+    /** The choices a saved report keeps: everything on the form but the day and the dates. Story 6974 (Tony: "The
+     *  report saves the day also. This should still be supplied by the user"): the day or dates are picked each time
+     *  it runs. A ready-made range ("Last week") is not a date and is kept. */
+    var DATE_KEYS = ['day', 'from', 'to', 'dayRel'];
     function paramsOf(c) {
         var p = {};
-        Object.keys(c).forEach(function (k) { if (c[k] !== '' && c[k] != null) p[k] = c[k]; });
-        if (p.dayRel === 'today') delete p.day;
-        if (p.preset) { delete p.from; delete p.to; }
-        if (!p.useRange && (kindOf(p.kind).span === 'day' || kindOf(p.kind).span === 'week')) { delete p.from; delete p.to; delete p.preset; }
+        Object.keys(c).forEach(function (k) { if (c[k] !== '' && c[k] != null && DATE_KEYS.indexOf(k) < 0) p[k] = c[k]; });
+        if (!p.useRange && (kindOf(p.kind).span === 'day' || kindOf(p.kind).span === 'week')) delete p.preset;
         return p;
+    }
+
+    /** Story 6974: does this saved report run over a day, a week or dates (so the run asks for them)? */
+    function dateKind(p) {
+        var k = kindOf(p.kind);
+        if ((k.span === 'day' || k.span === 'week') && !p.useRange) return k.span;
+        return k.span === 'range' || k.span === 'day' || k.span === 'week' ? 'range' : '';
     }
 
     /** Plain words for what a saved report runs: the report, its dates, and any filter or grouping. */
     function describe(p) {
         var k = kindOf(p.kind), bits = [k.title];
-        if ((k.span === 'day' || k.span === 'week') && !p.useRange) bits.push(p.dayRel === 'today' || !p.day ? (k.span === 'week' ? 'the week of the day you run it' : 'the day you run it') : (k.span === 'week' ? 'the week of ' : '') + us(parse(p.day)));
+        // Story 6974: no saved report keeps a day or dates; they are picked when it runs
+        if ((k.span === 'day' || k.span === 'week') && !p.useRange) bits.push(k.span === 'week' ? 'the week you pick when you run it' : 'the day you pick when you run it');
         else if (k.span || p.useRange || k.who) {
             if (p.preset) bits.push(presetLabel(p.preset).toLowerCase());
-            else if (p.from || p.to) bits.push(us(parse(p.from)) + ' to ' + us(parse(p.to)));
+            else if (!k.who) bits.push('the dates you pick when you run it');
         }
         if (k.who === 'person' && p.contactName) bits.push(p.contactName);
         if (k.who === 'team' && p.teamName) bits.push(p.teamName);
@@ -947,7 +956,12 @@
         return mSaved;
     }
 
-    function savedParams(r) { try { return JSON.parse(r.params || '{}') || {}; } catch (e) { return {}; } }
+    /** A saved report's choices. Story 6974: a day or dates saved before 1.28.1 are ignored, so the run asks. */
+    function savedParams(r) {
+        var p; try { p = JSON.parse(r.params || '{}') || {}; } catch (e) { p = {}; }
+        DATE_KEYS.forEach(function (k) { delete p[k]; });
+        return p;
+    }
 
     /** The Save New Report sheet (report null) or the Edit sheet of a saved report. keepParams: change only the
      *  name and description (the Saved Reports tab's Edit); otherwise the form's choices are saved too. */
@@ -985,12 +999,42 @@
         });
     }
 
-    /** Open a saved report's choices in the Reports tab (Change settings): Save changes then goes back to it. */
-    function openSaved(report) {
-        if (!mHost || !mHost.getAttribute('data-mounted') || !mLookups) { mPending = report; return; }
+    /** Open a saved report's choices in the Reports tab: every choice can be changed there, and the report run with
+     *  them. Save changes then goes back to it (name and description too). dates: the day or dates picked on its row. */
+    function openSaved(report, dates) {
+        if (!mHost || !mHost.getAttribute('data-mounted') || !mLookups) { mPending = { report: report, dates: dates }; return; }
         mLoaded = report;
-        applyChoices(savedParams(report));
-        mHost.querySelector('#dwRpHelp').textContent = 'Opened "' + report.name + '". Change anything, then Save changes, or Save New Report for a copy.';
+        var p = savedParams(report);
+        Object.keys(dates || {}).forEach(function (k) { if (dates[k]) p[k] = dates[k]; });
+        applyChoices(p);
+        mHost.querySelector('#dwRpHelp').textContent = 'Editing "' + report.name + '". Its saved choices are filled in. Change any of them and run it, ' +
+            'then Save changes to keep them (the name and description are there too), or Save New Report for a copy. The day or dates are never saved.';
+    }
+
+    /** Story 6974: the day or dates a saved report runs for, picked on its row (today, or its ready-made range, unless
+     *  changed). */
+    function runDatesHtml(r, p) {
+        var dk = dateKind(p);
+        if (!dk) return '';
+        if (dk === 'day' || dk === 'week') {
+            return '<div class="dw-sr-dates"><label for="dwSrDay' + r.id + '">' + (dk === 'week' ? 'A day in the week' : 'The day') + '</label>' +
+                '<input type="date" id="dwSrDay' + r.id + '" data-sr-date="day" data-testid="dw-saved-day" value="' + iso(today()) + '"></div>';
+        }
+        return '<div class="dw-sr-dates"><label for="dwSrPreset' + r.id + '">Dates</label>' +
+            '<select id="dwSrPreset' + r.id + '" data-sr-date="preset" data-testid="dw-saved-preset">' +
+                PRESETS.map(function (x) { return '<option value="' + x.v + '"' + (x.v === (p.preset || '') ? ' selected' : '') + '>' + esc(x.label) + '</option>'; }).join('') + '</select>' +
+            '<span class="dw-sr-two"' + (p.preset ? ' hidden' : '') + '>' +
+                '<input type="date" data-sr-date="from" data-testid="dw-saved-from" aria-label="From" value="' + iso(addDays(today(), -6)) + '"><span>to</span>' +
+                '<input type="date" data-sr-date="to" data-testid="dw-saved-to" aria-label="To" value="' + iso(today()) + '"></span></div>';
+    }
+
+    /** The day or dates picked on a saved report's row, as choices. */
+    function rowDates(row, p) {
+        function v(k) { var el = row.querySelector('[data-sr-date="' + k + '"]'); return el ? el.value : ''; }
+        var dk = dateKind(p);
+        if (dk === 'day' || dk === 'week') return { day: v('day') || iso(today()) };
+        if (dk === 'range') return v('preset') ? { preset: v('preset') } : { preset: '', from: v('from'), to: v('to') };
+        return {};
     }
 
     function savedRowHtml(r) {
@@ -999,12 +1043,13 @@
             '<div class="dw-sr-head"><span class="dw-sr-name">' + esc(r.name) + '</span></div>' +
             (r.description ? '<div class="dw-sr-desc sl-md">' + (window.DWFormat ? window.DWFormat.md(r.description) : esc(r.description)) + '</div>' : '') +
             '<div class="dw-sr-what">' + esc(describe(p)) + '</div>' +
+            runDatesHtml(r, p) +
             '<div class="dw-sr-btns">' +
                 '<button type="button" class="dw-btn" data-sr-act="show" data-testid="dw-saved-show">Show it here</button>' +
                 '<button type="button" class="dw-btn primary" data-sr-act="print" data-testid="dw-saved-print">Print</button>' +
                 '<button type="button" class="dw-btn" data-sr-act="copy" data-testid="dw-saved-copy">Copy</button>' +
-                '<button type="button" class="dw-btn" data-sr-act="open" data-testid="dw-saved-open" title="Open its choices on the Reports tab to change them">Change Settings</button>' +
-                '<button type="button" class="dw-btn" data-sr-act="edit" data-testid="dw-saved-edit">Edit</button>' +
+                // Story 6974 (Tony: "We should be able to edit all of the parameters on a saved report also")
+                '<button type="button" class="dw-btn" data-sr-act="edit" data-testid="dw-saved-edit" title="Open it on the Reports tab with its saved choices filled in: change any of them, run it, and Save changes to keep them">Edit</button>' +
                 '<button type="button" class="dw-btn" data-sr-act="delete" data-testid="dw-saved-delete">Delete</button>' +
             '</div>' +
             '<div class="dw-sr-out" data-testid="dw-saved-out"></div>' +
@@ -1019,6 +1064,7 @@
         if (count) count.textContent = mSaved.length ? mSaved.length + (mSaved.length === 1 ? ' report' : ' reports') : '';
         list.innerHTML = mSaved.length ? mSaved.map(savedRowHtml).join('')
             : '<div class="dw-empty" data-testid="dw-saved-empty">No saved reports yet. On the Reports tab, pick a report and its choices, then tap Save New Report.</div>';
+        if (window.PicassoSelect) Array.prototype.forEach.call(list.querySelectorAll('select'), function (s) { window.PicassoSelect.refresh(s); });
     }
 
     async function mountSaved(host, opts) {
@@ -1028,6 +1074,12 @@
             host.setAttribute('data-mounted', '1');
             host.innerHTML = '<div class="dw-sr-list" id="dwSrList" data-testid="dw-saved-list"><div class="dw-empty">Loading...</div></div>';
             host.addEventListener('click', onSavedClick);
+            // Story 6974: a ready-made range on a row hides its two dates
+            host.addEventListener('change', function (e) {
+                if (e.target.getAttribute('data-sr-date') !== 'preset') return;
+                var two = e.target.closest('.dw-sr-dates').querySelector('.dw-sr-two');
+                if (two) two.hidden = !!e.target.value;
+            });
         }
         await paintSaved();
     }
@@ -1037,10 +1089,9 @@
         var row = b.closest('[data-sr]'), id = +row.getAttribute('data-sr');
         var r = mSaved.filter(function (x) { return x.id === id; })[0]; if (!r) return;
         var act = b.getAttribute('data-sr-act');
-        if (act === 'edit') { saveSheet(r, true); return; }
-        if (act === 'open') {
+        if (act === 'edit') {
             if (mSavedOpts.goReports) mSavedOpts.goReports();
-            openSaved(r);
+            openSaved(r, rowDates(row, savedParams(r)));
             return;
         }
         if (act === 'delete') {
@@ -1057,7 +1108,9 @@
         Array.prototype.forEach.call(btns, function (x) { x.disabled = true; });
         if (act === 'show') out.innerHTML = '<div class="dw-empty">Working on it...</div>';
         try {
-            var made = await make(savedParams(r));
+            var rp = savedParams(r), rd = rowDates(row, rp);   // Story 6974: the day or dates picked on the row
+            Object.keys(rd).forEach(function (k) { rp[k] = rd[k]; });
+            var made = await make(rp);
             mLastHtml = made.html; mLastTitle = r.name;
             if (act === 'show') out.innerHTML = '<div class="dw-rp-paper" data-testid="dw-saved-paper">' + made.html + '</div>';
             if (act === 'print') printNow(made.html, r.name);
@@ -1092,6 +1145,6 @@
         storyHtml: storyHtml,
         storyTabHtml: storyTabHtml,   // Story 6949
         lastHtml: function () { return mLastHtml; },
-        pure: { presetSpan: presetSpan, keepStory: keepStory, fieldsOf: fieldsOf, headOf: headOf, metaLine: metaLine, spanOf: spanOf, paramsOf: paramsOf }
+        pure: { presetSpan: presetSpan, keepStory: keepStory, fieldsOf: fieldsOf, headOf: headOf, metaLine: metaLine, spanOf: spanOf, paramsOf: paramsOf, dateKind: dateKind }
     };
 })();

@@ -56,6 +56,31 @@ class DailyWorkSavedReportServiceSpec extends EchoSpockBaseSpec {
         'the choices are too many' | new SavedReportDraft('A', null, 'todo', '{"a":"' + 'x' * 4000 + '"}') | "The report has too many choices to save."
     }
 
+    def "Story 6974: a saved report never keeps a day or dates, but keeps a ready-made range"() {
+        when:
+        service.save(0, new SavedReportDraft('A', null, 'week-done',
+            '{"kind":"week-done","day":"2026-12-05","dayRel":"today","from":"2026-12-01","to":"2026-12-05","preset":"lastweek","which":"open"}'), 'tony')
+
+        then:
+        1 * repo.save(0, { SavedReportDraft d ->
+            !d.params().contains('2026') && !d.params().contains('dayRel') &&
+            d.params().contains('"preset":"lastweek"') && d.params().contains('"which":"open"') }, 'tony') >> 1
+        repo.list() >> [report(1)]
+    }
+
+    def "Story 6974: choices with no dates are saved as sent"() {
+        expect:
+        DailyWorkSavedReportService.withoutDates('{"kind":"todo"}') == '{"kind":"todo"}'
+    }
+
+    def "Story 6974: choices that are not JSON are refused"() {
+        when:
+        DailyWorkSavedReportService.withoutDates('{not json}')
+
+        then:
+        thrown(IllegalArgumentException)
+    }
+
     def "a saved report that vanished between the save and the list is a refusal"() {
         given:
         repo.save(_, _, _) >> 9

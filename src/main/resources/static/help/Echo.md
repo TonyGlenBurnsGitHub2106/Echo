@@ -759,15 +759,18 @@ the clipboard, or download it). The reports:
 
 **Saved Reports** (the Saved Reports tab, since 12/05/2026, Story 6961). On the Reports tab, set up a report
 the way you like it and tap **Save New Report**: give it a name and, if you like, what it is for. It keeps
-every choice. A ready-made range is kept by its name, so a report saved as **Last week** always runs for last
-week, and a day report saved on today's date runs for the day you open it. Names are unique.
+every choice except the day or the dates, which you pick each time it runs (since 1.28.1, Story 6974). A
+ready-made range is a choice, not a date, so a report saved as **Last week** always runs for last week.
+Names are unique.
 
-- The **Saved Reports** tab lists them, each with what it runs. **Show it here** runs it on the tab,
-  **Print** gives the Print menu, **Copy** puts it on the clipboard.
-- **Change Settings** opens its choices on the Reports tab. Change anything, then **Save changes to** it,
-  or **Save New Report** for a copy under another name.
-- **Edit** changes its name and what it is for. **Delete** asks first; it deletes only the saved choices,
-  never your stories.
+- The **Saved Reports** tab lists them, each with what it runs. A report that runs for a day or a week shows
+  **The day** (today unless you change it). A report over dates shows **Dates**: its ready-made range, or two
+  dates to pick. **Show it here** runs it on the tab, **Print** gives the Print menu, **Copy** puts it on the
+  clipboard.
+- **Edit** opens it on the Reports tab with its saved choices filled in. They are only the starting point:
+  change any of them and run it. To keep the changes, tap **Save changes to** it (its name and what it is for
+  are there too), or **Save New Report** for a copy under another name.
+- **Delete** asks first. It deletes only the saved choices, never your stories.
 - Print on the Saved Reports tab prints the list of saved reports.
 
 Echo remembers the last report you chose. On the To Do tab, the header's **Print** prints the To Do list.

@@ -357,6 +357,12 @@ a.dw-act { text-decoration: none; }
 .dw-sr-desc { margin: 3px 0 0; font-size: 14px; color: #374151; }
 .dw-sr-what { margin: 4px 0 8px; font-size: 12.5px; color: #6B7280; }
 .dw-sr-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Story 6974: the day or dates a saved report runs for, picked on its row */
+.dw-sr-dates { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 0 8px; font-size: 13px; color: #374151; }
+.dw-sr-dates label { font-weight: 600; }
+.dw-sr-dates input[type=date] { font: inherit; padding: 3px 6px; border: 1px solid #D1D5DB; border-radius: 6px; }
+.dw-sr-two { display: inline-flex; align-items: center; gap: 6px; }
+.dw-sr-two[hidden] { display: none; }
 .dw-sr-out:not(:empty) { margin-top: 10px; border: 1px solid #E5E7EB; border-radius: 8px; background: #FAFBFC; padding: 12px; max-height: 70vh; overflow: auto; }
 @media (max-width: 760px) {
     .dw-rp { grid-template-columns: 1fr; }
