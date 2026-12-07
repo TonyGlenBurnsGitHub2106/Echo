@@ -93,6 +93,13 @@ function Unprotect-Bytes([byte[]]$all, [string]$pass) {
     return $plain
 }
 
+# Tony's house rule: nothing is ever permanently deleted, only sent to the Recycle Bin (Rex, 2026-12-07, caught it).
+function Send-ToRecycleBin([string]$path) {
+    if (-not (Test-Path $path)) { return }
+    Add-Type -AssemblyName Microsoft.VisualBasic
+    [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($path, 'OnlyErrorDialogs', 'SendToRecycleBin')
+}
+
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $work = Join-Path $env:TEMP "agent-skills-$stamp"
 $memo = Join-Path $AgentHome 'agent-skills-backup.json'
@@ -117,7 +124,7 @@ if (-not $Restore) {
     $check = Unprotect-Bytes ([IO.File]::ReadAllBytes($target)) $pass
     if ($check.Length -ne (Get-Item $zip).Length) { throw 'The backup did not read back the same. Do not rely on it.' }
     @{ destination = $Destination } | ConvertTo-Json | Set-Content -Path $memo -Encoding ascii
-    if (-not $KeepTemp) { Remove-Item -Path $work -Recurse -Force }   # our own temporary copy (a plain zip), never the user's files
+    if (-not $KeepTemp) { Send-ToRecycleBin $work }   # our own temporary copy (a plain zip), never the user's files
     Write-Host ("Backed up: {0} ({1:N0} KB, encrypted, checked)" -f $target, ((Get-Item $target).Length / 1KB))
 } else {
     if (-not $File) { throw 'Say which backup: -File "<path to agent-skills-....skb>".' }
@@ -130,7 +137,7 @@ if (-not $Restore) {
     $zip = Join-Path $work 'skills.zip'
     [IO.File]::WriteAllBytes($zip, $plain)
     [IO.Compression.ZipFile]::ExtractToDirectory($zip, $To)
-    if (-not $KeepTemp) { Remove-Item -Path $work -Recurse -Force }
+    if (-not $KeepTemp) { Send-ToRecycleBin $work }
     Write-Host "Restored into $To"
     Write-Host "Nothing in your live skills was changed. Move the folders you need from $To\skills into $AgentHome\skills."
 }
