@@ -1,6 +1,6 @@
 ---
 name: echo-solutions
-description: Echo's Solutions, Tony's work tracker (a solution holds projects, projects hold nested items, plus notes, questions and decisions, the log, files and links). Use when Tony says "Solutions", "the tracker", "the runbook", "add that to the solution", "log that", "what is open on <solution>", or names a solution. How to start every session and where the full contract is.
+description: Echo's Solutions, Tony's work tracker (a solution holds projects, projects hold nested items, plus notes, questions and decisions, the log, files and links). Use when Tony says "Solutions", "the tracker", "the runbook", "add that to the solution", "log that", "what is open on <solution>", or names a solution, including the Claims Batch solution (alias echo-claims). Also the skill to use when another skill says "if an echo skill is available" for Solutions work. How to start every session and where the full contract is.
 ---
 
 # Echo Solutions
@@ -13,6 +13,7 @@ Read `echo-check` once for the address and the key headers (`$h`). `$E` is `{{EC
    examples. Read the **Added** notes at the top for what is new since you last looked. If something is
    not in the spec, you cannot do it. Say so; do not guess a path.
 2. `GET $E/api/solutions` lists the solutions shared with you. Others answer "not found", on purpose.
+   A solution by its alias: `GET $E/api/solutions/by-alias/echo-claims` (the Claims Batch solution).
 3. On the solution you work in, read "since you were last here" and the note for next time (the spec
    names the calls) before you change anything.
 

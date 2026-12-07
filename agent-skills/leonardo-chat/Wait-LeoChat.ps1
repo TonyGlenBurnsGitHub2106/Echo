@@ -9,8 +9,8 @@ param(
     [int]$MaxMinutes = 240
 )
 $ErrorActionPreference = 'Stop'
-$code = [Environment]::GetEnvironmentVariable('LEO_CLIENT', 'User')
-$key  = [Environment]::GetEnvironmentVariable('LEO_CLIENT_KEY', 'User')
+$code = $env:LEO_CLIENT;     if (-not $code) { $code = [Environment]::GetEnvironmentVariable('LEO_CLIENT', 'User') }
+$key  = $env:LEO_CLIENT_KEY; if (-not $key)  { $key  = [Environment]::GetEnvironmentVariable('LEO_CLIENT_KEY', 'User') }
 if (-not $code -or -not $key) { Write-Output "outcome: error"; Write-Output "Set the user environment variables LEO_CLIENT and LEO_CLIENT_KEY first."; exit 1 }
 $h = @{ 'X-Leo-Client' = $code.Trim(); 'X-Leo-Client-Key' = $key.Trim() }
 $base = $BaseUrl.TrimEnd('/')
@@ -33,10 +33,17 @@ while ((Get-Date) -lt $until) {
             exit 0
         }
     } catch {
+        # 401 / 403 / 429: stop and tell Tony. Anything else (restart, 502, 503, no connection): retry every 30 seconds.
+        $status = 0
+        try { $status = [int]$_.Exception.Response.StatusCode } catch { $status = 0 }
+        if ($status -eq 401 -or $status -eq 403 -or $status -eq 429) {
+            Write-Output ("outcome: stop {0}" -f $status)
+            Write-Output $_.Exception.Message
+            exit 1
+        }
         $fails++
-        Write-Output ("retry: {0}" -f $_.Exception.Message)
-        if ($fails -ge 10) { Write-Output "outcome: error"; exit 1 }
-        Start-Sleep -Seconds ([Math]::Min(60, 5 * $fails))
+        Write-Output ("retry: {0} {1} (try {2}, again in 30 seconds)" -f $status, $_.Exception.Message, $fails)
+        Start-Sleep -Seconds 30
     }
 }
 Write-Output "outcome: cap"
