@@ -153,8 +153,13 @@ public class DailyWorkService {
             notes = new ArrayList<>();
             for (NoteDraft n : d.noteItems()) {
                 if (n == null || n.text() == null || n.text().isBlank()) continue;
+                // Story 6999: keep the label. It was dropped here, so a note added on the story form (or a new story from
+                // + Log work) lost its label. null = leave a saved note's label alone; "" = no label.
+                String label = n.label() == null ? null : n.label().strip();
+                if (label != null && label.length() > MAX_NOTE_LABEL)
+                    throw new IllegalArgumentException("A note label is up to " + MAX_NOTE_LABEL + " characters.");
                 notes.add(new NoteDraft(positiveOrNull(n.id()), n.noteDate() == null ? LocalDate.now() : n.noteDate(),
-                    n.text().trim()));
+                    n.text().trim(), null, label));
             }
             if (notes.size() > MAX_NOTES) throw new IllegalArgumentException("A story can hold up to " + MAX_NOTES + " notes.");
         }

@@ -281,11 +281,13 @@
         }).join('');
     }
 
-    async function addNamed(kind, text) {
+    async function addNamed(kind, text, teamId) {
         var name = String(text || '').trim();
         if (!name) { await window.Picasso.message('Type the name in the box first, then tap Add.'); return null; }
         var body = { name: name };
-        if (kind === 'contacts' && $('fldTeam').value) body.teamId = +$('fldTeam').value;
+        // Story 6999: the Log work sheet passes its own team; the story form reads its own.
+        var team = teamId !== undefined ? teamId : ($('fldTeam').value ? +$('fldTeam').value : null);
+        if (kind === 'contacts' && team) body.teamId = team;
         var r = await window.LWAuth.apiPost('/api/daily-work/' + kind, body, 'POST');
         if (!r || !r.ok || !r.data) { await window.Picasso.error(fail(r, 'That could not be added.')); return null; }
         var list = kind === 'teams' ? mLookups.teams : (kind === 'kinds' ? mLookups.kinds : mLookups.contacts);
@@ -1337,7 +1339,9 @@
         var r = await window.LWAuth.apiGet('/api/daily-work/entries?status=open&top=500');
         if (!r || !r.ok || !Array.isArray(r.data)) { await window.Picasso.error(fail(r, 'Could not read the open stories.')); return; }
         var stories = r.data;
-        var made = null;   // a story made from the + Add row
+        function opts(list) {
+            return '<option value=""></option>' + list.map(function (o) { return '<option value="' + esc(o.id) + '">' + esc(o.name) + '</option>'; }).join('');
+        }
         window.DWSheet.open({
             badge: 'Log work',
             title: 'Log work on a story',
@@ -1346,41 +1350,103 @@
                     '<option value=""></option>' +
                     stories.map(function (e) { return '<option value="' + e.id + '">' + esc(numberOf(e) + ' ' + titleOf(e).text) + '</option>'; }).join('') +
                 '</select>' +
+                // Story 6999: + Add new story makes the story right here (Tony: "It does not really add the story"). It used to
+                // close this sheet and open the story form, where the work went into What did you do? and not into a note,
+                // and the day was lost. A story still needs Who for, Team and Kind of work (Story 6949), so they show here.
+                '<div class="dw-lw-new" id="dwLwNew" data-testid="dw-log-new" hidden>' +
+                    '<div class="dw-lw-new-head"><span class="dw-lw-new-badge">New story</span>' +
+                        '<button type="button" class="dw-linkbtn" id="dwLwPickOld" data-testid="dw-log-new-cancel">Pick a story I have instead</button></div>' +
+                    '<label class="dw-nm-label" for="dwLwTitle">Title</label>' +
+                    '<input type="text" id="dwLwTitle" class="dw-nm-input" maxlength="200" autocomplete="off" data-testid="dw-log-new-title">' +
+                    '<div class="dw-lw-new-row">' +
+                        '<div><label class="dw-nm-label" for="dwLwContact">Who for <span class="dw-req">*</span></label>' +
+                            '<select id="dwLwContact" data-testid="dw-log-new-contact" data-ps-add="Add contact" data-ps-placeholder="Pick a contact">' + opts(mLookups.contacts) + '</select></div>' +
+                        '<div><label class="dw-nm-label" for="dwLwTeam">Team <span class="dw-req">*</span></label>' +
+                            '<select id="dwLwTeam" data-testid="dw-log-new-team" data-ps-add="Add team" data-ps-placeholder="Pick a team">' + opts(mLookups.teams) + '</select></div>' +
+                        '<div><label class="dw-nm-label" for="dwLwKind">Kind of work <span class="dw-req">*</span></label>' +
+                            '<select id="dwLwKind" data-testid="dw-log-new-kind" data-ps-add="Add kind" data-ps-placeholder="Pick a kind">' + opts(mLookups.kinds) + '</select></div>' +
+                    '</div>' +
+                '</div>' +
                 '<label class="dw-nm-label" for="dwLwDay">Day</label>' +
                 '<input type="date" id="dwLwDay" class="dw-nm-date" data-testid="dw-log-day" value="' + isoDay(new Date()) + '">' +
+                window.DWNotes.labelFieldHtml('dwLwLabel', '') +   // Story 6999: the same Label box every note window has
                 '<label class="dw-nm-label" for="dwLwText">What did you do?</label>' +
                 '<textarea id="dwLwText" class="dw-nm-text" rows="6" data-testid="dw-log-text" placeholder="What you did on it"></textarea>',
             onOpen: function (sh) {
                 var sel = sh.querySelector('#dwLwStory');
+                var box = sh.querySelector('#dwLwNew');
+                var team = sh.querySelector('#dwLwTeam'), kind = sh.querySelector('#dwLwKind'), who = sh.querySelector('#dwLwContact');
                 refreshSelect(sel);
-                sel.addEventListener('ps-add', async function (ev) {
-                    var title = String((ev.detail && ev.detail.text) || '').trim();
-                    if (!title) { window.DWSheet.warn('Type the new story\'s title in the box, then + Add new story.'); return; }
-                    // Story 6949: a story needs Who for, Team and Kind of work, so a new one opens in the full
-                    // form (title and what you typed carried over) instead of being made bare here.
-                    var did = sh.querySelector('#dwLwText').value;
-                    window.DWSheet.close();
-                    addNew();
-                    $('fldTitle').value = title;
-                    if (did.trim()) $('fldWorkDone').value = did;
-                    warn('A new story needs Who for, Team and Kind of work.');
-                    try { $('fldContact').focus(); } catch (e) { /* the Picasso dropdown may hide it */ }
+                function showNew(on) {
+                    box.hidden = !on;
+                    if (on) { [who, team, kind].forEach(refreshSelect); }
+                }
+                sel.addEventListener('ps-add', function (ev) {
+                    sel.value = '';
+                    refreshSelect(sel);
+                    showNew(true);
+                    var t = sh.querySelector('#dwLwTitle');
+                    t.value = String((ev.detail && ev.detail.text) || '').trim();
+                    window.DWSheet.warn('');
+                    (t.value ? who : t).focus();
                 });
+                sel.addEventListener('change', function () { if (sel.value) showNew(false); });
+                sh.querySelector('#dwLwPickOld').addEventListener('click', function () { showNew(false); });
+                // A contact brings its team when none is picked yet (as the story form does).
+                who.addEventListener('change', function () {
+                    var c = contactById(+who.value);
+                    if (c && c.teamId && !team.value) { team.value = String(c.teamId); refreshSelect(team); }
+                });
+                async function added(s, k, ev) {
+                    var x = await addNamed(k, ev.detail && ev.detail.text, team.value ? +team.value : null);
+                    if (!x) return;
+                    window.PicassoSelect.addOption(s, x.id, x.name);
+                    s.value = String(x.id);
+                    refreshSelect(s);
+                    s.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+                who.addEventListener('ps-add', function (ev) { added(who, 'contacts', ev); });
+                team.addEventListener('ps-add', function (ev) { added(team, 'teams', ev); });
+                kind.addEventListener('ps-add', function (ev) { added(kind, 'kinds', ev); });
             },
             onSave: async function (sh, warn) {
+                var isNew = !sh.querySelector('#dwLwNew').hidden;
                 var id = +sh.querySelector('#dwLwStory').value;
                 var text = sh.querySelector('#dwLwText').value.trim();
                 var day = sh.querySelector('#dwLwDay').value;
-                if (!id) { warn('Pick the story, or type a new one and + Add new story.'); return false; }
+                var label = sh.querySelector('#dwLwLabel').value.trim();
+                if (!isNew && !id) { warn('Pick the story, or type a new one and + Add new story.'); return false; }
                 if (!text) { warn('Say what you did.'); sh.querySelector('#dwLwText').focus(); return false; }
                 if (!day) { warn('Give it the day.'); return false; }
-                var rn = await window.LWAuth.apiPost('/api/daily-work/entries/' + id + '/notes', { noteDate: day, text: text }, 'POST');
+                if (isNew) {
+                    var title = sh.querySelector('#dwLwTitle').value.trim();
+                    var who = +sh.querySelector('#dwLwContact').value, team = +sh.querySelector('#dwLwTeam').value, kind = +sh.querySelector('#dwLwKind').value;
+                    var missing = [];
+                    if (!title) missing.push('a title');
+                    if (!who) missing.push('Who for');
+                    if (!team) missing.push('Team');
+                    if (!kind) missing.push('Kind of work');
+                    if (missing.length) {
+                        warn('The new story needs ' + (missing.length === 1 ? missing[0] : missing.slice(0, -1).join(', ') + ' and ' + missing[missing.length - 1]) + '.');
+                        return false;
+                    }
+                    // One save: the story and the work as its first dated note, in the story proc's one transaction.
+                    var rs = await window.LWAuth.apiPost('/api/daily-work/entries', {
+                        workDate: null, title: title, workDone: '', storyRef: '', teamId: team, kindId: kind, minutesSpent: null,
+                        followUp: false, contactIds: [who], webLinks: [], noteItems: [{ id: null, noteDate: day, text: text, label: label }]
+                    }, 'POST');
+                    if (!rs || !rs.ok) { warn(fail(rs, 'The story was not made.')); return false; }
+                    await loadLookups();   // the save may have given the contact its team
+                    await loadList(rs.data && rs.data.id);
+                    return true;
+                }
+                var rn = await window.LWAuth.apiPost('/api/daily-work/entries/' + id + '/notes', { noteDate: day, text: text, label: label }, 'POST');
                 if (!rn || !rn.ok) { warn(fail(rn, 'The work was not logged.')); return false; }
                 await loadList(id);
                 return true;
             }
         });
-        if (made === null && stories.length === 0) window.DWSheet.warn('No open stories yet: type a title in the Story box and + Add new story.');
+        if (stories.length === 0) window.DWSheet.warn('No open stories yet: type a title in the Story box and + Add new story.');
     }
 
     // ---- print: a clean report of exactly what the filters show ---------------------------

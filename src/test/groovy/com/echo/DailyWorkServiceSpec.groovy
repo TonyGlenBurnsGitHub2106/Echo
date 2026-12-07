@@ -783,6 +783,40 @@ class DailyWorkServiceSpec extends EchoSpockBaseSpec {
         6   | 'several lines'       | 8    | 'one\ntwo'            || 8          | 'one\ntwo'
     }
 
+    @Unroll
+    def "#seq. save should keep a note's label as #expected when it is #scenario (Story 6999)"() {
+
+        given:
+        EntryDraft sent = null
+        LocalDate day = getLocalDate('12/07/2026')
+
+        when:
+        service.save(0, notesDraft([new NoteDraft(null, day, 'Called Jill', null, label)]), 'tony')
+
+        then:
+        1 * repo.save(0, _, 'tony') >> { args -> sent = args[1]; 1 }
+        sent.noteItems() == [new NoteDraft(null, day, 'Called Jill', null, expected)]
+
+        where:
+        seq | scenario                          | label            || expected
+        1   | 'given'                           | 'Claims call'    || 'Claims call'
+        2   | 'padded'                          | '  Claims call ' || 'Claims call'
+        3   | 'blank (no label)'                | ''               || ''
+        4   | 'left out (keep the saved label)' | null             || null
+        5   | 'exactly 200 characters'          | 'x' * 200        || 'x' * 200
+    }
+
+    def "save should refuse a note label over 200 characters (Story 6999)"() {
+
+        when:
+        service.save(0, notesDraft([new NoteDraft(null, getLocalDate('12/07/2026'), 'n', null, 'x' * 201)]), 'tony')
+
+        then:
+        IllegalArgumentException e = thrown()
+        e.message == 'A note label is up to 200 characters.'
+        0 * repo.save(*_)
+    }
+
     def "save should date a note today when it has no day"() {
 
         given:

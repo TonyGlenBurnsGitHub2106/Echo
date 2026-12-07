@@ -117,6 +117,17 @@ a.dw-title:hover { text-decoration: underline; }
 .dwn-body { display: none; margin: 2px 0 6px 18px; font-size: 13.5px; white-space: pre-wrap; overflow-wrap: anywhere; color: #374151; }
 .dwn.open > .dwn-body { display: block; }
 .dwn-cut { color: #6B7280; font-size: 12px; }
+/* Story 6999 (Tony: "something that makes when one note ends and another begins ... more pronounced"): a rule between
+   notes, and an opened note becomes a tinted panel with an accent bar, so its text has a clear start and end. */
+.dwn + .dwn, .st-note + .st-note > .dwn, .dw-tnote + .dw-tnote > .dwn { border-top: 1px solid #D6DAE1; }
+.dwn { padding: 0 6px; border-left: 3px solid transparent; }
+.dwn.open { background: #F4F6FB; border-left-color: #6366F1; border-radius: 0 6px 6px 0; margin: 4px 0; }
+.dwn.open + .dwn, .dwn + .dwn.open, .st-note + .st-note > .dwn.open, .dw-tnote + .dw-tnote > .dwn.open { border-top-color: transparent; }
+.dwn.open > .dwn-head .dwn-label { color: #312E81; }
+.dwn.open > .dwn-body { padding-bottom: 6px; }
+.dwn-view + .dwn-view { border-top: 1px solid #D6DAE1; padding-top: 6px; }
+details.dwn-view[open] { background: #F4F6FB; border-left: 3px solid #6366F1; border-radius: 0 6px 6px 0; padding: 4px 8px 6px; }
+details.dwn-view[open] + .dwn-view, .dwn-view + details.dwn-view[open] { border-top-color: transparent; }
 .dw-tnote { margin-bottom: 2px; }
 .dw-notes-all { margin-left: 8px; padding: 1px 8px; border: 1px solid #D1D5DB; border-radius: 10px; background: #fff; color: #374151;
                 font: inherit; font-size: 11px; font-weight: 600; text-transform: none; letter-spacing: 0; cursor: pointer; }

@@ -369,3 +369,12 @@ a.dw-act { text-decoration: none; }
     .dw-rp-out { max-height: none; }
     .dw-sr-out:not(:empty) { max-height: none; }
 }
+
+/* Story 6999: + Log work -> + Add new story makes the story in the same sheet (title, Who for, Team, Kind of work). */
+.dw-lw-new[hidden] { display: none; }
+.dw-lw-new { margin: 8px 0 4px; padding: 8px 10px 10px; border: 1px solid #C7B98F; border-left: 4px solid #8B5E1A; border-radius: 0 8px 8px 0; background: #FBF6E9; }
+.dw-lw-new-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.dw-lw-new-badge { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #fff; background: #8B5E1A; border-radius: 10px; padding: 2px 9px; }
+.dw-lw-new-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 620px) { .dw-lw-new-row { grid-template-columns: 1fr; } }
+.dw-linkbtn { border: none; background: none; padding: 2px 0; color: #2563EB; font: inherit; font-size: 12.5px; cursor: pointer; text-decoration: underline; }

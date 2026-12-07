@@ -580,8 +580,14 @@ Deleting a story moves its files to the trash the same way.
 
 **Log work.** The quickest way in: tap **+ Log work**, pick the story (type a few letters or its number
 to find it), or type a new title and tap **+ Add new story**, then say what you did and **Save**. It is
-a note on that story, dated today (change the day if it was another one). A new story opens the full story
-form instead, with the title and what you typed carried over, because it needs Who for, Team and Kind of work.
+a note on that story, dated today (change the day if it was another one), with an optional **Label** (left
+blank, the note shows its first line). **+ Add new story** opens a **New story** box in the same window,
+with the title you typed and **Who for**, **Team** and **Kind of work** (a story needs all three). One
+**Save** makes the story with what you did as its first note. **Pick a story I have instead** closes the box.
+(Before 12/07/2026 a new story opened the full story form and what you did was not saved as a note.)
+
+**Telling notes apart.** A line runs between one note and the next, and a note you open becomes its own
+tinted panel with a blue bar down its left side, so you can see where its text starts and ends.
 
 **Start a story.** Tap **+ Add new**. The story opens in its own window over the list (since 12/04/2026,
 Story 6935); it closes only by **Save**, **Cancel** or its **x** (a tap outside does nothing). Give it a **Title** (a few words, the line the list shows) or say
