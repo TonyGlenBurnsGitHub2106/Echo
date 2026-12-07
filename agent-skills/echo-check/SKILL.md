@@ -1,0 +1,60 @@
+---
+name: echo-check
+description: Start here for anything in Echo, Tony's local work app. Use when Tony says "check Echo", "look in Echo", "is Echo up", "what is in Echo", or names Echo, Daily Work, a story (W-142), Solutions, or the Echo database. Says how to reach Echo on this machine (API and database), how to sign your calls, and which skill handles each flow.
+---
+
+# Echo -- how to reach it, and where each flow lives
+
+Echo is Tony's own work app. It runs on THIS machine, and its database is local too. You can use both,
+the way Felix does at home: the API to read and to change things, the database to read.
+
+## The facts for this machine (filled in by install-agent-skills.cmd)
+
+| What | Value |
+|---|---|
+| Echo folder | `{{ECHO_HOME}}` |
+| Echo address | `{{ECHO_URL}}` (this machine only) |
+| SQL Server instance | `{{SQL_SERVER}}` |
+| Database | `{{DATABASE}}` |
+| Your Echo key | `%USERPROFILE%\.copilot\secrets\echo-client.txt` (line 1 = your client code, line 2 = the key) |
+
+If a value above still shows braces, run `{{ECHO_HOME}}\install-agent-skills.cmd` again, or read
+`config\echo-install.json` in the Echo folder (`sqlServer`, `database`, `port`).
+
+## Every API call
+
+```powershell
+$lines = Get-Content "$env:USERPROFILE\.copilot\secrets\echo-client.txt"
+$h = @{ 'X-Echo-Client' = $lines[0].Trim(); 'X-Echo-Client-Key' = $lines[1].Trim() }
+Invoke-RestMethod "{{ECHO_URL}}/api/system/health"            # open to anyone: {"ok":true,"database":"up"}
+Invoke-RestMethod "{{ECHO_URL}}/api/daily-work/entries?status=open" -Headers $h
+```
+
+- Never print, log or paste the key. Never put it in a chat room or a file outside the secrets folder.
+- **403** = that path is not on your allowlist. Do NOT go around it (no house key, no SQL writes). Tell
+  Tony which path, and that he adds it in Echo -> Admin -> API Clients -> your client -> allowed paths.
+  Your allowlist should hold `/api/solutions/` and `/api/daily-work/`.
+- **503** with `databaseDown` = Echo cannot reach SQL Server. Read `{{ECHO_HOME}}\logs\echo.log` first.
+- **No answer at all** = Echo is not running. Tony starts it with `start-echo.cmd` in the Echo folder.
+- Everything you write is signed with your client name. That is the record of who did what.
+
+## Reading the database
+
+Allowed at your discretion, **read only**. See the `echo-db` skill. Every CHANGE goes through the API,
+never SQL, so Echo's save rules, its checks and its change history (the `_LOG` tables) stay whole.
+
+## Which skill for which flow
+
+| Tony says | Skill |
+|---|---|
+| "check Daily Work", a story, W-142, "log work", "my notes on X", "what did I do on ...", resolve | `echo-daily-work` |
+| Solutions, a project, an item, the tracker, the runbook | `echo-solutions` |
+| "query Echo", "look in the Echo DB", a count or a report the API does not give | `echo-db` |
+| "go to the Leonardo chat named X", "join the room", "wait in the chat" | `leonardo-chat` |
+
+## Habits
+
+1. Before you say something is not in Echo, search both the API and the database.
+2. Say what you checked and how ("searched Daily Work stories and notes for 'billing', open and
+   resolved, all dates: 3 stories").
+3. Point at a story by its number and title ("W-142 Billing export"), never by a raw id alone.

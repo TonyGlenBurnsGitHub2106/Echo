@@ -1,0 +1,81 @@
+---
+name: echo-daily-work
+description: Echo's Daily Work, Tony's own work stories (W-142), each with dated notes, action items and links. Use when Tony says "check Daily Work", "look at my notes on X", "review my Daily Work on <topic>", "what did I do on <day / this week>", "log work", "add a note to W-142", "start a story", "add an action item", "tick it off", "resolve W-142", or names a story number. Complete flows for reading and writing, through Echo's API.
+---
+
+# Echo Daily Work -- every flow
+
+Read `echo-check` once for the address, the key headers (`$h` below) and the 403 / 503 rules.
+`$E` below is `{{ECHO_URL}}`.
+
+## What Daily Work is
+
+- A **story** is one piece of Tony's work: `id` (shown as **W-<id>**), `title`, `workDone` (an old
+  one-line summary, often empty), `contacts` ("Who for"), `teamName`, `kindName` ("Kind of work"),
+  `storyRef` (a Jira key), `webLinks`, `followUp`, `resolvedDate` / `resolution` (blank = open).
+- A story's **notes** (`noteItems`) are the real record: each has `noteDate` (the day the work was done),
+  `text` (Markdown) and an optional `label` (blank = the note shows its first line). The reports count a
+  story on a day only when it has a note or a ticked action item that day.
+- **Action items** (`items`): a checklist inside the story, nested by `parentId`. `status` is open,
+  inprogress, blocked, done or skipped. Ticking one done writes its own "Done: <item>" note. A parent
+  follows its sub-items.
+- Tony resolves a story himself. Never resolve one unless he asks.
+
+## Read
+
+| Want | Call |
+|---|---|
+| Open stories (the queue) | `GET $E/api/daily-work/entries?status=open` |
+| Find a story by words | `GET $E/api/daily-work/entries?q=billing&status=all` (matches title, what was done, Jira key, action item titles. **Not note text**: see below) |
+| One story by number | `GET $E/api/daily-work/entries?q=W-142` or `GET $E/api/daily-work/entries/142` |
+| One story with EVERYTHING (all notes in full, items, links) | `GET $E/api/daily-work/entries/{id}` |
+| Notes in a span of days | `GET $E/api/daily-work/notes?from=2026-12-01&to=2026-12-07` |
+| Notes of some stories | `GET $E/api/daily-work/notes?entryIds=142,150` |
+| Action items of some stories | `GET $E/api/daily-work/items?entryIds=142` |
+| Teams, contacts, kinds | `GET $E/api/daily-work/lookups` |
+| Stories worked on in a span | `GET $E/api/daily-work/entries?from=2026-12-01&to=2026-12-07&activity=true&status=all` |
+
+Dates are `yyyy-MM-dd`. `status` is open, resolved or all (default all). `top` caps the list (500).
+
+### "Review my Daily Work on <topic>" (the full flow)
+
+1. `GET .../entries?q=<topic>&status=all`: stories whose title or items name it.
+2. Search NOTE text too, which the API search does not do. Either read the notes
+   (`GET .../notes?from=<a year ago>&to=<today>` and filter on `text` and `label`), or ask the database
+   (`echo-db`: `DailyWorkNote.NoteText LIKE '%topic%'`). Do both when unsure.
+3. For each story found, `GET .../entries/{id}` and read every note in date order.
+4. Report: each story as "W-142 Title", its status, then what the notes say, by date. Say what you searched.
+
+## Write (every change through the API, never SQL)
+
+| Do | Call | Body |
+|---|---|---|
+| Log work on a story (a dated note) | `POST $E/api/daily-work/entries/{id}/notes` | `{"noteDate":"2026-12-07","text":"What was done","label":"Optional short label"}` |
+| Start a story | `POST $E/api/daily-work/entries` | see below |
+| Edit a note | `PUT $E/api/daily-work/notes/{noteId}` | `{"noteDate","text","label"}` |
+| Add an action item | `POST $E/api/daily-work/entries/{id}/items` | `{"title":"Call billing","parentId":null,"dueDate":null,"day":"2026-12-07"}` |
+| Tick / untick an item | `PUT $E/api/daily-work/items/{itemId}/status` | `{"status":"done","day":"2026-12-07"}` (open, inprogress, blocked, done, skipped) |
+| Add a link | `POST $E/api/daily-work/entries/{id}/links` | `{"url":"https://...","name":"Optional"}` |
+| Flag for follow-up | `PUT $E/api/daily-work/entries/{id}/follow-up` | `{"followUp":true}` |
+| Resolve (only when Tony says) | `PUT $E/api/daily-work/entries/{id}/resolved` | `{"resolved":true,"resolution":"Optional line"}` |
+| Reopen | same | `{"resolved":false}` |
+
+**Start a story.** A story needs Who for, Team and Kind of work. Read their ids from `lookups`
+(add one if missing: `POST .../contacts {"name","teamId"}`, `POST .../teams {"name"}`, `POST .../kinds {"name"}`,
+each find-or-create). Then one call makes the story and its first note together:
+
+```json
+{ "title": "Billing export fails on Mondays", "workDone": "", "teamId": 3, "kindId": 2,
+  "contactIds": [7], "followUp": false, "webLinks": [],
+  "noteItems": [ { "noteDate": "2026-12-07", "text": "Found the failing job.", "label": "First look" } ] }
+```
+
+It answers `{"id": 143}`, so the story is W-143.
+
+**Never PUT a whole story to add a note.** A PUT of `entries/{id}` with `noteItems` REPLACES the story's
+notes with that set. Use `POST .../notes` to add one.
+
+## Answers
+
+400 = bad input (the message says what), 404 = no such story, 409 = refused and nothing saved (the same
+note twice the same day, a contact that is gone ...). Read the message and tell Tony plainly.
