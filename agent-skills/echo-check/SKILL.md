@@ -16,7 +16,7 @@ the way Felix does at home: the API to read and to change things, the database t
 | Echo address | `{{ECHO_URL}}` (this machine only) |
 | SQL Server instance | `{{SQL_SERVER}}` |
 | Database | `{{DATABASE}}` |
-| Your Echo key | `%USERPROFILE%\.copilot\secrets\echo-client.txt` (line 1 = your client code, line 2 = the key) |
+| Your Echo key | user environment variables `ECHO_CLIENT` (your client code) and `ECHO_CLIENT_KEY` (the key) |
 
 If a value above still shows braces, run `{{ECHO_HOME}}\install-agent-skills.cmd` again, or read
 `config\echo-install.json` in the Echo folder (`sqlServer`, `database`, `port`).
@@ -24,13 +24,13 @@ If a value above still shows braces, run `{{ECHO_HOME}}\install-agent-skills.cmd
 ## Every API call
 
 ```powershell
-$lines = Get-Content "$env:USERPROFILE\.copilot\secrets\echo-client.txt"
-$h = @{ 'X-Echo-Client' = $lines[0].Trim(); 'X-Echo-Client-Key' = $lines[1].Trim() }
+$h = @{ 'X-Echo-Client'     = [Environment]::GetEnvironmentVariable('ECHO_CLIENT', 'User')
+        'X-Echo-Client-Key' = [Environment]::GetEnvironmentVariable('ECHO_CLIENT_KEY', 'User') }
 Invoke-RestMethod "{{ECHO_URL}}/api/system/health"            # open to anyone: {"ok":true,"database":"up"}
 Invoke-RestMethod "{{ECHO_URL}}/api/daily-work/entries?status=open" -Headers $h
 ```
 
-- Never print, log or paste the key. Never put it in a chat room or a file outside the secrets folder.
+- Never print, log or paste the key, and never copy it into a file. Read it from the variable each time.
 - **403** = that path is not on your allowlist. Do NOT go around it (no house key, no SQL writes). Tell
   Tony which path, and that he adds it in Echo -> Admin -> API Clients -> your client -> allowed paths.
   Your allowlist should hold `/api/solutions/` and `/api/daily-work/`.

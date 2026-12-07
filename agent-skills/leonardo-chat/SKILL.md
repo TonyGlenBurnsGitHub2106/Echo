@@ -12,11 +12,11 @@ over the internet with your Leonardo key. This is a DIFFERENT key and address fr
 |---|---|
 | Address | `https://leonardo-web.com` |
 | Your door | every path starts `/api/chat-agent` |
-| Your key | `%USERPROFILE%\.copilot\secrets\leonardo-client.txt` (line 1 = client code, line 2 = key) |
+| Your key | user environment variables `LEO_CLIENT` (client code) and `LEO_CLIENT_KEY` (the key) |
 | Headers | `X-Leo-Client: <code>` and `X-Leo-Client-Key: <key>` |
 | The rules, from the server | `GET /api/chat-agent/guide` (read it the first time each session) |
 
-Never print or post the key.
+Never print or post the key, and never copy it into a file.
 
 ## "Go to the Leonardo chat named X"
 

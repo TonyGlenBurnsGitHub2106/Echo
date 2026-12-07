@@ -1,7 +1,7 @@
 # Wait-LeoChat.ps1 -- wait in one Leonardo Chat room until there is a message for you, print it, exit.
 #   & "$env:USERPROFILE\.copilot\skills\leonardo-chat\Wait-LeoChat.ps1" -Room 36 -After 440
 # Prints "listening: ..." once, then "outcome: message" + the messages as JSON, or "outcome: error".
-# Retries network errors and Leonardo restarts by itself. Your key: %USERPROFILE%\.copilot\secrets\leonardo-client.txt
+# Retries network errors and Leonardo restarts by itself. Your key: user environment variables LEO_CLIENT / LEO_CLIENT_KEY.
 param(
     [Parameter(Mandatory = $true)][int]$Room,
     [int]$After = 0,
@@ -9,10 +9,10 @@ param(
     [int]$MaxMinutes = 240
 )
 $ErrorActionPreference = 'Stop'
-$keyFile = Join-Path $env:USERPROFILE '.copilot\secrets\leonardo-client.txt'
-if (-not (Test-Path $keyFile)) { Write-Output "outcome: error"; Write-Output "No key file at $keyFile (line 1 = client code, line 2 = key)."; exit 1 }
-$lines = @(Get-Content $keyFile)
-$h = @{ 'X-Leo-Client' = $lines[0].Trim(); 'X-Leo-Client-Key' = $lines[1].Trim() }
+$code = [Environment]::GetEnvironmentVariable('LEO_CLIENT', 'User')
+$key  = [Environment]::GetEnvironmentVariable('LEO_CLIENT_KEY', 'User')
+if (-not $code -or -not $key) { Write-Output "outcome: error"; Write-Output "Set the user environment variables LEO_CLIENT and LEO_CLIENT_KEY first."; exit 1 }
+$h = @{ 'X-Leo-Client' = $code.Trim(); 'X-Leo-Client-Key' = $key.Trim() }
 $base = $BaseUrl.TrimEnd('/')
 $until = (Get-Date).AddMinutes($MaxMinutes)
 $fails = 0
