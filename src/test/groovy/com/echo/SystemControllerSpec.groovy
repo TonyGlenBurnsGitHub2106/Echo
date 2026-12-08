@@ -11,6 +11,7 @@ import spock.lang.Unroll
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
@@ -20,6 +21,7 @@ class SystemControllerSpec extends EchoWebSpec {
 
     @SpringBean DataSource ds = Mock()
     @SpringBean EchoUpdater updater = Mock()
+    @SpringBean StartWithWindows startWithWindows = Mock()
 
     def "config should answer the idle minutes when nobody is signed in"() {
 
@@ -167,5 +169,62 @@ class SystemControllerSpec extends EchoWebSpec {
 
         expect:
         mvc.perform(get('/api/system/update/status')).andExpect(status().isUnauthorized())
+    }
+
+    // ---- Story 7012: Settings -> Start with Windows ----
+
+    def "start with windows should answer what the switch reports"() {
+
+        given:
+        startWithWindows.status() >> [on: true, shortcut: true, lastStart: [result: 'up']]
+
+        expect:
+        mvc.perform(asUser(get('/api/system/start-with-windows')))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath('$.on').value(true))
+            .andExpect(jsonPath('$.lastStart.result').value('up'))
+    }
+
+    def "start with windows should switch it off when asked"() {
+
+        when:
+        def result = mvc.perform(asUser(put('/api/system/start-with-windows')).contentType('application/json').content('{"on":false}'))
+
+        then:
+        1 * startWithWindows.set(false) >> [on: false, message: 'Start with Windows is off']
+        result.andExpect(status().isOk()).andExpect(jsonPath('$.on').value(false))
+    }
+
+    def "start with windows should answer 400 and change nothing when on is not true or false"() {
+
+        when:
+        def result = mvc.perform(asUser(put('/api/system/start-with-windows')).contentType('application/json').content('{"on":"yes"}'))
+
+        then:
+        0 * startWithWindows.set(_)
+        result.andExpect(status().isBadRequest())
+    }
+
+    def "start with windows should answer 409 with the reason when the change is refused"() {
+
+        given:
+        startWithWindows.set(true) >> { throw new StartWithWindows.ChangeRefusedException('Update Echo first.') }
+
+        expect:
+        mvc.perform(asUser(put('/api/system/start-with-windows')).contentType('application/json').content('{"on":true}'))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath('$.error').value('Update Echo first.'))
+    }
+
+    def "start with windows should answer 401 and change nothing when nobody is signed in"() {
+
+        when:
+        def read = mvc.perform(get('/api/system/start-with-windows'))
+        def change = mvc.perform(put('/api/system/start-with-windows').contentType('application/json').content('{"on":false}'))
+
+        then:
+        0 * startWithWindows.set(_)
+        read.andExpect(status().isUnauthorized())
+        change.andExpect(status().isUnauthorized())
     }
 }

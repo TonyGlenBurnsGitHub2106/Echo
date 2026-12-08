@@ -34,6 +34,16 @@
         .st-update-state { margin: 0 0 10px; }
         .st-update-state.ok { color: #1E7B34; }
         .st-update-state.bad { color: #C00000; }
+        /* Story 7012: Start with Windows */
+        .st-check { display: flex; align-items: flex-start; gap: 8px; font-size: 11pt; cursor: pointer; margin: 0 0 10px; }
+        .st-check input { width: 18px; height: 18px; margin: 2px 0 0; flex: none; }
+        .st-last { margin: 0 0 8px; }
+        .st-last.ok { color: #1E7B34; }
+        .st-last.bad { color: #C00000; }
+        .st-log-toggle { font-size: 10pt; color: #2B5797; cursor: pointer; user-select: none; }
+        .st-log { display: none; margin: 6px 0 0; padding: 8px 10px; background: #F6F6F8; border: 1px solid #E4E4E8; border-radius: 4px;
+                  font: 9pt Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 260px; overflow: auto; }
+        .st-log.show { display: block; }
     </style>
     <!-- Story 6946: Page Themes, worn from the icon band's palette (after this page's stylesheets). -->
     <script src="/theme-concepts/theme-concepts-data.js?v=1"></script>
@@ -83,6 +93,21 @@
                         It is also on the main menu: Echo, Update Echo.</p>
                     <div class="st-update-state" id="updState" data-testid="settings-update-state">Loading&hellip;</div>
                     <button type="button" class="sl-btn primary" id="btnUpdate" data-testid="settings-update">Update Echo</button>
+                </div>
+            </div>
+
+            <!-- Story 7012 (Tony: "if we build it into echo, we would need a toggle in settings to disable it"). -->
+            <div class="st-card" data-card="autostart" data-testid="settings-autostart-card">
+                <h2>Start with Windows <span class="chev">&#9662;</span></h2>
+                <div class="st-body">
+                    <p style="margin:0 0 10px">Echo starts by itself each time you sign in to Windows, so it is ready after a restart.
+                        At sign-in it waits for SQL Server to start and finds it again if it moved to another port.
+                        Untick this if you would rather start Echo yourself.</p>
+                    <label class="st-check"><input type="checkbox" id="asOn" data-testid="settings-autostart-on">
+                        <span>Start Echo when I sign in to Windows</span></label>
+                    <div class="st-last" id="asLast" data-testid="settings-autostart-last">Loading&hellip;</div>
+                    <div class="st-log-toggle" id="asLogToggle" data-testid="settings-autostart-log-toggle" hidden>Show the start log</div>
+                    <pre class="st-log" id="asLog" data-testid="settings-autostart-log"></pre>
                 </div>
             </div>
 
@@ -212,6 +237,66 @@
             { title: 'Daily Work files folder' });
     });
 
+    // ---- start with Windows (Story 7012) ---------------------------------------------------------
+    var AS_RESULT = {
+        up: ['Echo started and reached its database.', 'ok'],
+        already: ['Echo was already running.', 'ok'],
+        'database-down': ['Echo started, but its database (SQL Server) did not answer.', 'bad'],
+        slow: ['Echo took longer than expected to answer.', 'bad'],
+        failed: ['Echo did not start.', 'bad']
+    };
+    function stampOf(s) { return String(s || '').replace('T', ' ').replace(/:\d\d$/, ''); }
+    function paintAutostart(d) {
+        $('asOn').checked = !!d.on;
+        $('asOn').disabled = !d.canChange;
+        var parts = [];
+        if (d.on && !d.shortcut) parts.push('The Startup shortcut is not there yet; Echo makes it the next time it starts.');
+        var ls = d.lastStart || {};
+        var cls = '';
+        if (ls.when) {
+            var r = AS_RESULT[ls.result] || [ls.message || ls.result, ''];
+            cls = r[1];
+            parts.push('Last start: ' + stampOf(ls.when) + (ls.atLogon ? ' (at sign-in)' : '') + '. ' + r[0] +
+                (ls.sqlWaitSeconds > 5 ? ' It waited ' + ls.sqlWaitSeconds + ' seconds for SQL Server.' : '') +
+                (ls.portMoved ? ' SQL Server had moved to port ' + ls.sqlPort + ', and Echo followed it.' : ''));
+        } else {
+            parts.push('No start has been recorded yet.');
+        }
+        if (!d.canChange) parts.push('This Echo cannot change it until it is updated.');
+        $('asLast').textContent = parts.join(' ');
+        $('asLast').className = 'st-last' + (cls ? ' ' + cls : '');
+        var log = d.startLog || [];
+        $('asLogToggle').hidden = !log.length;
+        $('asLog').textContent = log.join('\n');
+    }
+    async function loadAutostart() {
+        var r = await window.LWAuth.apiGet('/api/system/start-with-windows');
+        if (!r || !r.ok || !r.data) { $('asLast').textContent = window.LWAuth.errorText(r, 'Start with Windows could not be read.'); return; }
+        paintAutostart(r.data);
+    }
+    $('asLogToggle').addEventListener('click', function () {
+        var show = !$('asLog').classList.contains('show');
+        $('asLog').classList.toggle('show', show);
+        this.textContent = show ? 'Hide the start log' : 'Show the start log';
+    });
+    $('asOn').addEventListener('change', async function () {
+        var box = this, on = box.checked;
+        if (!on) {
+            var yes = await window.Picasso.yesNo('Stop starting Echo when you sign in to Windows? After a restart you will have to start Echo yourself (start-echo.cmd).',
+                { title: 'Start with Windows' });
+            if (!yes) { box.checked = true; return; }
+        }
+        box.disabled = true;
+        var r = await window.LWAuth.apiPost('/api/system/start-with-windows', { on: on }, 'PUT');
+        box.disabled = false;
+        if (!r || !r.ok || !r.data) {
+            box.checked = !on;
+            await window.Picasso.error(window.LWAuth.errorText(r, 'Start with Windows could not be changed.'), { title: 'Start with Windows' });
+            return;
+        }
+        paintAutostart(r.data);
+    });
+
     // ---- about --------------------------------------------------------------------------------
     async function loadAbout() {
         var r = await window.LWAuth.apiGet('/api/system/about');
@@ -247,6 +332,7 @@
         if (VS) { try { await VS.sync(PREFIX); } catch (e) { /* the cache holds */ } applyFolds(); }
         loadAbout();
         loadDwFolder();   // Story 6949
+        loadAutostart();  // Story 7012
         window.EchoUpdate.loadStatus();
     })();
 })();

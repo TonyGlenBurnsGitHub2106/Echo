@@ -42,7 +42,7 @@ Choices you may want on the `install.cmd` line:
 | Add | When |
 |---|---|
 | `-Auth Windows` | The SQL Server takes Windows sign-ins only (the installer notices and switches by itself). |
-| `-AutoStart` | Start Echo every time you sign in to Windows. |
+| `-NoAutoStart` | Do not start Echo when you sign in to Windows. Echo starts at sign-in by default (Story 7012), and Settings -> Start with Windows switches it on or off later. |
 | `-JavaHome C:\path\to\jdk-21` | Use this Java. Without it the installer picks the newest Java 21+ it finds (JAVA_HOME, the PATH, the registry, Program Files, `C:\Java`, `C:\JDK`, unzipped JDK folders, and every folder beside a Java it finds), and if none qualifies it lists the versions it did find and asks you to type the folder of one (Enter cancels). It must be a JDK (with `bin\javac.exe`), since Echo is built from source. |
 | `-AdminSqlUser sa -AdminSqlPassword ...` | You do not administer the SQL Server; use an account that may create a database. |
 | `-RestartSqlServer` | Restart SQL Server without asking if its TCP/IP must be switched on. |
@@ -52,7 +52,7 @@ Choices you may want on the `install.cmd` line:
 ## Day to day
 
 **Run every `.cmd` below as administrator.** Each one checks that first and, without it, stops at once
-and changes nothing. The start at sign-in (`-AutoStart`) is the exception: Windows never elevates it,
+and changes nothing. The start at sign-in (on unless switched off) is the exception: Windows never elevates it,
 so the Startup shortcut runs `scripts\start-echo-at-logon.cmd` (an update repoints an older shortcut).
 
 | File | What it does |

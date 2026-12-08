@@ -5,6 +5,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 import javax.sql.DataSource;
@@ -22,6 +24,8 @@ import java.util.Map;
  *   GET /api/system/about        version, uptime, database, files folder, release (signed in)
  *   POST /api/system/update      Settings -> Update Echo: pull, newest release, database, restart (signed in)
  *   GET /api/system/update/status how the last update went (signed in)
+ *   GET /api/system/start-with-windows   Story 7012: is Echo started at sign-in, and how the last start went (signed in)
+ *   PUT /api/system/start-with-windows   Story 7012: {on} switches it (signed in)
  *
  * /api/system/ is fenced off from every API client (ApiClientPathFence), so no agent can update Echo.
  */
@@ -32,14 +36,16 @@ public class SystemController {
     private final int idleMinutes;
     private final String filesPath;
     private final EchoUpdater updater;
+    private final StartWithWindows startWithWindows;
 
-    public SystemController(DataSource ds, EchoUpdater updater,
+    public SystemController(DataSource ds, EchoUpdater updater, StartWithWindows startWithWindows,
                             @Value("${echo.session.inactivity-minutes:0}") int idleMinutes,
                             @Value("${echo.files.path:EchoFiles}") String filesPath) {
         this.jdbc = new JdbcTemplate(ds);
         this.idleMinutes = idleMinutes;
         this.filesPath = filesPath;
         this.updater = updater;
+        this.startWithWindows = startWithWindows;
     }
 
     @GetMapping("/api/system/config")
@@ -81,6 +87,18 @@ public class SystemController {
 
     @GetMapping("/api/system/update/status")
     public Map<String, Object> updateStatus() { return updater.status(); }
+
+    // Story 7012: Settings -> Start with Windows.
+    @GetMapping("/api/system/start-with-windows")
+    public Map<String, Object> startWithWindows() { return startWithWindows.status(); }
+
+    @PutMapping("/api/system/start-with-windows")
+    public ResponseEntity<?> setStartWithWindows(@RequestBody Map<String, Object> body) {
+        Object on = body == null ? null : body.get("on");
+        if (!(on instanceof Boolean b)) return ResponseEntity.badRequest().body(Map.of("error", "Say on: true or on: false."));
+        try { return ResponseEntity.ok(startWithWindows.set(b)); }
+        catch (StartWithWindows.ChangeRefusedException ex) { return ResponseEntity.status(409).body(Map.of("error", ex.getMessage())); }
+    }
 
     private boolean databaseAnswers() {
         try { return Integer.valueOf(1).equals(jdbc.queryForObject("SELECT 1", Integer.class)); }

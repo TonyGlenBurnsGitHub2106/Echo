@@ -377,17 +377,85 @@ function Set-EchoStartupShortcut([string]$Root) {
     return $lnk
 }
 
-# An Echo installed before 2026-11-04 has a Startup shortcut to start-echo.cmd, which would now stop at
-# sign-in and ask for administrator. Repoint it; leave a missing shortcut missing (AutoStart was off).
-function Update-EchoStartupShortcut([string]$Root) {
+# Story 7012: Start with Windows is ON unless someone switched it off (Settings -> Start with Windows,
+# or install.cmd -NoAutoStart). The choice lives in config\echo-install.json as "autoStart"; an Echo
+# installed before 7012 has none, which counts as on. (At work the shortcut was never made, so Echo was
+# down after every restart until Rex started it by hand.)
+function Get-EchoAutoStart([string]$Root) {
+    try {
+        $p = Join-Path $Root 'config\echo-install.json'
+        if (-not (Test-Path $p)) { return $true }
+        $j = Get-Content $p -Raw | ConvertFrom-Json
+        if ($null -eq $j.autoStart) { return $true }
+        return [bool]$j.autoStart
+    } catch { return $true }
+}
+
+# Story 7012: records the choice in config\echo-install.json, keeping everything else in it.
+function Set-EchoAutoStartChoice([string]$Root, [bool]$On) {
+    $p = Join-Path $Root 'config\echo-install.json'
+    if (-not (Test-Path $p)) { throw 'Echo is not installed here yet -- run install.cmd first.' }
+    $j = Get-Content $p -Raw | ConvertFrom-Json
+    $j | Add-Member -NotePropertyName autoStart -NotePropertyValue $On -Force
+    ($j | ConvertTo-Json) | Set-Content -Path $p -Encoding ASCII
+}
+
+# Story 7012: the shortcut goes to the Recycle Bin, never deleted outright (the house rule).
+function Remove-EchoStartupShortcut {
     $lnk = Join-Path (Get-EchoStartupFolder) 'Echo.lnk'
-    if (-not (Test-Path $lnk)) { return }
-    $sh = New-Object -ComObject WScript.Shell
-    $target = $sh.CreateShortcut($lnk).TargetPath
-    if ($target -and (Split-Path -Leaf $target) -ieq 'start-echo.cmd') {
-        Set-EchoStartupShortcut $Root | Out-Null
-        Write-Host "  the Startup shortcut now runs scripts\start-echo-at-logon.cmd"
+    if (-not (Test-Path $lnk)) { return $false }
+    Add-Type -AssemblyName Microsoft.VisualBasic
+    [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($lnk, 'OnlyErrorDialogs', 'SendToRecycleBin')
+    return $true
+}
+
+# Story 7012: makes the Startup shortcut agree with the choice. On: the shortcut is there and runs
+# scripts\start-echo-at-logon.cmd (an older one that ran start-echo.cmd, which needs administrator, is
+# repointed). Off: it is put in the Recycle Bin. Returns what it did, for the logs.
+function Sync-EchoStartupShortcut([string]$Root) {
+    $lnk = Join-Path (Get-EchoStartupFolder) 'Echo.lnk'
+    if (-not (Get-EchoAutoStart $Root)) {
+        if (Remove-EchoStartupShortcut) { return 'Start with Windows is off: the Startup shortcut was put in the Recycle Bin' }
+        return 'Start with Windows is off'
     }
+    $want = Get-EchoLogonStarter $Root
+    if (Test-Path $lnk) {
+        $sh = New-Object -ComObject WScript.Shell
+        if ($sh.CreateShortcut($lnk).TargetPath -ieq $want) { return 'Start with Windows is on' }
+        Set-EchoStartupShortcut $Root | Out-Null
+        return "Start with Windows is on: the Startup shortcut now runs scripts\start-echo-at-logon.cmd"
+    }
+    Set-EchoStartupShortcut $Root | Out-Null
+    return "Start with Windows is on: made the Startup shortcut ($lnk)"
+}
+
+# Kept for an Update-Echo.ps1 from before 7012, which calls it by this name.
+function Update-EchoStartupShortcut([string]$Root) { Write-Host "  $(Sync-EchoStartupShortcut $Root)" }
+
+# Story 7012: the TCP port a SQL Server instance on THIS computer listens on now, from the registry
+# (a fixed TcpPort wins, else the TcpDynamicPorts SQL Server wrote when it started). $null if unknown.
+function Get-EchoLocalSqlPort([string]$SqlServer) {
+    $i = Get-EchoLocalInstanceFor $SqlServer
+    if (-not $i -or -not $i.TcpKey) { return $null }
+    $all = Join-Path $i.TcpKey 'IPAll'
+    if (-not (Test-Path $all)) { return $null }
+    $v = Get-ItemProperty $all -ErrorAction SilentlyContinue
+    foreach ($x in @([string]$v.TcpPort, [string]$v.TcpDynamicPorts)) {
+        $first = ($x -split ',')[0].Trim()
+        if ($first -match '^\d+$' -and [int]$first -gt 0) { return [int]$first }
+    }
+    return $null
+}
+
+# Story 7012: does something answer on host:port? (SQL Server listening.) Never throws.
+function Test-EchoTcpPort([string]$HostName, [int]$Port, [int]$TimeoutMs = 2000) {
+    $c = New-Object System.Net.Sockets.TcpClient
+    try {
+        $a = $c.BeginConnect($HostName, $Port, $null, $null)
+        if (-not $a.AsyncWaitHandle.WaitOne($TimeoutMs)) { return $false }
+        $c.EndConnect($a)
+        return $true
+    } catch { return $false } finally { $c.Close() }
 }
 
 # The SQL Server instance on THIS computer that a server name means, or $null (another computer).

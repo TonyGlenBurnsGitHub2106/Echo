@@ -120,8 +120,9 @@ try {
             $out | ForEach-Object { Write-Host "  $_" }
             if ($LASTEXITCODE -ne 0) { throw 'git pull could not fast-forward. Nothing was changed; sort out the local changes first.' }
         }
-        # Story 5653: a shortcut from an older install still runs start-echo.cmd, which now needs administrator.
-        try { Update-EchoStartupShortcut $root } catch { Write-Host "  could not check the Startup shortcut: $($_.Exception.Message)" -ForegroundColor Yellow }
+        # Story 7012: the Startup shortcut follows Settings -> Start with Windows (on unless switched off), so an
+        # update makes a missing one and never undoes the choice. (5653: it also repoints an old start-echo.cmd one.)
+        try { Write-Host "  $(Sync-EchoStartupShortcut $root)" } catch { Write-Host "  could not check the Startup shortcut: $($_.Exception.Message)" -ForegroundColor Yellow }
         if (-not $NoBackup) { Write-Host '== backup'; & (Join-Path $PSScriptRoot 'Backup-EchoDatabase.ps1') @sql }
         Write-Host '== database'
         & (Join-Path $PSScriptRoot 'Install-EchoDatabase.ps1') @sql
@@ -161,8 +162,9 @@ try {
             Write-Host '== the scripts of that release'
             $pulledSomething = [bool](Move-EchoCloneToCommit $root $release.Commit)
         }
-        # Story 5653: a shortcut from an older install still runs start-echo.cmd, which now needs administrator.
-        try { Update-EchoStartupShortcut $root } catch { Write-Host "  could not check the Startup shortcut: $($_.Exception.Message)" -ForegroundColor Yellow }
+        # Story 7012: the Startup shortcut follows Settings -> Start with Windows (on unless switched off), so an
+        # update makes a missing one and never undoes the choice. (5653: it also repoints an old start-echo.cmd one.)
+        try { Write-Host "  $(Sync-EchoStartupShortcut $root)" } catch { Write-Host "  could not check the Startup shortcut: $($_.Exception.Message)" -ForegroundColor Yellow }
         if ($sameProgram -and -not $pulledSomething -and -not $Force) {
             $ran = Read-EchoRelease $root
             if (-not $ran -or -not $ran.version) { Write-EchoRelease $root $release }

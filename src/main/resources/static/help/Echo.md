@@ -20,7 +20,7 @@ On the computer Echo is installed on, these files in the Echo folder do the work
 them must be run as administrator** (right-click -> Run as administrator, or from a Command Prompt
 opened as administrator). Each checks that first, before it does anything: without administrator
 rights it says so, changes nothing and waits for a key (since 11/04/2026). The one exception is the
-start at sign-in (`-AutoStart`), which Windows never runs as administrator, so it goes through
+start at sign-in (on unless you switch it off, see *Starting with Windows*), which Windows never runs as administrator, so it goes through
 `scripts\start-echo-at-logon.cmd` instead of `start-echo.cmd`.
 
 | File | What it does |
@@ -287,6 +287,23 @@ aside, from its manifest), so the first update that brought this already knew wh
 `echo.releaseNotes.read`, or, before they have read any, after `previous`, up to `current`.
 `tools/Publish-EchoRelease.ps1` refuses a version with no section in the notes, and `ReleaseNotesSpec` fails when
 `pom.xml`'s version has none.
+
+**Starting with Windows (12/08/2026, Story 7012).** The choice is `autoStart` in `config/echo-install.json` (absent =
+on, so every Echo installed before it turns on with its first update). `Sync-EchoStartupShortcut` (EchoCommon.ps1)
+makes the Startup shortcut `Echo.lnk` agree with it: on, it is made or repointed at `scripts/start-echo-at-logon.cmd`;
+off, it goes to the Recycle Bin. Install, every update and every `Start-Echo.ps1` run call it, so an update never
+undoes the choice and the first update after 1.36.0 makes a shortcut that was never there (the work machine's
+case). `install.cmd -NoAutoStart` records off. Settings calls `GET` / `PUT /api/system/start-with-windows`
+(`StartWithWindows.java`, signed in, fenced from agents), which runs `scripts/Set-EchoAutoStart.ps1 -On|-Off`.
+`start-echo-at-logon.cmd` passes `-AtLogon` to `Start-Echo.ps1`, which then waits up to 300 seconds (90 by hand)
+for SQL Server: on this computer for its service to run, then for it to listen on the port in
+`config/application-local.properties`. For a local named instance it first reads the port SQL Server is on now
+from the registry (`SuperSocketNetLib/Tcp/IPAll`: `TcpPort`, else `TcpDynamicPorts`) and rewrites the URL's port
+when it moved. A SQL Server service not set to Automatic is named in the log. Every start appends to
+`logs/start.log` (trimmed to 500 lines past 1000) and writes `logs/start-state.json` (`result`: up, already,
+database-down, slow, failed). Health answering 503 (Echo up, database down) is now a failure, not a success.
+`static/system/database-down.js` on the main menu shows a red band while `/api/system/health` says the database
+is down and asks again every 10 seconds.
 
 ### Signing in
 
@@ -936,6 +953,25 @@ Since 12/08/2026 (Echo 1.35.0, Story 7015), every update tells you what it broug
   signing in to the same Echo has their own.
 - A new Echo, just installed, starts with nothing new to tell you.
 
+### Starting with Windows
+
+Since 12/08/2026 (Echo 1.36.0, Story 7012), Echo starts by itself each time you sign in to Windows, so it
+is ready after a restart. Nobody has to start it by hand.
+
+- **It waits for SQL Server.** After a restart SQL Server can take a while to start. Echo waits for it
+  for up to five minutes before it starts.
+- **It follows SQL Server.** A SQL Server that picks its own port can be on a different one after a
+  restart. Echo looks again each time it starts and follows it.
+- **Switch it off** in Settings -> **Start with Windows** by unticking **Start Echo when I sign in to
+  Windows**. Echo asks first. Tick it again to switch it back on. An update never changes your choice.
+- **How the last start went.** The same card says when Echo last started, whether it reached its
+  database, and how long it waited for SQL Server. **Show the start log** shows the start log.
+- **When the database is not answering,** the sign-in page and the main menu show a red band that
+  says so. It goes away by itself once SQL Server answers.
+- **One thing Windows must do.** The SQL Server service has to start with Windows too (Startup type
+  **Automatic** in Windows Services). If it does not, Echo starts but cannot reach its database, and the
+  start log says so. Changing it needs administrator once.
+
 ### Settings
 
 Main menu -> Echo -> Settings:
@@ -953,6 +989,8 @@ Main menu -> Echo -> Settings:
   Every update is signed by the person who published it, and Echo checks that signature before it
   changes anything. An update that is not signed, is signed by anyone else, or is not newer than the
   Echo you have is refused, and the page says why. Nothing is changed when that happens.
+- **Start with Windows** (since 12/08/2026, Story 7012). Whether Echo starts when you sign in to Windows,
+  and how the last start went. See *Starting with Windows*.
 - **Page themes.** Opens the Page Themes window (see *Page themes*), or resets every page to Default.
 - **Daily Work files** (since 12/04/2026, Story 6949). This sets the **Daily Work files folder**, where
   the files you add to a story's Files tab are saved. Give a whole folder, like `D:\Work\Daily Work Files`,

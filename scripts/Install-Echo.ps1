@@ -26,7 +26,8 @@
       5. Build    mvnw package (downloads what Maven needs the first time). -SkipBuild skips it.
       6. Sign-in  asks for your Echo password (scripts\Set-EchoPassword.ps1). -SkipUser skips it.
       7. Start    starts Echo in the background and waits for it to answer. -NoStart skips it.
-                  -AutoStart also starts Echo every time you sign in to Windows.
+                  Echo also starts every time you sign in to Windows (Story 7012: on by default;
+                  -NoAutoStart, or Settings -> Start with Windows, turns it off).
 
     Run as administrator (switching TCP/IP on and restarting SQL Server need it). If you do not
     administer the SQL Server itself, pass -AdminSqlUser / -AdminSqlPassword for a SQL account that
@@ -37,7 +38,7 @@
 .EXAMPLE
     install.cmd -SqlServer .\SQLEXPRESS
 .EXAMPLE
-    install.cmd -SqlServer MYPC\SQL2019 -Auth Windows -AutoStart
+    install.cmd -SqlServer MYPC\SQL2019 -Auth Windows -NoAutoStart
 #>
 [CmdletBinding()]
 param(
@@ -58,7 +59,9 @@ param(
     [switch]$SkipBuild,
     [switch]$Reconfigure,
     [switch]$NoStart,
+    # Story 7012: start with Windows is ON by default; -AutoStart is kept so old command lines still work.
     [switch]$AutoStart,
+    [switch]$NoAutoStart,
     # Story 5653: yes, ahead of time, to restarting SQL Server if its TCP/IP must be switched on.
     [switch]$RestartSqlServer
 )
@@ -251,6 +254,14 @@ $installInfo = [ordered]@{
 # Story 5653: the Windows login an earlier run made stays recorded across re-runs.
 if (-not $windowsLogin -and (Test-Path $install)) { $windowsLogin = (Get-Content $install -Raw | ConvertFrom-Json).windowsLogin }
 if ($windowsLogin) { $installInfo.windowsLogin = $windowsLogin }
+# Story 7012: start with Windows -- this run's switch, else the choice already made, else on.
+$autoStartChoice = $true
+if ($NoAutoStart) { $autoStartChoice = $false }
+elseif (-not $AutoStart -and (Test-Path $install)) {
+    $prior = (Get-Content $install -Raw | ConvertFrom-Json).autoStart
+    if ($null -ne $prior) { $autoStartChoice = [bool]$prior }
+}
+$installInfo.autoStart = $autoStartChoice
 ($installInfo | ConvertTo-Json) | Set-Content -Path $install -Encoding ASCII
 
 # ---- 5. Build ---------------------------------------------------------------------------------
@@ -304,11 +315,10 @@ if (-not $SkipUser) {
 }
 
 # ---- 7. Start ---------------------------------------------------------------------------------
-if ($AutoStart) {
-    Step 'Start with Windows'
-    $lnk = Set-EchoStartupShortcut $root   # Story 5653: the signed-in person's, not an elevating admin's
-    Write-Host "  Echo will start each time you sign in to Windows ($lnk)"
-}
+# Story 7012: on unless switched off; the shortcut is the signed-in person's, not an elevating admin's (5653).
+Step 'Start with Windows'
+Write-Host "  $(Sync-EchoStartupShortcut $root)"
+if ($autoStartChoice) { Write-Host '  Echo will start each time you sign in to Windows (Settings -> Start with Windows turns it off)' }
 if (-not $NoStart) {
     Step 'Start'
     $explorer = Get-Process -Name explorer -ErrorAction SilentlyContinue

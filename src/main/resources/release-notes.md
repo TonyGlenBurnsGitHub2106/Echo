@@ -6,6 +6,16 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.36.0 (2026-12-08)
+- Echo starts by itself when you sign in to Windows, so it is ready after a restart. This update sets it up, and nothing more is needed on most computers.
+- At sign-in Echo waits up to five minutes for SQL Server to start. If SQL Server moved to another port after the restart, Echo finds it and follows it.
+- Settings has a new Start with Windows card. Untick it if you would rather start Echo yourself. It also shows how the last start went, with the start log.
+- If Echo is running but cannot reach its database, the sign-in page and the main menu say so in plain words. The note goes away by itself when SQL Server answers.
+- For Rex at work, once: after this update, open Settings, Start with Windows, and check that it is ticked and the shortcut is there. The shortcut belongs to whoever is signed in to Windows when Echo updates or starts, so that should be Tony's own Windows account.
+- For Rex at work, once: in Windows Services, the SQL Server service Echo uses (for example "SQL Server (SQLEXPRESS)") must have Startup type Automatic. Changing it needs administrator. If it is Manual, Echo starts but cannot reach its database, and the start log says so.
+- For Rex at work: any starter Rex made by hand (another shortcut or a scheduled task) is no longer needed. It does no harm, since a second start sees Echo already running, but one is enough.
+- For Rex at work, after the next restart: sign in to Windows, wait a minute, and open Echo. Settings, Start with Windows should say the last start was at sign-in and reached its database. If not, logs\start.log in the Echo folder says why.
+
 ## 1.35.0 (2026-12-08)
 - Release notes. After an update, the main menu shows a folded "What's new in Echo" with the notes of every version you got since you last read them. Open it to read, and tap "I've read these" to put it away until the next update.
 - A Release Notes page lists every version's notes, each one folded. It is on Quick Launch and on the main menu under Echo.

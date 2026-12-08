@@ -10,7 +10,7 @@
       2. Backs the database up first (scripts\Backup-EchoDatabase.ps1) unless -NoBackup. The .bak
          goes to the SQL Server's backup folder (or -BackupFolder) and is kept.
       3. Drops the Echo database and the "echo_app" SQL login the installer made.
-      4. Removes the "start with Windows" shortcut, if -AutoStart made one.
+      4. Removes the "start with Windows" shortcut, if there is one.
       5. Moves what the install wrote into this folder to the Recycle Bin (nothing is deleted
          outright): config\, logs\, target\, lib\ and -- unless -KeepFiles -- EchoFiles\ (the
          files attached to solutions). backups\ and the code itself are left alone.
