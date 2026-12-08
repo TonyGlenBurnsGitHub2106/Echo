@@ -452,6 +452,10 @@
         }
         var F = fieldsOf(p, kind);
         var list = await stories(params);
+        // Story 7019 (Tony: "the detail, the one that shows all the notes, still shows a story on opened, the W-16"):
+        // with dates, "worked on" means what it means on every other report: a note written or an item checked off in
+        // those dates. The search also matches the day a story was started, which is not work, so drop those here.
+        if (span) list = await workedOnly(list, span);
         var ids = list.map(function (e) { return e.id; });
         var items = group(await itemsOf(ids), 'entryId');
         var notes = group(await notesOf(ids, null, null), 'entryId');

@@ -6,6 +6,9 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.38.3 (2026-12-08)
+- Daily Work: the By person and By team reports with dates list only the stories worked on in those dates (a note or an item checked off), like every other report. A story only started there no longer shows.
+
 ## 1.38.2 (2026-12-08)
 - Daily Work: checking off (or unchecking) every action item at once now asks twice, in red, and says there is no undo. Cancel is the default both times.
 - Daily Work: the story's What did you do? box is now Description: what needs to be done. Work done goes in notes.
