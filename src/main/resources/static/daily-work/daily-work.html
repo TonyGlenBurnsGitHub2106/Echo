@@ -111,7 +111,7 @@
             <!-- Story 6935: the story form is a sepia modal over the list (+ Add new, or Edit on a story).
                  Tony (2026-12-04): "Make edits in daily work be a modal in general." It closes only by
                  Save, Cancel, its X or Escape; Cancel asks first when anything was typed. A title or
-                 "What did you do?" is enough. -->
+                 Description is enough (Story 7019: it was "What did you do?"). -->
             <div class="dw-fm-bg" id="dwFormModal" data-testid="dw-form-modal">
             <section class="dw-fm" id="dwFormCard" data-testid="dw-form-card" role="dialog" aria-modal="true" aria-labelledby="dwFormTitle">
                 <h2 class="dw-fm-head" data-testid="dw-form-head">
@@ -131,9 +131,9 @@
                                placeholder="A few words, shown when the story is rolled up">
                     </div>
                     <div class="dw-fld">
-                        <label for="fldWorkDone">What did you do?</label>
+                        <label for="fldWorkDone">Description</label>
                         <textarea id="fldWorkDone" rows="2" maxlength="1000" data-testid="dw-work-done"
-                                  placeholder="What you did, or the issue"></textarea>
+                                  placeholder="What needs to be done, or the issue (work done goes in notes)"></textarea>
                     </div>
                     <!-- Story 6949: Who for, Team and Kind of work are required, so they sit together, out of More. -->
                     <div class="dw-row3">
@@ -274,11 +274,11 @@
 <script src="daily-work-format.js?v=3"></script>
 <script src="daily-work-checklist.js?v=7"></script>
 <script src="daily-work-notes.js?v=5"></script>
-<script src="daily-work-reports.js?v=14"></script>
+<script src="daily-work-reports.js?v=15"></script>
 <script src="/marked.min.js?v=1"></script>
 <script src="/solutions/solutions-common.js?v=13"></script>
-<script src="daily-work-items.js?v=11"></script>
+<script src="daily-work-items.js?v=12"></script>
 <script src="daily-work-copy.js?v=1"></script>
-<script src="daily-work.js?v=24"></script>
+<script src="daily-work.js?v=25"></script>
 </body>
 </html>

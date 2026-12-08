@@ -591,7 +591,8 @@ tab you chose is on the page; Echo remembers it.
 - **To Do** is your to do list, laid out like a solution's Items tab with each story as a project: every
   open story in the order you will do it, numbered, as a band with its items and sub-items underneath (see
   *Items* below). Each band has **Open**, **Edit** and **Resolve** (solid green when every item is closed),
-  a double tick that checks or unchecks every item, and **+ Item**. Tap a band's grey bar to roll it up.
+  a double tick that checks or unchecks every item (it asks twice, in red, since 12/08/2026, Story 7020:
+  there is no undo), and **+ Item**. Tap a band's grey bar to roll it up.
   The **double wedge** at the right of the tools line steps through the levels (since 12/08/2026, Story 7018):
   from all folded, one tap opens the stories with their items folded, the next opens everything, the next folds
   it all again. It shows what the next tap does.
@@ -669,7 +670,8 @@ tinted panel with a blue bar down its left side, so you can see where its text s
 
 **Start a story.** Tap **+ New Story** (it said **+ Add new** before 12/08/2026). The story opens in its own window over the list (since 12/04/2026,
 Story 6935); it closes only by **Save**, **Cancel** or its **x** (a tap outside does nothing). Give it a **Title** (a few words, the line the list shows) or say
-what you did in **What did you do?**, fill in **Who for**, **Team** and **Kind of work** (each marked
+what needs to be done in **Description** (it said **What did you do?** before 12/08/2026: it is what the story is
+about, not work done; work done goes in notes), fill in **Who for**, **Team** and **Kind of work** (each marked
 with a red star), and tap **Save**. A story will not save without those three (since 12/04/2026,
 Story 6949): Echo names what is missing. The rest is optional:
 
@@ -714,7 +716,7 @@ work like a solution's Items tab, on Daily Work's own records:
 
 - Each row: the round **tick**, the **status** (Not started, In progress, Blocked, Done, Skipped: tap it to
   pick another), the title, chips for sub-items and notes, and its tools: **+** a sub-item, a double tick
-  (check or uncheck every sub-item), **View**, **Edit**, **Copy** (the title) and **Delete**.
+  (check or uncheck every sub-item, asked twice like the band's), **View**, **Edit**, **Copy** (the title) and **Delete**.
 - **Resequence** (the button with a small circle over a green tick, on an item with two or more sub-items,
   since 12/07/2026, Story 7006; it is not an arrow, because the arrow on the band means where new items go) puts the sub-items that are not done on top and the done ones (and skipped ones) at the bottom.
   Each group keeps its own order. It asks first and says how many go each way. The same button on the
@@ -817,8 +819,8 @@ the clipboard, or download it). The reports:
 - **A day: what I did** and **A week: what I did** (Monday to Sunday of the week the date falls in), and
   **Any dates: what I did**: day by day, each story with that day's notes. **What counts as work**
   (since 12/05/2026, Story 6954): the notes you wrote that day and the items you checked off that day,
-  plus What did you do? on the day a story started. Only opening or starting a story does not put it on
-  any report (it still shows on the Days tab). After the stories, each day
+  and nothing else. Opening or starting a story, or writing its Description, does not put it on any report or
+  on the Days tab (since 12/08/2026, Story 7019; the Description counted before then). After the stories, each day
   has a **Checked off** section: every item and sub-item you checked off that day, under its story,
   a sub-item shown with its parent (Parent > Sub-item). Under **Show** you choose what goes in (Echo
   remembers your choice): **Checked-off items, in their own section** (off puts them back among the
@@ -881,10 +883,10 @@ choose it. Open any day with a tap; it stays open until you leave the tab.
 header still says what is showing (for example "Days | Week of 11/30/2026 to 12/06/2026").
 
 - **View**: **Stories** shows one card per story, the most recently worked first, with all its notes
-  in order. **Days** shows what you did each day: every note dated that day (checking an item off writes one)
-  and the stories started that day with **What did you do?** filled in (a story worked on three days shows on all
-  three, each time with just that day's notes). A story you only started, with no note and nothing checked off,
-  is on no day: starting it is not work by itself (since 12/08/2026, Story 7019, as the Reports already did).
+  in order. **Days** shows what you did each day: the stories with a note dated that day (checking an item off
+  writes one). A story worked on three days shows on all three, each time with just that day's notes. A story you
+  only started, or only gave a Description, with no note and nothing checked off, is on no day: that is not work
+  (since 12/08/2026, Story 7019).
 - **Stories** (the Stories view): **Open** is your work queue, every story not resolved yet whatever
   its dates (When is hidden then). **Resolved** and **All** show the stories with work in the When span.
   The Days view always shows everything you did, resolved or not.

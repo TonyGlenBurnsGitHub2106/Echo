@@ -346,12 +346,14 @@
             // Story 6954 (Tony: "what I did in a day needs to be the sum of the notes I added for that day and the items
             // and subitems I checked off that day ... opening a story ... will not make it show on the reports"): a story
             // started that day shows only when it has notes or check-offs that day; starting it is not work by itself.
-            // What did you do?, typed when the story was made, is work on its first day (the story's first note).
+            // Story 7019 (Tony, 2026-12-08: the story form's box "is what needs to be done, not what was done", and a story
+            // with no notes and no items checked off "should NOT be on the summary or the detailed reports"): the story's
+            // description is not work, on its first day or any day. Only notes and check-offs count. A story started on a
+            // day it was also worked still says so.
             var d = parse(e.workDate);
-            if (startedWork(e, sp)) slot(iso(d), e.id, true).started = true;
-            else if (d && days[iso(d)] && days[iso(d)][e.id]) days[iso(d)][e.id].started = true;
+            if (d && days[iso(d)] && days[iso(d)][e.id]) days[iso(d)][e.id].started = true;
         });
-        list = list.filter(function (e) { return (notes[e.id] || []).length || startedWork(e, sp); });   // Story 6954: stories worked
+        list = list.filter(function (e) { return (notes[e.id] || []).length; });   // Story 6954 / 7019: stories worked
         function pathOf(n) {
             var i = itemById[n.itemId], names = [];
             if (!i) return String(n.text || '').replace(/^Done: /, '');
@@ -414,13 +416,7 @@
      */
     async function workedOnly(list, sp) {
         var has = group(await notesOf(list.map(function (e) { return e.id; }), sp.from, sp.to), 'entryId');
-        return list.filter(function (e) { return (has[e.id] || []).length || startedWork(e, sp); });
-    }
-
-    /** Story 6954: started in the span with What did you do? filled in -- that line is the day's work. */
-    function startedWork(e, sp) {
-        var d = parse(e.workDate);
-        return !!d && iso(d) >= sp.from && iso(d) <= sp.to && !!String(e.workDone || '').trim();
+        return list.filter(function (e) { return (has[e.id] || []).length; });   // Story 7019: notes and check-offs only
     }
 
     /** What is still open from a span: the open stories worked in it, with what is left to do. */
@@ -429,7 +425,7 @@
         var F = fieldsOf(p, kind);
         var list = (await stories({ activity: true, from: sp.from, to: sp.to, status: 'open' })).filter(function (e) { return keepStory(e, p); });
         var notes = group(await notesOf(list.map(function (e) { return e.id; }), sp.from, sp.to), 'entryId');
-        list = list.filter(function (e) { return (notes[e.id] || []).length || startedWork(e, sp); });   // Story 6954: worked only
+        list = list.filter(function (e) { return (notes[e.id] || []).length; });   // Story 6954 / 7019: worked only
         var ids = list.map(function (e) { return e.id; });
         var items = group(await itemsOf(ids), 'entryId');
         var body = grouped(list, p.groupBy, function (e) {
@@ -761,7 +757,7 @@
                 '<div class="dw-fld dw-rp-opts" data-rp="opts"><label>Show</label>' +
                     '<label class="dw-rp-opt"><input type="checkbox" id="dwRpOptChecked" data-testid="dw-report-opt-checked" checked> Checked-off items, in their own section</label>' +
                     '<label class="dw-rp-opt"><input type="checkbox" id="dwRpOptLabels" data-testid="dw-report-opt-labels"> Note labels only</label>' +
-                    '<label class="dw-rp-opt"><input type="checkbox" id="dwRpOptWhat" data-testid="dw-report-opt-what" checked> What I did, on the day a story started</label>' +
+                    '<label class="dw-rp-opt"><input type="checkbox" id="dwRpOptWhat" data-testid="dw-report-opt-what" checked> The story description, on the day it started</label>' +
                 '</div>' +
                 // Story 6961: the other choices, folded so the form stays short
                 '<div class="dw-rp-more" data-rp="more">' +

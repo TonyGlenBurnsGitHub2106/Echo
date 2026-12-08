@@ -340,15 +340,40 @@
         return setStatus(id, t === '' ? 'done' : (t === 'on' ? 'skipped' : 'open'), true);
     }
 
-    function tickSubs(id) {
+    // Story 7020 (Tony: "On action item list check all does not even confirm. I just ruined the whole list ... Can you
+    // put a double confirmation with a dire warning on that?"): every check all / uncheck all asks twice, in red, with
+    // Cancel the default both times (Enter never goes through). The first says what it will do to how many items; the
+    // second asks again in other words. One way is "cannot be undone": there is no undo, each item's old status is lost.
+    async function confirmMass(to, count, what) {
+        var verb = to === 'done' ? 'CHECK OFF' : 'UNCHECK';
+        var first = await window.Picasso.confirmDelete(
+            'WARNING: this will ' + verb + ' ALL ' + count + (count === 1 ? ' item' : ' items') + ' of ' + what + ' at once.\n\n' +
+            (to === 'done'
+                ? 'Every one becomes Done, whatever its status was (Not started, In progress, Blocked, Skipped), and each gets a "Done:" note for today.'
+                : 'Every one goes back to Not started, whatever its status was (Done, Skipped, In progress, Blocked).') +
+            '\n\nThe old status of each item is NOT kept. There is no undo. This cannot be undone.',
+            { title: (to === 'done' ? 'Check off' : 'Uncheck') + ' every item?', yes: (to === 'done' ? 'Check off all ' : 'Uncheck all ') + count });
+        if (!first) return false;
+        return window.Picasso.confirmDelete(
+            'Are you absolutely sure?\n\nAll ' + count + (count === 1 ? ' item' : ' items') + ' of ' + what + ' will be ' +
+            (to === 'done' ? 'marked Done' : 'set back to Not started') + ', and nothing will remember how they were. ' +
+            'To change just one item, tap Cancel and use its own round tick.',
+            { title: 'Last chance', yes: 'Yes, ' + (to === 'done' ? 'check off' : 'uncheck') + ' all ' + count });
+    }
+
+    async function tickSubs(id) {
         var i = byId(id); if (!i) return;
         var all = below(i.entryId, i.id);
-        return setStatus(id, all.every(isClosed) ? 'open' : 'done', true);
+        var to = all.every(isClosed) ? 'open' : 'done';
+        if (!(await confirmMass(to, all.length + 1, '"' + i.title + '" and its sub-items'))) return;   // Story 7020
+        return setStatus(id, to, true);
     }
 
     async function tickStory(entryId) {
         var tops = kidsOf(entryId, null), all = itemsOfStory(entryId);
         var to = all.every(isClosed) ? 'open' : 'done';
+        var st = storyById(entryId);
+        if (!(await confirmMass(to, all.length, st ? 'story W-' + st.id + ' ' + titleOf(st) : 'this story'))) return;   // Story 7020
         for (var n = 0; n < tops.length; n++) {
             var r = await window.LWAuth.apiPost('/api/daily-work/items/' + tops[n].id + '/status', { status: to, day: today(), withSubItems: true }, 'PUT');
             if (!r || !r.ok) { await window.Picasso.error(fail(r, 'The items were not changed.')); break; }

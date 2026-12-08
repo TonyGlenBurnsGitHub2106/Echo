@@ -920,7 +920,7 @@
         // Story 7019 (Tony: "the Daily Work summary is logging work if I just opened a story. If the story has no notes
         // added (which is logged work) and no action items completed, then it should not be on the report just because
         // I opened it."): the same rule the Reports follow (Story 6954). A day lists a story only for work done on it
-        // that day: its notes (checking an item off writes a Done note) or What did you do?, typed when it was started.
+        // that day: its notes (checking an item off writes a Done note).
         // Starting a story is not work by itself, so an empty new story shows on no day (the Stories tab still has it).
         mEntries.forEach(function (e) {
             var d = parseLocal(e.workDate), startKey = d ? isoDay(d) : null;
@@ -928,8 +928,9 @@
                 if (inSpan(n.noteDate)) item(group(n.noteDate), e).notes.push(n);
             });
             if (!startKey || !inSpan(startKey)) return;
-            var worked = !!String(e.workDone || '').trim() || (byKey[startKey] && byKey[startKey].byId[e.id]);
-            if (worked) item(group(startKey), e).started = true;
+            // Tony, same day: the story's box "is what needs to be done, not what was done" (now labeled Description),
+            // so it is not work either. Only that day's notes and check-offs put a story on a day.
+            if (byKey[startKey] && byKey[startKey].byId[e.id]) byKey[startKey].byId[e.id].started = true;
         });
         groups.sort(function (a, b) { return a.key < b.key ? 1 : -1; });
         groups.forEach(function (g) {
@@ -1255,7 +1256,7 @@
                 { label: 'Started', value: d ? dayLabel(d) + ', ' + clock(d) : '' },
                 { label: 'Action Items', type: 'html', html: checklist },   // Story 6981: was 'Checklist'
                 { label: 'Title', value: e.title || '' },
-                { label: 'What I did', type: 'html', html: e.workDone ? mdPrint(e.workDone) : '' },   // Story 6958
+                { label: 'Description', type: 'html', html: e.workDone ? mdPrint(e.workDone) : '' },   // Story 6958; Story 7019: was What I did
                 { label: 'Notes', type: 'html', html: notes },
                 { label: 'Web links', type: 'html', html: linksOf(e).map(function (l) { return linkHtml(l.url, l.name || l.url); }).join('<br>') },
                 { label: 'Who for', value: (e.contacts || []).map(function (c) { return c.name; }).join(', ') },

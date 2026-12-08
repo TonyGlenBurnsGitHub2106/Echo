@@ -292,7 +292,7 @@
         var rows = [
             ['Story', 'W-' + e.id],
             ['Title', e.title || ''],
-            ['What I did', e.workDone || '', 'md'],   // Story 6958: shown with its formatting
+            ['Description', e.workDone || '', 'md'],   // Story 6958: shown with its formatting; Story 7019: was What I did
             ['Started', d ? shortDay(iso(d)) + ', ' + clock(d) : ''],
             ['Who for', (e.contacts || []).map(function (c) { return c.name; }).join(', ')],
             ['Team', e.teamName || ''],
