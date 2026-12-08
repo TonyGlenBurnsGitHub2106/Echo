@@ -135,7 +135,7 @@
         Array.prototype.forEach.call(document.querySelectorAll('.sl-tab'), function (t) {
             t.classList.toggle('active', t.getAttribute('data-tab') === name);
         });
-        ['overview', 'items', 'log', 'notes', 'topics', 'terms', 'tests', 'qa', 'config', 'grid', 'files', 'conversations', 'web', 'search'].forEach(function (n) {
+        ['overview', 'status', 'items', 'log', 'notes', 'topics', 'terms', 'tests', 'qa', 'config', 'grid', 'files', 'conversations', 'web', 'search'].forEach(function (n) {
             $('pane-' + n).hidden = n !== name;
             // The Web tab (the shared record Web tab) carries its own tool row, so it has no toolbar here.
             if ($('toolbar-' + n)) $('toolbar-' + n).hidden = n !== name;
@@ -643,7 +643,7 @@
             if (Page.active === 'items') { Page.printReport(+$('fItemProject').value || 0); return; }
             // The Testing tab prints its checklist as a clean table (ticks are buttons, which the page print strips).
             if (Page.tabs[Page.active] && Page.tabs[Page.active].print) { Page.tabs[Page.active].print(); return; }
-            var names = { overview: 'Overview', items: 'Items', log: 'Log', notes: 'Notes', topics: 'Topics', terms: 'Terms', tests: 'Testing', qa: 'QA', config: 'Configuration', grid: 'Configuration II', files: 'Files', conversations: 'Conversations', web: 'Web', search: 'Search' };
+            var names = { overview: 'Overview', status: 'Status', items: 'Items', log: 'Log', notes: 'Notes', topics: 'Topics', terms: 'Terms', tests: 'Testing', qa: 'QA', config: 'Configuration', grid: 'Configuration II', files: 'Files', conversations: 'Conversations', web: 'Web', search: 'Search' };
             window.Picasso.printThisPage({
                 selector: '#pane-' + Page.active,
                 title: (Page.solution ? Page.solution.name : 'Solution') + ' - ' + names[Page.active],

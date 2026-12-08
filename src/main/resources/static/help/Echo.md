@@ -325,7 +325,7 @@ folded, in its database, so every browser you use sees the same menu.
 
 Main menu -> Solutions -> Solutions. Everything here works as it does in LeonardoWeb, tab for tab:
 Overview, Items, Log, Notes, Topics, Terms, Testing, QA, Configuration, Configuration II, Files,
-Conversations, Web and Search, with Arrange, folding, the item tick, View and Edit on every record,
+Conversations, Web and Search (plus Echo's own **Status** tab, below), with Arrange, folding, the item tick, View and Edit on every record,
 and the printed report. Since 11/04/2026 that includes the Overview's band for every tab, **Since you
 were last here**, **Links** (tie any item, note, log entry, file, term or topic to any other, from its
 View) and the **Topics** tab. Open a PDF, a picture or a text file in the **Reader** from the Files tab
@@ -501,6 +501,31 @@ written ("Written 46 days ago, 09/17/2026"). At two weeks or more it turns amber
 button. It counts from when the words were written, not from when the solution was last saved. A
 solution copied in from Leonardo does not bring that history with it, so there it counts from the
 last time the solution was saved in Leonardo.
+
+**The Status tab: a status report you can print (12/08/2026).** Open a solution (835 work, say) and tap
+**Status**, next to Overview. It shows a short report of where the work stands, the way it prints:
+
+- **Where things stand** -- the solution's summary. **Edit summary** opens the solution to rewrite it.
+- **At a glance** -- how many items were closed and added in the period, how many are in progress,
+  blocked or waiting, overdue, and how many questions are open, plus how far along the whole thing is.
+- **Projects** -- each project with its items, how many are closed, the percent done, how many closed in
+  the period and how many are blocked.
+- **Done in the period** -- every item closed in the period, newest first. A sub-item shows its parent
+  ("CAS codes > Map CARC") so the line makes sense on its own.
+- **In progress** -- with who has it, when it is due and when it last changed. One untouched for a week
+  says "idle".
+- **Blocked or waiting** -- blocked items and items waiting on another item.
+- **Coming up** -- open items due in the next 14 days, and anything overdue (in red).
+- **Decisions and questions** -- decisions made in the period, questions answered in the period, and the
+  questions still open.
+- **Work logged** -- the log entries of the period, one line each. Off unless you tick it.
+
+The choices sit under the line at the top of the tab (tap it to open them): **Period** (This week, which
+starts on Monday, Last 7, 14 or 30 days, This month, or From a date with your own From and To),
+**Project** (all, or one project, whose report then names it), and a box for each section. Echo remembers
+them for each solution. **Print** (the printer button in the icon band) sends the report to the Print
+menu: print it, display it, copy it or download the PDF. **Copy** puts it on the clipboard, formatted,
+to paste into an email or a Teams chat. **Refresh** reads everything again.
 
 ### Sharing a solution with an agent (Rex)
 

@@ -792,3 +792,23 @@ span.sl-kind { display: inline-block; flex: 0 0 auto; padding: 0 7px; border-rad
 .sl-item.folded .sl-chks { align-items: center; }
 #btnItemsChecks.on { background: #EFF6FF; border-color: #2563EB; color: #1D4ED8; }
 @media (max-width: 480px) { .sl-chks { gap: 3px; } .sl-chk .sl-tick { width: 20px; height: 20px; font-size: 12px; } }
+
+/* Story 7011 (Echo): the Status tab -- the report shows on screen the way it prints, full width. */
+.sl-status-secs { display: flex; flex-wrap: wrap; gap: 4px 14px; width: 100%; font-size: 12.5px; color: #374151; }
+.sl-status-report { background: #fff; border: 1px solid #E5E7EB; border-radius: 8px; padding: 14px 18px; overflow-x: auto; }
+.sl-status-report h1 { font-size: 20px; margin: 0 0 2px; }
+.sl-status-report .sub { color: #555; font-size: 12.5px; margin: 0 0 6px; }
+.sl-status-report h2 { color: #0A66C2; border-bottom: 1px solid #0A66C2; padding-bottom: 3px; font-size: 16px; margin: 18px 0 8px; }
+.sl-status-report h3 { font-size: 14px; margin: 12px 0 4px; border-bottom: 1px solid #DDD; padding-bottom: 2px; }
+.sl-status-report table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.sl-status-report th, .sl-status-report td { border-bottom: 1px solid #EEE; padding: 4px 8px; text-align: left; vertical-align: top; }
+.sl-status-report th { background: #F7F8FA; font-size: 12px; }
+.sl-status-report td.n, .sl-status-report th.n { text-align: right; white-space: nowrap; }
+.sl-status-report td.nw { white-space: nowrap; }
+.sl-status-report .glance td { border: none; padding: 4px 16px 4px 0; }
+.sl-status-report .big { font-size: 22px; font-weight: 700; }
+.sl-status-report .muted { color: #6B7280; font-size: 12.5px; }
+.sl-status-report .box { border: 1px solid #DDD; background: #F7F8FA; padding: 8px 12px; border-radius: 6px; }
+.sl-status-report .done, .sl-status-report .ok { color: #15803D; }
+.sl-status-report .warn { color: #B91C1C; font-weight: 600; }
+@media (max-width: 620px) { .sl-status-report { padding: 10px; } .sl-status-report .glance tr { display: flex; flex-wrap: wrap; } .sl-status-report .glance td { width: 33%; } }

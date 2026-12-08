@@ -24,7 +24,7 @@
     <link rel="stylesheet" href="/contacts/entity-web.css?v=2">
     <link rel="stylesheet" href="/contacts/entity-phones.css?v=1">
     <link rel="stylesheet" href="/contacts/entity-logins.css?v=1">
-    <link rel="stylesheet" href="solutions.css?v=54">
+    <link rel="stylesheet" href="solutions.css?v=55">
     <script src="/picasso-voice.js?v=14" defer></script>
     <!-- Story 6946: Page Themes, worn from the icon band's palette (after this page's stylesheets). -->
     <script src="/theme-concepts/theme-concepts-data.js?v=1"></script>
@@ -44,6 +44,8 @@
 
     <div class="sl-tabs" id="tabBar" data-testid="solution-tabs">
         <button type="button" class="sl-tab active" data-tab="overview"      data-testid="solution-tab-overview">Overview <span class="badge" id="badgeOverview" title="Changed since you were last here" data-testid="solution-since-badge"></span></button>
+        <!-- Story 7011 (Echo): a status report of the solution, or one project, for a period -->
+        <button type="button" class="sl-tab"        data-tab="status"        data-testid="solution-tab-status">Status</button>
         <button type="button" class="sl-tab"        data-tab="items"         data-testid="solution-tab-items">Items <span class="badge" id="badgeItems"></span></button>
         <button type="button" class="sl-tab"        data-tab="log"           data-testid="solution-tab-log">Log</button>
         <button type="button" class="sl-tab"        data-tab="notes"         data-testid="solution-tab-notes">Notes</button>
@@ -298,6 +300,24 @@
         <button type="button" class="sl-btn" id="btnFileView" data-testid="files-view-toggle">Cards</button>
     </div>
 
+    <!-- Story 7011 (Echo): the Status tab's choices -- period, project, sections -- rolled up under one line. -->
+    <div class="sl-toolbar sl-rolltools ef-pane" id="toolbar-status" hidden data-testid="solution-toolbar-status">
+        <button type="button" class="ef-tools-toggle" id="statusToolsToggle" aria-expanded="true" title="Fold the report choices away, or bring them back" data-testid="status-tools-toggle"><span class="ef-caret">&#9662;</span><span class="ef-summary" id="statusToolsSummary">Status report</span></button>
+        <div class="ef-tools sl-tools" data-testid="status-tools">
+            <div class="fld"><label for="fStatusPeriod">Period</label><select id="fStatusPeriod" data-testid="status-period"></select></div>
+            <span class="sl-contents" id="statusDates" hidden>
+                <div class="fld"><label for="fStatusFrom">From</label><input type="date" id="fStatusFrom" data-testid="status-from"></div>
+                <div class="fld"><label for="fStatusTo">To</label><input type="date" id="fStatusTo" data-testid="status-to"></div>
+            </span>
+            <div class="fld"><label for="fStatusProject">Project</label><select id="fStatusProject" data-ps-placeholder="All projects" data-testid="status-project"></select></div>
+            <span class="spacer"></span>
+            <button type="button" class="sl-btn" id="btnStatusSummary" title="Write where things stand (the solution's summary)" data-testid="status-edit-summary">Edit summary</button>
+            <button type="button" class="sl-btn" id="btnStatusCopy" title="Copy the report, formatted, to paste into an email or a chat" data-testid="status-copy">Copy</button>
+            <button type="button" class="sl-btn" id="btnStatusRefresh" title="Read everything again" data-testid="status-refresh">Refresh</button>
+            <div class="sl-status-secs" id="statusSections" data-testid="status-sections"></div>
+        </div>
+    </div>
+
     <!-- The Search tab (2026-10-16): every other tab searched at once (solution-search.js). The fields live in
          the pane; this row keeps Search, Clear and Fold all in reach once the fields have folded away. -->
     <div class="sl-toolbar sl-rolltools ef-pane" id="toolbar-search" hidden data-testid="solution-toolbar-search">
@@ -321,6 +341,7 @@
     <div class="sl-body" id="slBody" data-testid="solution-body">
         <div class="sl-wrap">
             <div id="pane-overview"      data-testid="solution-pane-overview"><div class="sl-empty">Loading&hellip;</div></div>
+            <div id="pane-status"        hidden data-testid="solution-pane-status"></div>
             <div id="pane-items"         hidden data-testid="solution-pane-items"></div>
             <div id="pane-log"           hidden data-testid="solution-pane-log"></div>
             <div id="pane-notes"         hidden data-testid="solution-pane-notes"></div>
@@ -1145,7 +1166,7 @@
 <script src="/picasso-view-state.js?v=4"></script>
 <script src="/picasso-tags.js?v=5"></script>
 <script src="solutions-common.js?v=13"></script>
-<script src="solution.js?v=40"></script>
+<script src="solution.js?v=41"></script>
 <script src="solution-overview.js?v=5"></script>
 <script src="solution-items.js?v=30"></script>
 <script src="solution-log.js?v=12"></script>
@@ -1165,6 +1186,7 @@
 <script src="solution-config-grid.js?v=3"></script>
 <script src="solution-search.js?v=2"></script>
 <script src="solution-print.js?v=8"></script>
+<script src="solution-status.js?v=1"></script>
 <script src="/picasso-quick-add.js?v=2"></script>
 <script src="/picasso-context-menu.js?v=1"></script>
 <script src="/picasso-linked.js?v=5"></script>
