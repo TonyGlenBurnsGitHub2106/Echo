@@ -6,6 +6,9 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.38.1 (2026-12-08)
+- Daily Work: the Days tab lists a story on a day only for work done on it that day: a note, an item checked off, or What did you do? typed when it was started. A story you only started is on no day, as the reports already did.
+
 ## 1.38.0 (2026-12-08)
 - Daily Work: the tools line on Action Items rolls up with the small arrow at its start, and Echo remembers it. Rolled up, it says which filters are on.
 - Daily Work: Open all and Fold all are one double-wedge button. On the To Do tab it steps from all folded, to the stories open, to everything open, and back.

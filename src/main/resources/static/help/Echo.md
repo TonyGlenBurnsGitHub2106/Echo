@@ -881,8 +881,10 @@ choose it. Open any day with a tap; it stays open until you leave the tab.
 header still says what is showing (for example "Days | Week of 11/30/2026 to 12/06/2026").
 
 - **View**: **Stories** shows one card per story, the most recently worked first, with all its notes
-  in order. **Days** shows what you did each day: the stories you started that day and every note dated
-  that day (a story worked on three days shows on all three, each time with just that day's notes).
+  in order. **Days** shows what you did each day: every note dated that day (checking an item off writes one)
+  and the stories started that day with **What did you do?** filled in (a story worked on three days shows on all
+  three, each time with just that day's notes). A story you only started, with no note and nothing checked off,
+  is on no day: starting it is not work by itself (since 12/08/2026, Story 7019, as the Reports already did).
 - **Stories** (the Stories view): **Open** is your work queue, every story not resolved yet whatever
   its dates (When is hidden then). **Resolved** and **All** show the stories with work in the When span.
   The Days view always shows everything you did, resolved or not.

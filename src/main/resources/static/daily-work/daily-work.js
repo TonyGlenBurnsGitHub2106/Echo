@@ -917,12 +917,19 @@
             if (!g.byId[e.id]) { g.byId[e.id] = { entry: e, started: false, notes: [] }; g.items.push(g.byId[e.id]); }
             return g.byId[e.id];
         }
+        // Story 7019 (Tony: "the Daily Work summary is logging work if I just opened a story. If the story has no notes
+        // added (which is logged work) and no action items completed, then it should not be on the report just because
+        // I opened it."): the same rule the Reports follow (Story 6954). A day lists a story only for work done on it
+        // that day: its notes (checking an item off writes a Done note) or What did you do?, typed when it was started.
+        // Starting a story is not work by itself, so an empty new story shows on no day (the Stories tab still has it).
         mEntries.forEach(function (e) {
-            var d = parseLocal(e.workDate);
-            if (d && inSpan(isoDay(d))) item(group(isoDay(d)), e).started = true;
+            var d = parseLocal(e.workDate), startKey = d ? isoDay(d) : null;
             (mNotesByEntry[e.id] || []).forEach(function (n) {
                 if (inSpan(n.noteDate)) item(group(n.noteDate), e).notes.push(n);
             });
+            if (!startKey || !inSpan(startKey)) return;
+            var worked = !!String(e.workDone || '').trim() || (byKey[startKey] && byKey[startKey].byId[e.id]);
+            if (worked) item(group(startKey), e).started = true;
         });
         groups.sort(function (a, b) { return a.key < b.key ? 1 : -1; });
         groups.forEach(function (g) {
