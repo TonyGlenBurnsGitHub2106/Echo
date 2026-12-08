@@ -1022,6 +1022,7 @@
                     addDirHtml(e.id) +   // Story 6949: new items at the top or the bottom (the story's remembered arrow)
                     '<a class="dw-hact" href="/daily-work/story.html?id=' + e.id + '" title="Open the story on its own page" data-testid="dw-head-open">&#128196;<span>Open</span></a>' +
                     '<button type="button" class="dw-hact" data-edit="' + e.id + '" title="Edit the story" data-testid="dw-head-edit">&#9998;<span>Edit</span></button>' +
+                    window.DWCopy.button(e.id, t.untitled ? '' : t.text, 'dw-head-copy') +   // Story 7014
                     (isResolved(e)
                         ? '<button type="button" class="dw-hact" data-reopen="' + e.id + '" title="Reopen the story" data-testid="dw-head-reopen">&#8634;<span>Reopen</span></button>'
                         : '<button type="button" class="dw-hact resolve' + (isReady(e) ? ' ready' : '') + '" data-resolve="' + e.id + '" title="Resolve the story" data-testid="dw-head-resolve">&#10003;<span>Resolve</span></button>') +

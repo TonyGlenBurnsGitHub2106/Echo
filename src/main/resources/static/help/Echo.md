@@ -868,6 +868,9 @@ opens everything, **Fold all** folds it all again.
 - Every story's title line has **Open**, **Edit** and **Resolve** (or **Reopen**), rolled up or not (since
   12/04/2026, Story 6949); on a phone they sit on their own line under the title. Tap the title itself to
   open the story's own page.
+- **Copy** (on every story's title line, on its To Do band and on its own page, since 12/08/2026) puts the story's
+  name and number on the clipboard, the way Leonardo's Copy title does: "Map the CARC codes: story W-142".
+  The button says **Copied** for a moment.
 - Under each story is its toolbar: **Note**, **Item** and **Follow up** on the left, **View**, **Edit** and
   **Resolve** on the right (Resolve turns solid green when every action item is done).
 - **Follow up** on a story flags it (an amber edge); tap it again when it is dealt with.

@@ -207,6 +207,7 @@
             (M.mode === 'todo' ? '<span class="dw-head-acts">' +
                 '<a class="dw-hact" href="/daily-work/story.html?id=' + e.id + '" title="Open the story on its own page" data-testid="dw-todo-open">&#128196;<span>Open</span></a>' +
                 '<button type="button" class="dw-hact" data-dwi="edit-story" data-entry="' + e.id + '" title="Edit the story" data-testid="dw-todo-edit">&#9998;<span>Edit</span></button>' +
+                (window.DWCopy ? window.DWCopy.button(e.id, titleOf(e), 'dw-todo-copy') : '') +   // Story 7014
                 '<button type="button" class="dw-hact resolve' + (ready ? ' ready' : '') + '" data-dwi="resolve" data-entry="' + e.id + '" title="Resolve the story" data-testid="dw-todo-resolve">&#10003;<span>Resolve</span></button>' +
             '</span>' : '') +
             (items.length ? '<button type="button" class="dwi-iconbtn" data-dwi="tick-story" data-entry="' + e.id + '" title="Check or uncheck every item" data-testid="dwi-tick-story">&#10003;&#10003;</button>' : '') +

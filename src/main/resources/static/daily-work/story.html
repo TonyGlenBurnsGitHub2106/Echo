@@ -49,6 +49,8 @@
             <!-- Story 6958: the whole story as one document in the Reader (Listen, highlights, your place kept) -->
             <button type="button" class="dw-act" id="btnStRead" data-testid="story-read" title="Read the whole story in the Reader"><span class="dw-act-ico">&#128214;</span>Read</button>
             <button type="button" class="dw-act" id="btnStEdit" data-testid="story-edit"><span class="dw-act-ico">&#9998;</span>Edit</button>
+            <!-- Story 7014: copy "Title: story W-142"; daily-work-copy.js handles the click, story.js fills the data -->
+            <button type="button" class="dw-act" id="btnStCopy" data-dw-copy="0" data-dw-copy-title="" title="Copy the story number and name" data-testid="story-copy"><span class="dw-act-ico">&#128203;</span><span>Copy</span></button>
             <button type="button" class="dw-act dw-flag" id="btnStFlag" data-testid="story-flag"><span class="dw-act-ico">&#9872;</span>Follow up</button>
             <button type="button" class="dw-act resolve" id="btnStResolve" data-testid="story-resolve"><span class="dw-act-ico">&#10003;</span>Resolve</button>
         </div>
@@ -181,9 +183,10 @@
 <script src="/solutions/solutions-common.js?v=13"></script>
 <script src="/contacts/entity-detail.js?v=126"></script>
 <script src="/contacts/entity-detail-echo.js?v=2"></script>
-<script src="daily-work-items.js?v=8"></script>
+<script src="daily-work-items.js?v=9"></script>
 <script src="/files/file-kit.js?v=8"></script>
 <script src="daily-work-files.js?v=2"></script>
-<script src="story.js?v=13"></script>
+<script src="daily-work-copy.js?v=1"></script>
+<script src="story.js?v=14"></script>
 </body>
 </html>

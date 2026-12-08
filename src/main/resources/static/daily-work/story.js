@@ -248,6 +248,9 @@
             : '<span class="st-badge open">Open</span>') +
             (d ? ' <span class="dw-sub">started ' + esc(shortDay(iso(d))) + ', ' + esc(clock(d)) + '</span>' : '') +
             (e.itemCount ? ' <span class="dw-progress">' + (e.itemCount - e.itemOpenCount) + ' of ' + e.itemCount + ' items done</span>' : '');
+        // Story 7014: the Copy button copies "<title>: story W-N" (daily-work-copy.js)
+        $('btnStCopy').setAttribute('data-dw-copy', String(e.id));
+        $('btnStCopy').setAttribute('data-dw-copy-title', String(e.title || '').trim() || String(e.workDone || '').split(/\r?\n/)[0].trim());
         var resolved = !!e.resolvedDate, ready = !resolved && e.itemCount > 0 && e.itemOpenCount === 0;
         var res = $('btnStResolve');
         res.innerHTML = resolved ? '<span class="dw-act-ico">&#8634;</span>Reopen' : '<span class="dw-act-ico">&#10003;</span>Resolve';
