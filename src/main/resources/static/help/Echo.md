@@ -592,7 +592,9 @@ tab you chose is on the page; Echo remembers it.
   open story in the order you will do it, numbered, as a band with its items and sub-items underneath (see
   *Items* below). Each band has **Open**, **Edit** and **Resolve** (solid green when every item is closed),
   a double tick that checks or unchecks every item, and **+ Item**. Tap a band's grey bar to roll it up.
-  **Fold all** folds every story to its one line; **Open all** opens every story and item.
+  The **double wedge** at the right of the tools line steps through the levels (since 12/08/2026, Story 7018):
+  from all folded, one tap opens the stories with their items folded, the next opens everything, the next folds
+  it all again. It shows what the next tap does.
   The **arrow** on each story's header (next to **+ Item**, and on its title line in the Stories and Days
   views) says where new items go: down (the start) adds them at the bottom of their list, up adds them at the
   top. It counts for items and sub-items alike, and Echo remembers it for each story (since 12/04/2026, Story 6949).
@@ -665,7 +667,7 @@ with the title you typed and **Who for**, **Team** and **Kind of work** (a story
 **Telling notes apart.** A line runs between one note and the next, and a note you open becomes its own
 tinted panel with a blue bar down its left side, so you can see where its text starts and ends.
 
-**Start a story.** Tap **+ Add new**. The story opens in its own window over the list (since 12/04/2026,
+**Start a story.** Tap **+ New Story** (it said **+ Add new** before 12/08/2026). The story opens in its own window over the list (since 12/04/2026,
 Story 6935); it closes only by **Save**, **Cancel** or its **x** (a tap outside does nothing). Give it a **Title** (a few words, the line the list shows) or say
 what you did in **What did you do?**, fill in **Who for**, **Team** and **Kind of work** (each marked
 with a red star), and tap **Save**. A story will not save without those three (since 12/04/2026,
@@ -727,7 +729,11 @@ work like a solution's Items tab, on Daily Work's own records:
 - **Checks** in the tools row shows three boxes on each item, as Solutions has: **Reviewed** and **QA**
   (tap: passed, failed, not done) and **Automated** (done, won't do, not done).
 - The tools row filters by **status** and **person**, **Hide closed** hides what is done or skipped, and
-  **Open all** / **Fold all** opens or folds every item. Echo remembers all of these.
+  the **double wedge** opens or folds every item (on a story's page it flips between the two). Echo remembers
+  all of these.
+- **Roll up the tools row** with the small arrow at its start (since 12/08/2026, Story 7018): the filters,
+  Checks and Arrange fold away and only the double wedge (and **+ Log work** on To Do) stay. While it is rolled
+  up the line says which filters are on. Echo remembers it, on the story page and the To Do tab alike.
 - Ticking an item Done writes **Done: <the item>** on the story for today, as before. An item with
   sub-items follows them: it closes when they all close, and goes back to In progress (unticked) when one opens
   again or a new sub-item is added under it, all the way up, taking its Done line back.

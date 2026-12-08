@@ -6,6 +6,11 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.38.0 (2026-12-08)
+- Daily Work: the tools line on Action Items rolls up with the small arrow at its start, and Echo remembers it. Rolled up, it says which filters are on.
+- Daily Work: Open all and Fold all are one double-wedge button. On the To Do tab it steps from all folded, to the stories open, to everything open, and back.
+- Daily Work: the Stories tab's + Add new button now says + New Story.
+
 ## 1.37.1 (2026-12-08)
 - Daily Work: Resequence has its own icon, a small circle over a green tick, on items and sub-items alike. It no longer looks like the arrow that says where new items go.
 

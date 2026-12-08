@@ -46,7 +46,8 @@
         open: 'echo.dw.items.open',            // item ids shown open (items start folded, as in Solutions)
         bands: 'echo.dw.items.bandsFolded',    // story ids whose band is folded (bands start open)
         checks: 'echo.dw.items.checks',        // '1' = the check boxes show
-        filter: 'echo.dw.items.filter'         // the filters, as JSON
+        filter: 'echo.dw.items.filter',        // the filters, as JSON
+        tools: 'echo.dw.items.toolsRolled'     // '1' = the tools line is rolled up (Story 7018)
     };
 
     var M = null;   // the mounted instance's state
@@ -156,11 +157,55 @@
     }
 
     // ---- drawing ----------------------------------------------------------------------------
+    // Story 7018 (Tony: "a remembered option to rollup every status, line, which ends in arrange"): the caret at the
+    // start of the tools line rolls it up, remembered in Echo's database. Rolled up, the line keeps only what is used
+    // all the time (+ Log work and the fold toggle) and says which filters are on, since they are out of sight.
+    function toolsRolled() { return vsGet(K.tools) === '1'; }
+    function filterSummary() {
+        var f = filter(), bits = [];
+        if (f.status === 'open') bits.push('Open only');
+        else if (f.status) { var s = STATUSES.filter(function (x) { return x.code === f.status; })[0]; bits.push(s ? s.name : f.status); }
+        if (f.person === 'none') bits.push('Nobody');
+        else if (f.person) { var p = (M.people || []).filter(function (x) { return String(x.id) === f.person; })[0]; bits.push(p ? p.name : 'one person'); }
+        if (f.hideClosed) bits.push('Closed hidden');
+        return bits.join(', ');
+    }
+
+    // Story 7018 (Tony: "change the Open all and Fold all buttons to be a single toggle, the double wedge"): one button
+    // that says what the next tap does. On the To Do tab (stories, then their items) it steps through the levels as
+    // every grouped list does: all folded -> the stories open, items folded -> everything open -> all folded. On a
+    // story's own page: everything open <-> everything folded.
+    function foldNext() {
+        var open = idSet(K.open);
+        var anyItemOpen = M.items.some(function (i) { return open[String(i.id)]; });
+        if (anyItemOpen) return 'fold-all';
+        if (M.mode !== 'todo') return 'open-all';
+        var folded = idSet(K.bands);
+        var anyBandOpen = filtering() || M.stories.some(function (e) { return !folded[String(e.id)]; });
+        return anyBandOpen ? 'open-all' : 'open-groups';
+    }
+    function foldToggleHtml() {
+        var next = foldNext();
+        var look = next === 'fold-all' ? { sym: '&#9656;&#9656;', tip: 'Fold everything to one line' }
+                 : next === 'open-all' ? { sym: '&#9662;&#9662;', tip: 'Open everything' }
+                 : { sym: '&#9662;', tip: 'Open the stories (their items stay folded)' };
+        return '<button type="button" class="dw-btn dwi-foldall" data-dwi="fold-toggle" data-next="' + next + '" data-testid="dwi-fold-toggle" title="' +
+            look.tip + '" aria-label="' + look.tip + '">' + look.sym + '</button>';
+    }
+
     function toolsHtml() {
-        var f = filter(), checks = vsGet(K.checks) === '1';
+        var f = filter(), checks = vsGet(K.checks) === '1', rolled = toolsRolled();
         var people = (M.people || []).slice().sort(function (a, b) { return a.name.localeCompare(b.name); });
-        return '<div class="dwi-tools" data-testid="dwi-tools">' +
-            (M.mode === 'todo' ? '<button type="button" class="dw-btn primary" data-dwi="log" data-testid="dw-todo-log-work">+ Log work</button>' : '') +
+        var roll = '<button type="button" class="dwi-roll" data-dwi="tools-roll" data-testid="dwi-tools-roll" aria-expanded="' + !rolled + '" title="' +
+            (rolled ? 'Show the filters and tools' : 'Roll up the filters and tools') + '"><span class="ef-caret">' + (rolled ? '&#9656;' : '&#9662;') + '</span></button>';
+        var log = M.mode === 'todo' ? '<button type="button" class="dw-btn primary" data-dwi="log" data-testid="dw-todo-log-work">+ Log work</button>' : '';
+        if (rolled) {
+            var sum = filterSummary();
+            return '<div class="dwi-tools rolled" data-testid="dwi-tools">' + roll + log +
+                '<span class="dwi-roll-label" data-testid="dwi-tools-summary">' + (sum ? 'Filtered: ' + esc(sum) : 'Filters and tools') + '</span>' +
+                '<span class="dwi-spacer"></span>' + foldToggleHtml() + '</div>';
+        }
+        return '<div class="dwi-tools" data-testid="dwi-tools">' + roll + log +
             '<select class="dwi-filter" data-dwi-filter="status" data-testid="dwi-filter-status" aria-label="Status">' +
                 '<option value="all"' + (!f.status ? ' selected' : '') + '>Every status</option><option value="open"' + (f.status === 'open' ? ' selected' : '') + '>Open (not done or skipped)</option>' +
                 STATUSES.map(function (s) { return '<option value="' + s.code + '"' + (f.status === s.code ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') +
@@ -171,8 +216,7 @@
             '</select>' +
             '<label class="dwi-check"><input type="checkbox" data-dwi-filter="hideClosed" data-testid="dwi-hide-closed"' + (f.hideClosed ? ' checked' : '') + '> Hide closed</label>' +
             '<span class="dwi-spacer"></span>' +
-            '<button type="button" class="dw-btn" data-dwi="open-all" data-testid="dwi-open-all" title="Open every item">Open all</button>' +
-            '<button type="button" class="dw-btn" data-dwi="fold-all" data-testid="dwi-fold-all" title="Fold every story and item to one line">Fold all</button>' +
+            foldToggleHtml() +
             '<button type="button" class="dw-btn' + (checks ? ' on' : '') + '" data-dwi="checks" data-testid="dwi-checks" aria-pressed="' + checks + '" title="Show the Reviewed, QA and Automated checks">Checks</button>' +
             '<button type="button" class="dw-btn' + (M.arranging ? ' on' : '') + '" data-dwi="arrange" data-testid="dw-todo-arrange" aria-pressed="' + M.arranging + '" title="Drag stories and items into a new order">' +
                 (M.arranging ? '&#10003; Done arranging' : '&#8645; Arrange') + '</button>' +
@@ -652,6 +696,9 @@
             else if (what === 'resolve') { if (M.opts.resolve) M.opts.resolve(entry); }
             else if (what === 'edit-story') { if (M.opts.edit) M.opts.edit(entry); }
             else if (what === 'log') { if (M.opts.logWork) M.opts.logWork(); }
+            else if (what === 'tools-roll') { vsSet(K.tools, toolsRolled() ? '0' : '1'); draw(); }   // Story 7018
+            else if (what === 'fold-toggle') { what = t.getAttribute('data-next'); }                  // Story 7018
+            if (what === 'open-groups') { saveSet(K.open, {}); saveSet(K.bands, {}); draw(); }
             else if (what === 'open-all') { var s = {}; M.items.forEach(function (i) { s[String(i.id)] = true; }); saveSet(K.open, s); saveSet(K.bands, {}); draw(); }
             // Story 6949 (Tony: "Fold all on To Do tab is not folding the list items ... each story is one line"):
             // the stories fold to their one line too (on a story's own page its one band stays open).

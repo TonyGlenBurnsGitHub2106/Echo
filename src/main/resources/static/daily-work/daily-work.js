@@ -1082,7 +1082,7 @@
         $('dwCount').textContent = n ? '(' + n + (n === 1 ? ' story' : ' stories') + ')' : '';
         if (!n) {
             $('dwList').innerHTML = '<div class="dw-empty" data-testid="dw-empty">' +
-                (f.q || f.followUp ? 'Nothing matches.' : (f.queue ? 'No open stories. + Log work or + Add new starts one.'
+                (f.q || f.followUp ? 'Nothing matches.' : (f.queue ? 'No open stories. + Log work or + New Story starts one.'
                     : 'Nothing logged for ' + esc(f.span.label) + '.')) + '</div>';
             $('statusBar').textContent = 'Echo | Daily Work';
             paintFoldAll();
