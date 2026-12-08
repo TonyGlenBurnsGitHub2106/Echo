@@ -28,7 +28,7 @@
                 '<span class="rn-wn-chev" aria-hidden="true">&#9662;</span>' +
               '</h2>' +
               '<div class="rn-wn-body" data-testid="whats-new-body">' +
-                list.map(function (v) { return '<div class="rn-ver" data-version="' + esc(v.version) + '" data-testid="whats-new-version">' + RN().versionHtml(v) + '</div>'; }).join('') +
+                list.map(function (v) { return '<div class="rn-ver" data-version="' + esc(v.version) + '" data-testid="whats-new-version">' + RN().versionHtml(v, { copy: true }) + '</div>'; }).join('') +   // Story 7016: copy buttons
                 '<div class="rn-wn-tools">' +
                   '<button type="button" class="rn-btn primary" data-act="read" data-testid="whats-new-read">I\'ve read these</button>' +
                   '<a class="rn-link" href="/release-notes/release-notes.html" data-testid="whats-new-all">All release notes</a>' +

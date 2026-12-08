@@ -67,14 +67,76 @@
         if (VS && d && d.current) VS.set(READ_KEY, d.current);
     }
 
-    // opts.heading: 'h3' (default) or another tag; opts.isNew: mark it New.
+    // ---- Story 7016 (Echo, 2026-12-08): copy. Tony: "Release notes need copy icons or buttons or links for release
+    // note header (version number) and also detail." The heading copies "Echo 1.36.0", each note line copies itself,
+    // and "Copy this version" copies the heading with every line. One document listener in the CAPTURE phase, so a
+    // copy button inside a card's fold head copies without folding the card (the Daily Work Copy's way, 7014).
+    function versionText(v) {
+        var when = longDate(v.date);
+        return 'Echo ' + v.version + (when ? ' (' + when + ')' : '') + '\n' +
+               (v.notes || []).map(function (n) { return '- ' + n; }).join('\n');
+    }
+
+    // kind: 'version' (the heading), 'line' (one note) or 'all' (the whole version); testid names it for probes.
+    function copyButton(text, kind, testid) {
+        var tip = kind === 'version' ? 'Copy the version number' : kind === 'line' ? 'Copy this line' : 'Copy this version and its notes';
+        var label = kind === 'all' ? '<span class="rn-copy-label">Copy this version</span>' : kind === 'version' ? '<span class="rn-copy-label">Copy</span>' : '';
+        return '<button type="button" class="rn-copy rn-copy-' + kind + '" data-rn-copy="' + esc(text) + '" title="' + tip +
+               '" aria-label="' + tip + '" data-testid="' + (testid || 'rn-copy-' + kind) + '"><span class="rn-copy-icon" aria-hidden="true">&#128203;</span>' + label + '</button>';
+    }
+
+    function lineHtml(n, copy) {
+        return '<li><span class="rn-line">' + esc(n) + '</span>' + (copy ? copyButton(n, 'line') : '') + '</li>';
+    }
+
+    async function copy(b) {
+        var t = b.getAttribute('data-rn-copy') || '';
+        try {
+            if (window.Picasso && window.Picasso.copyText) await window.Picasso.copyText(t);
+            else await navigator.clipboard.writeText(t);
+            // A no-action confirmation may fade (house rule): a tick on the button for a moment, and the status bar.
+            var icon = b.querySelector('.rn-copy-icon');
+            if (icon) { icon.innerHTML = '&#10003;'; window.setTimeout(function () { icon.innerHTML = '&#128203;'; }, 1500); }
+            b.classList.add('copied');
+            window.setTimeout(function () { b.classList.remove('copied'); }, 1500);
+            var bar = document.getElementById('statusBar');
+            if (bar) bar.textContent = 'Copied: ' + t.split('\n')[0] + (t.indexOf('\n') >= 0 ? ' (with its notes)' : '');
+        } catch (e) {
+            if (window.Picasso && window.Picasso.error) window.Picasso.error('Copying failed. The clipboard was not available.');
+        }
+    }
+
+    function onCopy(ev) {
+        var b = ev.target && ev.target.closest ? ev.target.closest('[data-rn-copy]') : null;
+        if (!b) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        copy(b);
+    }
+    document.addEventListener('click', onCopy, true);
+    // Enter / Space on a copy button copies here and stops, so the card's fold head never sees the key.
+    document.addEventListener('keydown', function (ev) {
+        var b = ev.target && ev.target.closest ? ev.target.closest('[data-rn-copy]') : null;
+        if (!b || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        copy(b);
+    }, true);
+
+    // opts.heading: 'h3' (default) or another tag; opts.isNew: mark it New; opts.copy: copy buttons (Story 7016).
     function versionHtml(v, opts) {
         opts = opts || {};
         var tag = opts.heading || 'h3';
         var when = longDate(v.date);
         return '<' + tag + ' class="rn-ver-title">Echo ' + esc(v.version) + (when ? '<span class="rn-ver-date">' + esc(when) + '</span>' : '') +
-                   (opts.isNew ? '<span class="rn-new">New</span>' : '') + '</' + tag + '>' +
-               '<ul class="rn-notes">' + (v.notes || []).map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul>';
+                   (opts.isNew ? '<span class="rn-new">New</span>' : '') +
+                   (opts.copy ? copyButton('Echo ' + v.version, 'version') : '') + '</' + tag + '>' +
+               notesHtml(v, opts.copy);
+    }
+
+    function notesHtml(v, copy) {
+        return '<ul class="rn-notes">' + (v.notes || []).map(function (n) { return lineHtml(n, copy); }).join('') + '</ul>' +
+               (copy ? '<div class="rn-copy-row">' + copyButton(versionText(v), 'all') + '</div>' : '');
     }
 
     window.EchoReleaseNotes = {
@@ -84,6 +146,8 @@
         markRead: markRead,
         readUpTo: readUpTo,
         versionHtml: versionHtml,
+        notesHtml: notesHtml,
+        versionText: versionText,
         compare: compare,
         longDate: longDate,
         esc: esc

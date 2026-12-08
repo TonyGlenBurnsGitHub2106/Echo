@@ -6,6 +6,9 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.37.0 (2026-12-08)
+- Release notes have copy buttons. The one beside a version's heading copies its number, like "Echo 1.37.0". The small one at the end of each line copies that line. "Copy this version" under the notes copies the heading with every line. They work on the Release Notes page and in What's new on the main menu.
+
 ## 1.36.0 (2026-12-08)
 - Echo starts by itself when you sign in to Windows, so it is ready after a restart. This update sets it up, and nothing more is needed on most computers.
 - At sign-in Echo waits up to five minutes for SQL Server to start. If SQL Server moved to another port after the restart, Echo finds it and follows it.

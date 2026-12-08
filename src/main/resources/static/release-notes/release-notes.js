@@ -51,12 +51,12 @@
             var n = (v.notes || []).length;
             return '<div class="rn-card folded' + (fresh[v.version] ? ' is-new' : '') + '" data-version="' + esc(v.version) + '" data-testid="rn-card">' +
                      '<div class="rn-card-head" role="button" tabindex="0" aria-expanded="false" data-testid="rn-card-head">' +
-                       RN.versionHtml(v, { heading: 'h2', isNew: !!fresh[v.version] }).replace(/<ul[\s\S]*$/, '') +
+                       RN.versionHtml(v, { heading: 'h2', isNew: !!fresh[v.version], copy: true }).replace(/<ul[\s\S]*$/, '') +
                        '<span class="rn-card-count">' + n + (n === 1 ? ' change' : ' changes') + '</span>' +
                        '<span class="rn-chev" aria-hidden="true">&#9662;</span>' +
                      '</div>' +
                      '<div class="rn-card-body" data-testid="rn-card-body">' +
-                       '<ul class="rn-notes">' + (v.notes || []).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
+                       RN.notesHtml(v, true) +   // Story 7016: a copy button on every line, and Copy this version
                      '</div>' +
                    '</div>';
         }).join('');

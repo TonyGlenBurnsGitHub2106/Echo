@@ -286,7 +286,9 @@ aside, from its manifest), so the first update that brought this already knew wh
 (`static/release-notes/`) count as new every version after the person's PicassoViewState value
 `echo.releaseNotes.read`, or, before they have read any, after `previous`, up to `current`.
 `tools/Publish-EchoRelease.ps1` refuses a version with no section in the notes, and `ReleaseNotesSpec` fails when
-`pom.xml`'s version has none.
+`pom.xml`'s version has none. Copy (Story 7016): `versionHtml(v, {copy: true})` / `notesHtml(v, true)` add
+`[data-rn-copy]` buttons (`rn-copy-version`, `rn-copy-line`, `rn-copy-all`), handled by one document listener in
+the capture phase so a button in a card's fold head copies without folding it. Hidden in print.
 
 **Starting with Windows (12/08/2026, Story 7012).** The choice is `autoStart` in `config/echo-install.json` (absent =
 on, so every Echo installed before it turns on with its first update). `Sync-EchoStartupShortcut` (EchoCommon.ps1)
@@ -951,6 +953,10 @@ Since 12/08/2026 (Echo 1.35.0, Story 7015), every update tells you what it broug
   report of the versions you opened, or of every version when none is open.
 - What you have read is kept per person, in Echo's database, so every browser you use agrees. Someone else
   signing in to the same Echo has their own.
+- **Copy** (since 12/08/2026, Echo 1.37.0, Story 7016). Beside each version's heading, **Copy** copies its
+  number, like "Echo 1.37.0". The small clipboard at the end of a line copies that line. **Copy this version**,
+  under the notes, copies the heading with every line, ready to paste into a message. The button shows a tick
+  for a moment once it has copied. They are on the Release Notes page and in What's new, and never printed.
 - A new Echo, just installed, starts with nothing new to tell you.
 
 ### Starting with Windows

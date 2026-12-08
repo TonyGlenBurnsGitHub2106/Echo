@@ -36,6 +36,19 @@
 .rn-card-body .rn-notes { margin-top: 10px; }
 .rn-empty { padding: 16px; color: #6B7280; }
 
+/* Story 7016: copy the version number, a line, or the whole version */
+.rn-copy { border: 1px solid transparent; background: transparent; color: #4B5563; cursor: pointer; border-radius: 4px;
+           padding: 1px 6px; font-size: 10pt; line-height: 1.4; display: inline-flex; align-items: center; gap: 4px; vertical-align: baseline; }
+.rn-copy:hover, .rn-copy:focus-visible { border-color: #C9CDD3; background: #F5F5F7; color: #1F2937; }
+.rn-copy.copied { color: #1E7B34; border-color: #B7D7BF; background: #F3FAF5; }
+.rn-copy-icon { font-size: 10pt; }
+.rn-copy-version { font-weight: 400; }
+.rn-copy-line { margin-left: 4px; padding: 0 4px; opacity: .55; }
+.rn-notes li:hover .rn-copy-line, .rn-copy-line:focus-visible, .rn-copy-line.copied { opacity: 1; }
+.rn-copy-row { margin: -6px 0 10px; }
+.rn-copy-all { border-color: #C9CDD3; background: #F5F5F7; }
+@media print { .rn-copy, .rn-copy-row { display: none !important; } }
+
 @media (max-width: 600px) {
     .rn-whats-new { margin: 0 8px 14px; }
     .rn-card > .rn-card-head .rn-card-count { display: none; }
