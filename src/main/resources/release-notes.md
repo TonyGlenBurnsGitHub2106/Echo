@@ -6,6 +6,9 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.37.1 (2026-12-08)
+- Daily Work: Resequence has its own icon, a small circle over a green tick, on items and sub-items alike. It no longer looks like the arrow that says where new items go.
+
 ## 1.37.0 (2026-12-08)
 - Release notes have copy buttons. The one beside a version's heading copies its number, like "Echo 1.37.0". The small one at the end of each line copies that line. "Copy this version" under the notes copies the heading with every line. They work on the Release Notes page and in What's new on the main menu.
 
