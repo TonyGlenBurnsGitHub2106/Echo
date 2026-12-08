@@ -57,6 +57,9 @@ a.dwi-band-name:hover { text-decoration: underline; }
                font-size: 11px; line-height: 1; cursor: pointer; }
 .dwi-iconbtn:hover { background: #F3F4F6; }
 .dwi-band-head .dwi-iconbtn { width: 30px; height: 26px; }
+/* Story 7006: Resequence's icon, an open circle over a tick (not done on top, done below), never an arrow */
+.dwi-reseq-ico { display: inline-flex; flex-direction: column; align-items: center; line-height: 1; font-size: 10px; gap: 0; }
+.dwi-reseq-ico span:last-child { color: #15803D; font-weight: 700; }
 .dwi-chks { display: flex; gap: 6px; flex: 0 0 auto; align-items: flex-start; }
 .dwi-chk { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; }
 .dwi-chk-lbl { font-size: 9.5px; line-height: 1; color: #6B7280; font-weight: 600; }

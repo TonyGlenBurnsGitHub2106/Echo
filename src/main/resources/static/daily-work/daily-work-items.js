@@ -212,7 +212,7 @@
             '</span>' : '') +
             (items.length ? '<button type="button" class="dwi-iconbtn" data-dwi="tick-story" data-entry="' + e.id + '" title="Check or uncheck every item" data-testid="dwi-tick-story">&#10003;&#10003;</button>' : '') +
             // Story 7006: the same Resequence for the story's top-level items
-            (kidsOf(e.id, null).length > 1 ? '<button type="button" class="dwi-iconbtn" data-dwi="reseq-story" data-entry="' + e.id + '" title="Resequence the items: not done first, done last" data-testid="dwi-reseq-story">&#8615;&#10003;</button>' : '') +
+            (kidsOf(e.id, null).length > 1 ? '<button type="button" class="dwi-iconbtn" data-dwi="reseq-story" data-entry="' + e.id + '" title="Resequence the items: not done first, done last" aria-label="Resequence the items" data-testid="dwi-reseq-story">' + RESEQ_ICON + '</button>' : '') +
             '<button type="button" class="dwi-iconbtn dwi-add-dir' + (addTop(e.id) ? ' top' : '') + '" data-dwi="add-dir" data-entry="' + e.id +
                 '" title="' + addDirTitle(e.id) + '" aria-label="' + addDirTitle(e.id) + '" data-testid="dwi-add-dir">' + (addTop(e.id) ? '&#8593;' : '&#8595;') + '</button>' +
             '<button type="button" class="dw-btn primary dwi-add" data-dwi="add" data-entry="' + e.id + '" data-testid="dw-checklist-add">+ Item</button>' +
@@ -257,7 +257,7 @@
             '<button type="button" class="dwi-iconbtn" data-dwi="sub" data-item="' + i.id + '" title="Add a sub-item" data-testid="dw-item-add-sub">+</button>' +
             (kids.length ? '<button type="button" class="dwi-iconbtn" data-dwi="tick-subs" data-item="' + i.id + '" title="Check or uncheck every sub-item" data-testid="dwi-tick-subs">&#10003;&#10003;</button>' : '') +
             // Story 7006: put the not-done sub-items first and the done ones last, each keeping its own order
-            (kids.length > 1 ? '<button type="button" class="dwi-iconbtn" data-dwi="reseq" data-item="' + i.id + '" title="Resequence: not done first, done last" aria-label="Resequence the sub-items of ' + esc(i.title) + '" data-testid="dwi-reseq">&#8615;&#10003;</button>' : '') +
+            (kids.length > 1 ? '<button type="button" class="dwi-iconbtn" data-dwi="reseq" data-item="' + i.id + '" title="Resequence: not done first, done last" aria-label="Resequence the sub-items of ' + esc(i.title) + '" data-testid="dwi-reseq">' + RESEQ_ICON + '</button>' : '') +
             '<button type="button" class="dwi-iconbtn" data-dwi="view" data-item="' + i.id + '" title="View" aria-label="View ' + esc(i.title) + '" data-testid="dwi-view">&#128065;</button>' +
             '<button type="button" class="dwi-iconbtn" data-dwi="edit" data-item="' + i.id + '" title="Edit" data-testid="dwi-edit">&#9998;</button>' +
             '<button type="button" class="dwi-iconbtn" data-dwi="copy" data-item="' + i.id + '" title="Copy the title" data-testid="dwi-copy">&#10697;</button>' +
@@ -597,6 +597,9 @@
     // to not done and the done would stay in the same order in relation to done ... It would confirm before doing it."
     // Done = closed (done or skipped): a skipped item is dealt with, as everywhere else in Daily Work. One level only (the
     // item's own sub-items, or the story's top-level items); deeper levels keep their order. Saved through Arrange's door.
+    // Story 7006 (2026-12-08): the icon is an open circle over a tick (not done on top, done below), never an arrow:
+    // Tony, "on items that arrow means add to the top or add to the bottom".
+    var RESEQ_ICON = '<span class="dwi-reseq-ico" aria-hidden="true"><span>&#9675;</span><span>&#10003;</span></span>';
     function resequenceOrder(kids) {
         return kids.filter(function (k) { return !isClosed(k); }).concat(kids.filter(isClosed));
     }

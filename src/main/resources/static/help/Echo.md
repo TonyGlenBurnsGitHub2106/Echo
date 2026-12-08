@@ -713,10 +713,10 @@ work like a solution's Items tab, on Daily Work's own records:
 - Each row: the round **tick**, the **status** (Not started, In progress, Blocked, Done, Skipped: tap it to
   pick another), the title, chips for sub-items and notes, and its tools: **+** a sub-item, a double tick
   (check or uncheck every sub-item), **View**, **Edit**, **Copy** (the title) and **Delete**.
-- **Resequence** (the down-arrow-and-tick button, on an item with two or more sub-items, since 12/07/2026,
-  Story 7006) puts the sub-items that are not done on top and the done ones (and skipped ones) at the bottom.
+- **Resequence** (the button with a small circle over a green tick, on an item with two or more sub-items,
+  since 12/07/2026, Story 7006; it is not an arrow, because the arrow on the band means where new items go) puts the sub-items that are not done on top and the done ones (and skipped ones) at the bottom.
   Each group keeps its own order. It asks first and says how many go each way. The same button on the
-  **Action Items** band does it for the story's top-level items. Sub-items further down keep their order.
+  **Action Items** band (and on each story's band in the To Do tab) does it for the story's top-level items. Sub-items further down keep their order.
 - Tap the title to open the row: it shows who it is assigned to, its priority (when not normal), its due
   day (red when late), when it closed, and its **detail** (written in Markdown: bold, lists, links).
 - **Edit** (and **+ Item**) opens the item's window: the item, its detail, status, priority (P1 highest to
