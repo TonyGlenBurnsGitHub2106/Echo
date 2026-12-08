@@ -74,6 +74,16 @@ if ($taken) {
 }
 Write-Host "== version $version"
 
+# ---- 1c. Story 7015: release notes for this version, inside the program ---------------------------------
+# Every Echo shows what an update brought from src\main\resources\release-notes.md, so a version with no notes there
+# would reach work saying nothing.
+$notesPath = Join-Path $root 'src\main\resources\release-notes.md'
+$notesText = if (Test-Path $notesPath) { [IO.File]::ReadAllText($notesPath) } else { '' }
+if ($notesText -notmatch "(?m)^##\s+$([regex]::Escape($version))(\s|$)") {
+    throw "src\main\resources\release-notes.md has no section for $version. Add '## $version (yyyy-mm-dd)' with a line for each change, commit and push, then publish again."
+}
+Write-Host "== release notes for $version"
+
 # ---- 2. build that commit in a folder of its own ---------------------------------------------------
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $work = Join-Path 'C:\temp\claude\echo-release' $stamp

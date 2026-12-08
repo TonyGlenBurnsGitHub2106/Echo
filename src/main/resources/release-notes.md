@@ -1,0 +1,140 @@
+# Echo release notes
+
+<!-- Story 7015 (Echo, 2026-12-08): the release notes travel inside the program, so every Echo knows the notes of
+     its own version and of every version before it. One section per version, newest first:
+         ## <version> (<yyyy-mm-dd>)
+         - one change per line, in the words of someone who uses Echo
+     Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
+
+## 1.35.0 (2026-12-08)
+- Release notes. After an update, the main menu shows a folded "What's new in Echo" with the notes of every version you got since you last read them. Open it to read, and tap "I've read these" to put it away until the next update.
+- A Release Notes page lists every version's notes, each one folded. It is on Quick Launch and on the main menu under Echo.
+
+## 1.34.0 (2026-12-08)
+- Daily Work: every story has a Copy button that copies its name and number, like "Map the CARC codes: story W-142". It is on the story's title line, on its To Do band and on its own page.
+
+## 1.33.1 (2026-12-08)
+- Daily Work: a saved report is headed by its own name, not by the kind of report.
+
+## 1.33.0 (2026-12-08)
+- Solutions: a Status tab makes a printable status report for a period, for one project or all of them: what was done, what is under way, what waits, what is coming, the decisions and the log.
+
+## 1.32.0 (2026-12-07)
+- Daily Work: Paste text works again, a note can hold files, and Resequence renumbers a story's items.
+
+## 1.31.2 (2026-12-07)
+- Agent skills: the backup sends its temporary folder to the Recycle Bin instead of deleting it.
+
+## 1.31.1 (2026-12-07)
+- Agent skills: the Leonardo Chat skill now covers what the old room rules said.
+
+## 1.31.0 (2026-12-07)
+- Agent skills: an encrypted backup and restore of the agent skills.
+
+## 1.30.1 (2026-12-07)
+- Agent skills: the skills read their keys from your user environment variables.
+
+## 1.30.0 (2026-12-07)
+- Agent skills for an AI agent such as Rex: Echo, Daily Work, the Echo database, Solutions and Leonardo Chat.
+
+## 1.29.0 (2026-12-07)
+- Daily Work: the button is called Log work, "+ Add new story" is in the sheet, and notes are set apart from the rest of the story.
+
+## 1.28.2 (2026-12-06)
+- Daily Work: a story's checklist is called Action Items.
+
+## 1.28.1 (2026-12-05)
+- Daily Work: a saved report keeps no day or dates of its own, and every choice in it can be changed.
+
+## 1.28.0 (2026-12-05)
+- Daily Work: report choices, and Saved Reports to run the same report again.
+
+## 1.27.0 (2026-12-05)
+- Daily Work: notes edit as they look, with a font and size, one note can be read on its own, and the Reader is in sepia.
+
+## 1.26.0 (2026-12-05)
+- Daily Work: notes with bullets, bold and indents, and Read shows a whole story.
+
+## 1.25.0 (2026-12-05)
+- Daily Work: more ways to work with a story's tasks.
+
+## 1.24.1 (2026-12-04)
+- When the database is not answering, Echo says so instead of asking you to sign in. File notes have no length cap.
+
+## 1.24.0 (2026-12-04)
+- Daily Work: "What I did" reports have a Checked off section and Show options.
+
+## 1.23.0 (2026-12-04)
+- Daily Work: a story has a Files tab, saved in a folder you choose in Settings. Who for, Team and Kind are required.
+
+## 1.22.0 (2026-12-04)
+- Daily Work: Reports of the stories worked on, for a day, a week or any dates.
+
+## 1.21.0 (2026-12-04)
+- Daily Work: a story's page prints by tab, and the printed checklist shows In progress and Blocked.
+
+## 1.20.0 (2026-12-04)
+- Daily Work: a remembered arrow puts new items at the top or the bottom.
+
+## 1.19.0 (2026-12-04)
+- Daily Work: Resolve asks first when a story still has items not done.
+
+## 1.18.0 (2026-12-04)
+- Daily Work: note labels, Edit over the story page, Details first, Fold all on To Do, and Days opens on today.
+
+## 1.17.0 (2026-12-04)
+- Daily Work: a story's items work like Solutions items, every story is one tap away, notes can be edited and deleted, and reports go to the clipboard.
+
+## 1.16.1 (2026-12-04)
+- An Update Echo tile on Quick Launch.
+
+## 1.16.0 (2026-12-04)
+- Daily Work: tabs, a To Do order, a page for each story, reports and Clear filters.
+
+## 1.15.0 (2026-12-04)
+- Page Themes: every LeonardoWeb theme and 28 more, from the palette in the icon band or Settings.
+
+## 1.14.1 (2026-12-04)
+- Daily Work: a story's actions sit in a toolbar under the story.
+
+## 1.14.0 (2026-12-04)
+- Daily Work: a story holds a checklist, is numbered and can be resolved.
+
+## 1.13.0 (2026-12-04)
+- Update Echo is on the main menu and opens in a window. Daily Work edits in a sepia window, and the way back is shown over the title.
+
+## 1.12.1 (2026-12-03)
+- Daily Work: no keyboard shortcuts in the copy.
+
+## 1.12.0 (2026-12-03)
+- Daily Work: stories with dated notes and named links, a Days view, and filters in the header.
+
+## 1.11.0 (2026-12-03)
+- Daily Work: a title, rolled-up rows, wider bands, and editing hides the list.
+
+## 1.10.1 (2026-11-26)
+- Daily Work is on Quick Launch.
+
+## 1.10.0 (2026-11-26)
+- Daily Work: a quick log of what you did at work.
+
+## 1.9.0 (2026-11-13)
+- Security fixes from an audit.
+
+## 1.8.3 (2026-11-13)
+- Solutions: fixes carried across from Leonardo.
+
+## 1.8.2 (2026-11-09)
+- Solutions: the Items tab's tools row folds and is remembered.
+
+## 1.8.1 (2026-11-09)
+- Solutions: ticking an item keeps your place on the page.
+
+## 1.8.0 (2026-11-09)
+- Solutions: an item with sub-items follows them.
+
+## 1.7.0 (2026-11-06)
+- Solutions: Reviewed, QA and Automated boxes on every item.
+
+## 1.6.0 (2026-11-04)
+- Every update carries a version number of its own, shown in Settings under About Echo.

@@ -408,3 +408,22 @@ BEGIN
     END CATCH
 END
 GO
+
+-- ---- Story 7015 (2026-12-08): a Release Notes tile on Quick Launch ----
+-- Tony: "there should be a page the user can go to, pinned to Quick Launch, with all release notes collapsed".
+-- One time only, like the Daily Work and Update Echo tiles: a tile Tony removes is never put back, and a tile he
+-- already made for the page is kept.
+IF NOT EXISTS (SELECT 1 FROM sys.extended_properties WHERE class = 0 AND name = N'Seed_QuickLaunch_ReleaseNotes')
+BEGIN
+    DECLARE @scrollIcon NVARCHAR(8) = NCHAR(0xD83D) + NCHAR(0xDCDC)   -- the scroll emoji, as a surrogate pair
+    IF NOT EXISTS (SELECT 1 FROM dbo.QuickLaunch WHERE URL LIKE N'/release-notes/release-notes.html%')
+        EXEC dbo.stp_QuickLaunch_Save @prmQuickLaunchID = 0, @prmLabel = N'Release Notes',
+             @prmURL = N'/release-notes/release-notes.html', @prmIconKey = @scrollIcon
+    BEGIN TRY
+        EXEC sys.sp_addextendedproperty @name = N'Seed_QuickLaunch_ReleaseNotes', @value = N'Story 7015, 2026-12-08'
+    END TRY
+    BEGIN CATCH
+        PRINT 'Could not mark the Release Notes Quick Launch seed as done: ' + ERROR_MESSAGE()
+    END CATCH
+END
+GO

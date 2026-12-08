@@ -276,6 +276,18 @@ pages), the script versions, and `ThemeConcepts.add()` so `theme-concepts/theme-
 choices are one PicassoViewState value, `leo.pagethemes` (no table, no API). Manage Quick Launch is in the list
 but has no icon band, so its palette is not shown there.
 
+**Release notes (12/08/2026, Story 7015).** The notes are `src/main/resources/release-notes.md`, inside the jar: one
+`## <version> (<yyyy-mm-dd>)` section per version with a `- ` line per change. `ReleaseNotes.java` reads it and
+`GET /api/system/release-notes` (`ReleaseNotesController`, signed in, fenced from agents with the rest of
+`/api/system/`) returns `{current, previous, since, versions}`. `VersionHistory.java` keeps
+`config/version-history.json`: on each start it adds the running version when it differs from the last. With no
+history yet it first reads the version of the newest program in `target/previous` (the one the last update put
+aside, from its manifest), so the first update that brought this already knew where it came from. The pages
+(`static/release-notes/`) count as new every version after the person's PicassoViewState value
+`echo.releaseNotes.read`, or, before they have read any, after `previous`, up to `current`.
+`tools/Publish-EchoRelease.ps1` refuses a version with no section in the notes, and `ReleaseNotesSpec` fails when
+`pom.xml`'s version has none.
+
 ### Signing in
 
 Open Echo in a browser on the computer it runs on: [http://localhost:8770](http://localhost:8770). Type your user name
@@ -308,7 +320,7 @@ Every page has the icon band across the top, exactly as in LeonardoWeb:
 | Logout (right) | Sign out |
 
 The main menu has the **Quick Launch** row, a **Solutions** section, a **Work** section (Daily Work),
-and an **Echo** section for housekeeping (Manage Quick Launch, API Clients, Update Echo, Settings, Help). Tap a section's heading to fold or
+and an **Echo** section for housekeeping (Manage Quick Launch, API Clients, Update Echo, Release Notes, Settings, Help). Tap a section's heading to fold or
 open it; **Fold all** / **Open all** works them all at once. Echo remembers which sections you
 folded, in its database, so every browser you use sees the same menu.
 
@@ -905,6 +917,24 @@ Night, Sticky Notes, Typewriter Desk, Lemon Sorbet, Obsidian, Mother of Pearl, V
 Echo remembers your choices in its database, so every browser you sign in to shows the same themes.
 **Settings -> Page themes** opens the same window, and **Reset every page to Default** puts every page
 back the way it was built.
+
+### Release notes
+
+Since 12/08/2026 (Echo 1.35.0, Story 7015), every update tells you what it brought.
+
+- **What's new in Echo.** After an update, the main menu shows a green **What's new in Echo** band above
+  Quick Launch. It is folded every time it appears, so the menu looks as it always does until you tap it.
+  Open, it holds the notes of every version you got since you last read them, newest first: three versions
+  behind shows three versions. Tap **I've read these** to put it away until the next update, or
+  **All release notes** to see the rest.
+- **The Release Notes page.** On Quick Launch (the **Release Notes** tile, added once by the update. Remove
+  it and it stays removed) and on the main menu: Echo -> Release Notes. Every version is a card, folded each
+  time you come. Tap one to read it. Versions you have not read yet carry a green **New** mark.
+  **Open all** / **Fold all** works them all, and **I've read these** clears the New marks. **Print** makes a
+  report of the versions you opened, or of every version when none is open.
+- What you have read is kept per person, in Echo's database, so every browser you use agrees. Someone else
+  signing in to the same Echo has their own.
+- A new Echo, just installed, starts with nothing new to tell you.
 
 ### Settings
 
