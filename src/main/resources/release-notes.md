@@ -10,7 +10,7 @@
 - Daily Work: checking off (or unchecking) every action item at once now asks twice, in red, and says there is no undo. Cancel is the default both times.
 - Daily Work: the story's What did you do? box is now Description: what needs to be done. Work done goes in notes.
 - Daily Work: a story shows on a day, and on every report, only for that day's notes and items checked off. A Description alone no longer counts.
-- toolsepair\Restore-ActionItems.sql puts a story's action items back the way they were before a mistaken check all or uncheck all.
+- tools\repair\Restore-ActionItems.sql puts a story's action items back the way they were before a mistaken check all or uncheck all.
 
 ## 1.38.1 (2026-12-08)
 - Daily Work: the Days tab lists a story on a day only for work done on it that day: a note, an item checked off, or What did you do? typed when it was started. A story you only started is on no day, as the reports already did.
