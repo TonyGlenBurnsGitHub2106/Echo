@@ -6,6 +6,9 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.39.0 (2026-12-08)
+- Daily Work: a new report, A day: stand-up (and Any dates: stand-up). One line per story worked that day, then one line per action item checked off. Copy gives just the lines, ready for Teams or an email.
+
 ## 1.38.3 (2026-12-08)
 - Daily Work: the By person and By team reports with dates list only the stories worked on in those dates (a note or an item checked off), like every other report. A story only started there no longer shows.
 

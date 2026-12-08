@@ -419,6 +419,55 @@
         return list.filter(function (e) { return (has[e.id] || []).length; });   // Story 7019: notes and check-offs only
     }
 
+    /**
+     * Story 7022 (Tony: "I need a summarized daily stand up report that reads like this: W-8 ND 7 day discharge rule
+     * Review / W-18 DB Restore Skill Stopped Working Today / Bill Item - Create Confluence Documentation ... / Meg has an
+     * ND Issue. See notes. ..."): one line per story worked that day (a note written on it), number and title, then one
+     * line per action item checked off that day, its title only (a sub-item with its parent: Parent > Sub-item). Nothing
+     * else: no status, no counts, no notes, no ticks. A story whose only work was checking items off shows as its items.
+     * Copy puts just those lines on the clipboard (copyOf), ready for Teams or an email.
+     */
+    async function standupReport(kind, p) {
+        var sp = spanOf(kind, p);
+        var list = (await stories({ activity: true, from: sp.from, to: sp.to })).filter(function (e) { return keepStory(e, p); });
+        var notes = await notesOf(list.map(function (e) { return e.id; }), sp.from, sp.to);
+        var worked = {}, done = [];
+        notes.forEach(function (n) { if (isDoneNote(n)) done.push(n); else worked[n.entryId] = true; });
+        var stories7022 = list.filter(function (e) { return worked[e.id]; }).sort(function (a, b) { return a.id - b.id; });
+        var itemById = {};
+        var withDone = {}; done.forEach(function (n) { withDone[n.entryId] = true; });
+        (await itemsOf(Object.keys(withDone).map(Number))).forEach(function (i) { itemById[i.id] = i; });
+        function pathOf(n) {
+            var i = itemById[n.itemId], names = [];
+            if (!i) return String(n.text || '').replace(/^Done: /, '');
+            for (var guard = 0; i && guard < 20; guard++) { names.unshift(i.title); i = i.parentId ? itemById[i.parentId] : null; }
+            return names.join(' > ');
+        }
+        // A parent closes by itself when its last sub-item is checked off. Its line would only repeat the sub-item's
+        // "Parent > Sub-item", so a parent with a sub-item listed here is left out.
+        var shownAbove = {};
+        done.forEach(function (n) {
+            var i = itemById[n.itemId];
+            for (var g = 0; i && i.parentId && g < 20; g++) { shownAbove[i.parentId] = true; i = itemById[i.parentId]; }
+        });
+        done = done.filter(function (n) { return !shownAbove[n.itemId]; });
+        var line = 'style="margin:0 0 10px 0;font-size:11pt"';
+        var lines = stories7022.map(function (e) { return '<p ' + line + ' data-dw-standup-story="' + e.id + '">' + esc(num(e) + ' ' + titleOf(e)) + '</p>'; })
+            .concat(done.sort(function (a, b) { return a.id - b.id; }).map(function (n) {
+                return '<p ' + line + ' data-dw-standup-item="' + n.itemId + '">' + esc(pathOf(n)) + '</p>';
+            }));
+        var body = lines.length ? '<div data-dw-lines="1">' + lines.join('') + '</div>' : '<p>Nothing worked on ' + esc(sp.label) + '.</p>';
+        return page(kind.title, sp.label + filterLabel(p), body, null);
+    }
+
+    /** Story 7022: Copy of a stand-up is just its lines; any other report is copied whole. */
+    function copyOf(html) {
+        var d = document.createElement('div');
+        d.innerHTML = html;
+        var lines = d.querySelector('[data-dw-lines]');
+        return lines ? lines.outerHTML : html;
+    }
+
     /** What is still open from a span: the open stories worked in it, with what is left to do. */
     async function openReport(kind, p) {
         var sp = spanOf(kind, p);
@@ -598,12 +647,15 @@
         { key: 'day-done',   title: 'A day: what I did',          span: 'day',   run: didReport,     which: true, filters: true, summary: true, help: 'Every story worked on that day, with that day\'s notes and ticks.' },
         // Story 6949: just the stories worked on, one line each
         { key: 'day-worked', title: 'A day: stories worked on',    span: 'day',   run: workedReport,  oneLine: true, which: true, filters: true, group: true, summary: true, help: 'Only the stories worked on that day, one line each: number and title, nothing else.' },
+        // Story 7022: the stand-up, one line per story worked and per item checked off
+        { key: 'day-standup', title: 'A day: stand-up',            span: 'day',   run: standupReport, noFields: true, which: true, filters: true, help: 'For a daily stand-up: one line per story worked that day, then one line per item checked off. Copy gives just the lines.' },
         { key: 'day-open',   title: 'A day: what is not done',     span: 'day',   run: openReport,    filters: true, group: true, summary: true, help: 'The open stories worked on that day, with the action items still open.' },   // Story 6981
         { key: 'week-done',  title: 'A week: what I did',          span: 'week',  run: didReport,     which: true, filters: true, summary: true, help: 'Day by day, Monday to Sunday of the week the date falls in.' },
         { key: 'week-worked', title: 'A week: stories worked on',  span: 'week',  run: workedReport,  oneLine: true, which: true, filters: true, group: true, summary: true, help: 'Only the stories worked on that week, one line each: number and title, nothing else.' },
         { key: 'week-open',  title: 'A week: what is not done',    span: 'week',  run: openReport,    filters: true, group: true, summary: true, help: 'The open stories worked on that week, with what is left on each.' },
         { key: 'range-done', title: 'Any dates: what I did',       span: 'range', run: didReport,     which: true, filters: true, summary: true, help: 'Day by day across the dates you pick.' },
         { key: 'range-worked', title: 'Any dates: stories worked on', span: 'range', run: workedReport, oneLine: true, which: true, filters: true, group: true, summary: true, help: 'Only the stories worked on between the dates, one line each: number and title, nothing else.' },
+        { key: 'range-standup', title: 'Any dates: stand-up',      span: 'range', run: standupReport, noFields: true, which: true, filters: true, help: 'The stand-up over the dates you pick: the stories worked, then the items checked off.' },   // Story 7022
         { key: 'range-open', title: 'Any dates: what is not done', span: 'range', run: openReport,    filters: true, group: true, summary: true, help: 'The open stories worked on between the dates, with what is left.' },
         { key: 'todo',       title: 'My To Do list',                              run: todoReport,    filters: true, summary: true, help: 'The To Do tab on paper: open stories in your order, open items under each.' },
         { key: 'person',     title: 'By person',                   who: 'person', run: whoReport,     summary: true, help: 'Every story for one person: open ones, or all of them (optionally within dates).' },
@@ -887,7 +939,7 @@
             mLastTitle = r.title;
             out.innerHTML = '<div class="dw-rp-paper" data-testid="dw-report-paper">' + mLastHtml + '</div>';
             if (what === 'print') printNow();
-            if (what === 'copy') await window.Picasso.copyReport(mLastHtml);
+            if (what === 'copy') await window.Picasso.copyReport(copyOf(mLastHtml));   // Story 7022
         } catch (e) {
             out.innerHTML = '';
             await window.Picasso.error(e.message || 'The report could not be made.', { title: 'Reports' });
@@ -1118,7 +1170,7 @@
             mLastHtml = made.html; mLastTitle = r.name;
             if (act === 'show') out.innerHTML = '<div class="dw-rp-paper" data-testid="dw-saved-paper">' + made.html + '</div>';
             if (act === 'print') printNow(made.html, r.name);
-            if (act === 'copy') await window.Picasso.copyReport(made.html);
+            if (act === 'copy') await window.Picasso.copyReport(copyOf(made.html));   // Story 7022
         } catch (err) {
             out.innerHTML = '';
             await window.Picasso.error(err.message || 'The report could not be made.', { title: 'Saved Reports' });

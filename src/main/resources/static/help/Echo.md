@@ -816,6 +816,12 @@ still there in its settings, and a choice you make there is remembered on that d
 here** to read it in the tab, or **Print** for the Print menu (print it, display it as a PDF, put it on
 the clipboard, or download it). The reports:
 
+- **A day: stand-up** (and **Any dates: stand-up**, since 12/08/2026, Story 7022): for a daily stand-up. One line
+  per story worked that day (a note written on it), its number and title, in number order. Then one line per
+  action item checked off that day, its title only (a sub-item as Parent > Sub-item; a parent that closed by
+  itself with it is not repeated). Nothing else: no status, counts or notes. A story whose only work was
+  checking items off shows as those items. **Copy** puts just the lines on the clipboard, ready for Teams or
+  an email. Save it on the Saved Reports tab to run it with one tap each morning.
 - **A day: what I did** and **A week: what I did** (Monday to Sunday of the week the date falls in), and
   **Any dates: what I did**: day by day, each story with that day's notes. **What counts as work**
   (since 12/05/2026, Story 6954): the notes you wrote that day and the items you checked off that day,
