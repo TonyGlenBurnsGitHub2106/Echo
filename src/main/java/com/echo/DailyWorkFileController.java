@@ -114,6 +114,21 @@ public class DailyWorkFileController {
         return ResponseEntity.ok(Map.of("filed", filed, "categoryId", cat == null ? 0 : cat));
     }
 
+    // ---- Story 7002: files linked to a note (the file stays on the story, filed under Notes when it was in Staging) ----
+
+    @GetMapping("/entries/{id:\\d+}/note-files")
+    public ResponseEntity<?> noteFiles(@PathVariable int id) { return ResponseEntity.ok(service.noteFiles(id)); }
+
+    @PostMapping("/notes/{noteId:\\d+}/files/{fileId:\\d+}")
+    public ResponseEntity<?> linkNoteFile(@PathVariable int noteId, @PathVariable int fileId) {
+        return ResponseEntity.ok(service.linkNoteFile(noteId, fileId, DailyWorkController.user()));
+    }
+
+    @DeleteMapping("/notes/{noteId:\\d+}/files/{fileId:\\d+}")
+    public ResponseEntity<?> unlinkNoteFile(@PathVariable int noteId, @PathVariable int fileId) {
+        return ResponseEntity.ok(Map.of("removed", service.unlinkNoteFile(noteId, fileId)));
+    }
+
     // ---- one file ----
 
     @GetMapping("/files/{fileId:\\d+}")

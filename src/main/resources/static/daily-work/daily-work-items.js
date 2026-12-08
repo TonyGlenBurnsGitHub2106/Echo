@@ -210,6 +210,8 @@
                 '<button type="button" class="dw-hact resolve' + (ready ? ' ready' : '') + '" data-dwi="resolve" data-entry="' + e.id + '" title="Resolve the story" data-testid="dw-todo-resolve">&#10003;<span>Resolve</span></button>' +
             '</span>' : '') +
             (items.length ? '<button type="button" class="dwi-iconbtn" data-dwi="tick-story" data-entry="' + e.id + '" title="Check or uncheck every item" data-testid="dwi-tick-story">&#10003;&#10003;</button>' : '') +
+            // Story 7006: the same Resequence for the story's top-level items
+            (kidsOf(e.id, null).length > 1 ? '<button type="button" class="dwi-iconbtn" data-dwi="reseq-story" data-entry="' + e.id + '" title="Resequence the items: not done first, done last" data-testid="dwi-reseq-story">&#8615;&#10003;</button>' : '') +
             '<button type="button" class="dwi-iconbtn dwi-add-dir' + (addTop(e.id) ? ' top' : '') + '" data-dwi="add-dir" data-entry="' + e.id +
                 '" title="' + addDirTitle(e.id) + '" aria-label="' + addDirTitle(e.id) + '" data-testid="dwi-add-dir">' + (addTop(e.id) ? '&#8593;' : '&#8595;') + '</button>' +
             '<button type="button" class="dw-btn primary dwi-add" data-dwi="add" data-entry="' + e.id + '" data-testid="dw-checklist-add">+ Item</button>' +
@@ -253,6 +255,8 @@
         var tools = '<div class="dwi-row-tools">' +
             '<button type="button" class="dwi-iconbtn" data-dwi="sub" data-item="' + i.id + '" title="Add a sub-item" data-testid="dw-item-add-sub">+</button>' +
             (kids.length ? '<button type="button" class="dwi-iconbtn" data-dwi="tick-subs" data-item="' + i.id + '" title="Check or uncheck every sub-item" data-testid="dwi-tick-subs">&#10003;&#10003;</button>' : '') +
+            // Story 7006: put the not-done sub-items first and the done ones last, each keeping its own order
+            (kids.length > 1 ? '<button type="button" class="dwi-iconbtn" data-dwi="reseq" data-item="' + i.id + '" title="Resequence: not done first, done last" aria-label="Resequence the sub-items of ' + esc(i.title) + '" data-testid="dwi-reseq">&#8615;&#10003;</button>' : '') +
             '<button type="button" class="dwi-iconbtn" data-dwi="view" data-item="' + i.id + '" title="View" aria-label="View ' + esc(i.title) + '" data-testid="dwi-view">&#128065;</button>' +
             '<button type="button" class="dwi-iconbtn" data-dwi="edit" data-item="' + i.id + '" title="Edit" data-testid="dwi-edit">&#9998;</button>' +
             '<button type="button" class="dwi-iconbtn" data-dwi="copy" data-item="' + i.id + '" title="Copy the title" data-testid="dwi-copy">&#10697;</button>' +
@@ -587,6 +591,30 @@
         document.addEventListener('pointercancel', onUp);
     }
 
+    // ---- Story 7006: Resequence ----------------------------------------------------------------
+    // Tony (2026-12-07): "put all not done first and done last. So the not done would stay in the same order in relation
+    // to not done and the done would stay in the same order in relation to done ... It would confirm before doing it."
+    // Done = closed (done or skipped): a skipped item is dealt with, as everywhere else in Daily Work. One level only (the
+    // item's own sub-items, or the story's top-level items); deeper levels keep their order. Saved through Arrange's door.
+    function resequenceOrder(kids) {
+        return kids.filter(function (k) { return !isClosed(k); }).concat(kids.filter(isClosed));
+    }
+    async function resequence(entryId, parentId, label) {
+        var kids = kidsOf(entryId, parentId);
+        var order = resequenceOrder(kids);
+        var what = parentId ? 'sub-items of "' + label + '"' : 'items of ' + label;
+        var same = order.every(function (k, n) { return k.id === kids[n].id; });
+        if (same) { await window.Picasso.message('The ' + what + ' are already in that order: not done first, done last.'); return; }
+        var open = order.filter(function (k) { return !isClosed(k); }).length;
+        var ok = await window.Picasso.yesNo('Resequence the ' + what + '?\n\nThe ' + open + ' not done go on top and the ' + (order.length - open) +
+            ' done or skipped go to the bottom. Each group keeps its own order.', { title: 'Resequence' });
+        if (!ok) return;
+        var r = await window.LWAuth.apiPost('/api/daily-work/entries/' + entryId + '/items/order',
+            { parentId: parentId || null, itemIds: order.map(function (k) { return k.id; }) }, 'PUT');
+        if (!r || !r.ok) { await window.Picasso.error(fail(r, 'The new order was not saved.')); return; }
+        await reload(parentId ? '.dwi-item[data-item="' + parentId + '"]' : null);
+    }
+
     // ---- wiring (once per host) ---------------------------------------------------------------
     function wire(host) {
         host.addEventListener('click', function (e) {
@@ -614,6 +642,8 @@
             else if (what === 'delete') remove(id, false);
             else if (what === 'add') add(entry, null);
             else if (what === 'tick-story') tickStory(entry);
+            else if (what === 'reseq') { var ri = byId(id); if (ri) resequence(ri.entryId, ri.id, ri.title); }   // Story 7006
+            else if (what === 'reseq-story') { var rs = storyById(entry); resequence(entry, null, rs ? 'W-' + rs.id + ' ' + titleOf(rs) : 'this story'); }
             else if (what === 'add-dir') { vsSet(ADD_TOP_KEY + entry, addTop(entry) ? '0' : '1'); draw(); }   // Story 6949
             else if (what === 'resolve') { if (M.opts.resolve) M.opts.resolve(entry); }
             else if (what === 'edit-story') { if (M.opts.edit) M.opts.edit(entry); }
@@ -656,6 +686,7 @@
     window.DWItems = {
         STATUSES: STATUSES,
         mount: mount,
-        reload: function () { return M ? reload(null) : Promise.resolve(); }
+        reload: function () { return M ? reload(null) : Promise.resolve(); },
+        resequenceOrder: resequenceOrder   // Story 7006 (for probes)
     };
 })();

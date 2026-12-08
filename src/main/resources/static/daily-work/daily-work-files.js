@@ -583,11 +583,30 @@
         var present = new Set(st.rows.map(function (f) { return f.id; }));
         st.selected.forEach(function (id) { if (!present.has(id)) st.selected.delete(id); });
         try { st.cats = await K().loadCategories(); } catch (e) { st.cats = []; }
+        await loadNoteLinks();   // Story 7002
         if (mine !== loadSeq) return;
         drawList();
     }
 
     function reload() { return load(); }
+
+    // Story 7002: which notes each file is linked to (a file linked to a note is still the story's, with everything here).
+    async function loadNoteLinks() {
+        var r = await SL.get('/api/daily-work/entries/' + Page.id + '/note-files');
+        var map = {};
+        ((r && r.ok && r.data) || []).forEach(function (x) { (map[x.fileId] = map[x.fileId] || []).push(x); });
+        st.noteOf = map;
+    }
+    function noteLinksHtml(f) {
+        var notes = (st.noteOf && st.noteOf[f.id]) || [];
+        if (!notes.length) return '';
+        return '<div class="ef-desc dw-file-notes" data-testid="dw-file-notes">On ' + (notes.length === 1 ? 'note' : 'notes') + ': ' + notes.map(function (n) {
+            var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(n.noteDate || '');
+            var label = String(n.noteLabel || '').trim() || String(n.noteStart || '').replace(/[#*_>-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'a note';
+            return '<button type="button" class="dw-file-note" data-ef-note="' + n.noteId + '" data-testid="dw-file-note-link">'
+                + (m ? esc(m[2] + '/' + m[3]) + ' ' : '') + esc(label) + '</button>';
+        }).join(' ') + '</div>';
+    }
 
     function loadMore(then) {
         var btn = st.pane.querySelector('[data-ef="more"]');
@@ -746,6 +765,7 @@
              +   (f.originalFileName && f.originalFileName !== name ? '<div class="ef-desc">' + esc(f.originalFileName) + '</div>' : '')
              +   '<div class="ef-desc sl-files-who">' + Page.personChip(f.uploadedByCode, f.uploadedByName)
              +   '</div>'
+             +   noteLinksHtml(f)   // Story 7002
              +   (f.notesPreview ? '<div class="notes sl-md">' + SL.md(f.notesPreview) + '</div>' : '')
              +   (f.staged && !st.selecting
                     ? '<div class="ef-fileto"><span class="ef-fileto-lbl">File to</span>'
@@ -1444,6 +1464,13 @@
     Page.registerTab('files', {
         init: function () {
             $('fileInput').addEventListener('change', function () { upload($('fileInput').files); });
+            // Story 7002: "On note: ..." goes to that note on the Notes tab
+            document.addEventListener('click', function (e) {
+                var b = e.target.closest ? e.target.closest('[data-ef-note]') : null;
+                if (!b || !st.pane || !st.pane.contains(b)) return;
+                e.preventDefault(); e.stopPropagation();
+                if (window.DWFilesHost && window.DWFilesHost.showNote) window.DWFilesHost.showNote(+b.getAttribute('data-ef-note'));
+            }, true);
             $('btnFileView').addEventListener('click', flipView);
             $('fileCancel').addEventListener('click', function () { SL.close('fileOverlay'); });
             $('fileSave').addEventListener('click', function () { SL.guard($('fileSave'), saveEdit); });

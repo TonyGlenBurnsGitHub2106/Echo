@@ -1042,3 +1042,35 @@ BEGIN
     );
 END;
 GO
+
+-- Story 7002 (Echo, Story 5653): a file linked to a Daily Work NOTE. Tony (2026-12-07): "I need a way to link a file to
+-- a note and then have all the functionality for it I would have based on linked to only the story ... If I link to a
+-- note, it should automatically also link to the story, under a notes link category." A Daily Work file always belongs
+-- to its story (DailyWorkFile.DailyWorkEntryID), so it keeps every Files tab feature; this table only says which notes
+-- it goes with. Linking files a Staging file under the "Notes" category (stp_DailyWorkNoteFile_Link). Deleting the note
+-- or the file takes the link with it (ON DELETE CASCADE, so none of the six procs that delete notes had to change).
+IF OBJECT_ID('dbo.DailyWorkNoteFile') IS NULL
+BEGIN
+    CREATE TABLE dbo.DailyWorkNoteFile (
+        DailyWorkNoteFileID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_DailyWorkNoteFile PRIMARY KEY CLUSTERED,
+        DailyWorkNoteID     INT NOT NULL CONSTRAINT FK_DailyWorkNoteFile_Note REFERENCES dbo.DailyWorkNote (DailyWorkNoteID) ON DELETE CASCADE,
+        DailyWorkFileID     INT NOT NULL CONSTRAINT FK_DailyWorkNoteFile_File REFERENCES dbo.DailyWorkFile (DailyWorkFileID) ON DELETE CASCADE,
+        CreatedBy           NVARCHAR(100) NULL,
+        CreatedDate         DATETIME      NOT NULL CONSTRAINT DF_DailyWorkNoteFile_CreatedDate DEFAULT (GETDATE())
+    );
+    CREATE UNIQUE INDEX UX_DailyWorkNoteFile_NoteFile ON dbo.DailyWorkNoteFile (DailyWorkNoteID, DailyWorkFileID);
+    CREATE INDEX IX_DailyWorkNoteFile_File ON dbo.DailyWorkNoteFile (DailyWorkFileID);
+END;
+GO
+IF OBJECT_ID('dbo.DailyWorkNoteFile_LOG') IS NULL
+BEGIN
+    CREATE TABLE dbo.DailyWorkNoteFile_LOG (
+        DailyWorkNoteFile_LOGID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_DailyWorkNoteFile_LOG PRIMARY KEY CLUSTERED,
+        LogCreatedDate DATETIME NOT NULL CONSTRAINT DF_DailyWorkNoteFile_LOG_LCD DEFAULT (GETDATE()),
+        IsInsertion    BIT      NOT NULL CONSTRAINT DF_DailyWorkNoteFile_LOG_INS DEFAULT (0),
+        DeletedDate    DATETIME NULL,
+        DailyWorkNoteFileID INT NULL, DailyWorkNoteID INT NULL, DailyWorkFileID INT NULL,
+        CreatedBy NVARCHAR(100) NULL, CreatedDate DATETIME NULL
+    );
+END;
+GO

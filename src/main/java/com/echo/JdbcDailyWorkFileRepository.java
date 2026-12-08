@@ -119,6 +119,23 @@ public class JdbcDailyWorkFileRepository implements DailyWorkFileRepository {
             "Filed"));
     }
 
+    // ---- Story 7002: files linked to a note ----
+
+    @Override
+    public Map<String, Object> linkNoteFile(int noteId, int fileId, String by) {
+        return refusing(() -> first(jdbc.queryForList("EXEC dbo.stp_DailyWorkNoteFile_Link ?, ?, ?", noteId, fileId, by)));
+    }
+
+    @Override
+    public boolean unlinkNoteFile(int noteId, int fileId) {
+        return num(jdbc.queryForList("EXEC dbo.stp_DailyWorkNoteFile_Unlink ?, ?", noteId, fileId), "Removed") > 0;
+    }
+
+    @Override
+    public List<Map<String, Object>> noteFilesForEntry(int entryId) {
+        return jdbc.queryForList("EXEC dbo.stp_DailyWorkNoteFile_ListForEntry ?", entryId);
+    }
+
     // ---- categories ----
 
     @Override

@@ -311,6 +311,38 @@ public class DailyWorkFileService {
         return repo.setImportant(entryId, fileId, important, by);
     }
 
+    // ---- Story 7002: files linked to a note. Tony (2026-12-07): "If I link to a note, it should automatically also
+    // link to the story, under a notes link category." The file is always the story's; a Staging file is filed
+    // under "Notes" by the proc. ----
+
+    public Map<String, Object> linkNoteFile(int noteId, int fileId, String by) {
+        if (noteId <= 0) throw new IllegalArgumentException("Pick a note.");
+        if (fileId <= 0) throw new IllegalArgumentException("Pick a file.");
+        Map<String, Object> r = repo.linkNoteFile(noteId, fileId, by);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("noteId", noteId);
+        out.put("fileId", fileId);
+        out.put("categoryName", r == null ? null : r.get("CategoryName"));
+        return out;
+    }
+
+    public boolean unlinkNoteFile(int noteId, int fileId) { return repo.unlinkNoteFile(noteId, fileId); }
+
+    public List<Map<String, Object>> noteFiles(int entryId) {
+        return repo.noteFilesForEntry(entryId).stream().map(r -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("noteId", num(r.get("NoteID")));
+            m.put("fileId", num(r.get("FileID")));
+            m.put("title", r.get("FileTitle"));
+            m.put("originalFileName", r.get("OriginalFileName"));
+            m.put("sizeBytes", r.get("FileSizeBytes") instanceof Number n ? n.longValue() : 0L);
+            m.put("noteDate", dateOnly(r.get("NoteDate")));
+            m.put("noteLabel", r.get("NoteLabel"));
+            m.put("noteStart", r.get("NoteStart"));
+            return m;
+        }).toList();
+    }
+
     public int fileMany(int entryId, List<Integer> fileIds, Integer categoryId, String by) {
         if (fileIds == null || fileIds.isEmpty()) return 0;
         return repo.fileMany(entryId, fileIds, categoryId, by);

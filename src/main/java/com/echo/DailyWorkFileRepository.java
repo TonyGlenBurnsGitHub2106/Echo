@@ -36,6 +36,11 @@ public interface DailyWorkFileRepository {
     boolean setImportant(int entryId, int fileId, boolean important, String by);
     int fileMany(int entryId, List<Integer> fileIds, Integer categoryId, String by);
 
+    // ---- Story 7002: files linked to a note (the file stays the story's) ----
+    Map<String, Object> linkNoteFile(int noteId, int fileId, String by);
+    boolean unlinkNoteFile(int noteId, int fileId);
+    List<Map<String, Object>> noteFilesForEntry(int entryId);
+
     // ---- Daily Work's own file categories ----
     List<Map<String, Object>> listCategories();
     Map<String, Object> saveCategory(int id, String name, String color, Integer sortOrder);

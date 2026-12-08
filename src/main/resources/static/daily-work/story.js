@@ -54,6 +54,161 @@
         document.querySelector('[data-tab="files"]').textContent = 'Files' + (n ? ' (' + n + ')' : '');
     }
 
+    // ---- Story 7002: files linked to a note -----------------------------------------------------
+    // Tony (2026-12-07): "I need a way to link a file to a note and then have all the functionality for it I would have
+    // based on linked to only the story ... If I link to a note, it should automatically also link to the story, under a
+    // notes link category." A Daily Work file always belongs to the story, so it keeps every Files tab feature (View,
+    // Reader, Download, versions, filing); the link only says which notes it goes with. A file still in Staging is filed
+    // under "Notes" when it is linked (stp_DailyWorkNoteFile_Link).
+    var mNoteFiles = {};   // noteId -> [{fileId, title, originalFileName, sizeBytes}]
+
+    async function loadNoteFiles() {
+        var r = await window.LWAuth.apiGet('/api/daily-work/entries/' + mId + '/note-files');
+        var map = {};
+        ((r && r.ok && r.data) || []).forEach(function (x) { (map[x.noteId] = map[x.noteId] || []).push(x); });
+        mNoteFiles = map;
+    }
+
+    function noteById(id) { return ((mStory && mStory.noteItems) || []).filter(function (x) { return x.id === id; })[0] || null; }
+
+    /** Open one of the story's files in the Files tab's View (Download, Reader, New version ...), staying on this tab. */
+    async function openStoryFile(fileId) {
+        if (!window.DWFiles) return;
+        window.DWFiles.show();
+        await window.DWFiles.openFile(fileId);
+    }
+
+    async function afterNoteFiles() {
+        await load(null);
+        countFiles();
+        if (window.DWFiles && tab() === 'files') window.DWFiles.show();
+    }
+
+    async function linkFileToNote(noteId, fileId) {
+        return window.LWAuth.apiPost('/api/daily-work/notes/' + noteId + '/files/' + fileId, {}, 'POST');
+    }
+
+    /** + Add new files on a note: the story's Add Files box (upload, scan, paste text, new text note); each file is
+     *  saved on the story and linked to the note. */
+    function addNewFilesToNote(noteId) {
+        var ED = window.LWED;
+        var input = $('stNoteFileInput');
+        if (!input) {
+            input = document.createElement('input');
+            input.type = 'file'; input.multiple = true; input.hidden = true; input.id = 'stNoteFileInput';
+            input.setAttribute('data-testid', 'story-note-file-input');
+            document.body.appendChild(input);
+        }
+        input.onchange = function () { var fl = input.files; uploadToNote(noteId, fl).then(function () { input.value = ''; }); };
+        if (!ED || !ED.openFileSourcePicker) { input.click(); return; }
+        ED.openFileSourcePicker(0, function () { }, {
+            title:      'Add files to this note',
+            uploadHint: 'Pick files from your phone or PC -- they are saved with this story and linked to the note.',
+            typedPath:  false,
+            upload:     function () { input.click(); },
+            files:      function (files) { return uploadToNote(noteId, files); },
+            where:      'this note',
+            nook:       function () { },   // Echo has no Reading Nook
+            library:    function () { }    // nor a Leonardo Files library
+        });
+    }
+
+    async function uploadToNote(noteId, fileList) {
+        var files = Array.prototype.slice.call(fileList || []);
+        if (!files.length) return;
+        var failed = [], done = 0;
+        function label(i) { return 'Adding ' + (i + 1) + ' of ' + files.length + ': ' + files[i].name; }
+        window.Picasso.busy(label(0));
+        try {
+            for (var i = 0; i < files.length; i++) {
+                if (i > 0) { window.Picasso.busy(label(i)); window.Picasso.idle(); }
+                var form = new FormData();
+                form.append('file', files[i]);
+                var r = await window.LWAuth.apiPostForm('/api/daily-work/entries/' + mId + '/files', form);
+                var id = r && r.ok && r.data ? r.data.id : 0;
+                if (!id) { failed.push(files[i].name + ' -- ' + fail(r, 'could not be uploaded')); continue; }
+                var l = await linkFileToNote(noteId, id);
+                if (!l || !l.ok) { failed.push(files[i].name + ' -- saved on the story, but ' + fail(l, 'not linked to the note')); continue; }
+                done++;
+            }
+        } finally { window.Picasso.idle(); }
+        await afterNoteFiles(noteId);
+        if (failed.length) await window.Picasso.error((done ? done + ' added. ' : '') + 'These were not added:\n\n' + failed.join('\n'));
+    }
+
+    /** The paperclip on a note: its files (Open, Take off this note), + Add new files, and Link a file already on the story. */
+    async function openNoteFiles(noteId) {
+        var n = noteById(noteId); if (!n) return;
+        var r = await window.LWAuth.apiGet('/api/daily-work/entries/' + mId + '/files');
+        var all = (r && r.ok && r.data) ? (r.data.rows || r.data) : [];
+        if (!Array.isArray(all)) all = [];
+        var linked = mNoteFiles[noteId] || [];
+        var linkedIds = {}; linked.forEach(function (f) { linkedIds[f.fileId] = true; });
+        var others = all.filter(function (f) { return !linkedIds[f.id]; });
+        var list = linked.length ? linked.map(function (f) {
+            var name = f.title || f.originalFileName || 'File';
+            return '<div class="st-nf-row" data-testid="story-note-file-row">' +
+                '<span class="st-nf-name">&#128206; ' + esc(name) + '</span>' +
+                '<button type="button" class="dw-btn" data-nf-act="open" data-nf-id="' + f.fileId + '" data-testid="story-note-file-open">Open</button>' +
+                '<button type="button" class="dw-btn" data-nf-act="unlink" data-nf-id="' + f.fileId + '" data-testid="story-note-file-unlink">Take off</button>' +
+            '</div>';
+        }).join('') : '<div class="dw-empty">No files on this note yet.</div>';
+        window.DWSheet.open({
+            badge: 'Files',
+            title: 'Files on the note: ' + window.DWNotes.labelOf(n),
+            saveLabel: others.length ? 'Link' : 'Close',
+            html: '<div class="st-nf-list">' + list + '</div>' +
+                '<div class="st-nf-add"><button type="button" class="dw-btn primary" data-nf-act="new" data-testid="story-note-file-new">+ Add new files</button>' +
+                '<span class="st-nf-hint">Upload, scan, paste text or a new text note. Each is saved on the story and linked here.</span></div>' +
+                (others.length
+                    ? '<label class="dw-nm-label" for="stNfPick">Link a file already on this story</label>' +
+                      '<select id="stNfPick" data-ps-placeholder="Pick a file" data-testid="story-note-file-pick"><option value=""></option>' +
+                      others.map(function (f) { return '<option value="' + f.id + '">' + esc(f.title || f.originalFileName || ('File ' + f.id)) + '</option>'; }).join('') +
+                      '</select>'
+                    : '<div class="st-nf-hint">Every file on this story is already on this note, or the story has none yet.</div>'),
+            onOpen: function (sh) {
+                var sel = sh.querySelector('#stNfPick');
+                if (sel && window.PicassoSelect && window.PicassoSelect.refresh) window.PicassoSelect.refresh(sel);
+                // onclick, not addEventListener: the sheet is one element reused by every Daily Work form
+                sh.querySelector('.dw-sh-fields').onclick = async function (ev) {
+                    var b = ev.target.closest('[data-nf-act]'); if (!b) return;
+                    var act = b.getAttribute('data-nf-act'), fid = +b.getAttribute('data-nf-id');
+                    if (act === 'new') { window.DWSheet.close(); addNewFilesToNote(noteId); return; }
+                    if (act === 'open') { window.DWSheet.close(); openStoryFile(fid); return; }
+                    if (act === 'unlink') {
+                        var f = linked.filter(function (x) { return x.fileId === fid; })[0];
+                        var name = f ? (f.title || f.originalFileName) : 'this file';
+                        var ok = await window.Picasso.yesNo('Take "' + name + '" off this note?\n\nThe file stays on the story, in the Files tab.');
+                        if (!ok) return;
+                        var u = await window.LWAuth.apiPost('/api/daily-work/notes/' + noteId + '/files/' + fid, null, 'DELETE');
+                        if (!u || !u.ok) { await window.Picasso.error(fail(u, 'The file was not taken off the note.')); return; }
+                        window.DWSheet.close();
+                        await afterNoteFiles(noteId);
+                        openNoteFiles(noteId);
+                    }
+                };
+            },
+            onSave: async function (sh, warn) {
+                if (!others.length) return true;   // nothing to link: the button says Close
+                var sel = sh.querySelector('#stNfPick');
+                var fid = sel ? +sel.value : 0;
+                if (!fid) { warn('Pick a file to link, or use + Add new files.'); return false; }
+                var l = await linkFileToNote(noteId, fid);
+                if (!l || !l.ok) { warn(fail(l, 'The file was not linked.')); return false; }
+                await afterNoteFiles(noteId);
+                return true;
+            }
+        });
+    }
+
+    /** Story 7002: the Files tab's "On note" line takes you to that note, rolled down. */
+    function showNote(noteId) {
+        setTab('notes');
+        if (window.DWNotes.toggle) window.DWNotes.toggle(noteId, true);
+        var el = document.querySelector('#stNotes .dwn[data-note-id="' + noteId + '"]');
+        if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('dwn-flash'); setTimeout(function () { el.classList.remove('dwn-flash'); }, 2500); }
+    }
+
     // ---- load and draw ------------------------------------------------------------------------
     async function load(anchorSel) {
         var top = null, body = $('dwBody');
@@ -67,6 +222,7 @@
             return;
         }
         mStory = r.data;
+        await loadNoteFiles();   // Story 7002
         window.DWChecklist.setItems(mStory.items || []);
         draw();
         if (window.DWFiles) window.DWFiles.setName('W-' + mStory.id + ' ' + titleOf(mStory));   // Story 6949
@@ -115,7 +271,8 @@
         document.querySelector('[data-tab="notes"]').textContent = 'Notes' + (notes.length ? ' (' + notes.length + ')' : '');
         // Story 6949: each note rolled up to its label (or its first line); a tap rolls it down. Edit / Delete on each.
         $('stNotes').innerHTML = notes.length ? notes.map(function (n) {
-            return '<div class="st-note" data-testid="story-note">' + window.DWNotes.foldHtml(n, { day: true }) + '</div>';
+            // Story 7002: the note's files show as chips, and its paperclip opens the note's Files sheet
+            return '<div class="st-note" data-testid="story-note">' + window.DWNotes.foldHtml(n, { day: true, files: mNoteFiles[n.id] || [] }) + '</div>';
         }).join('') : '<div class="dw-empty">No notes yet.</div>';
         $('btnStNotesAll').hidden = notes.length < 2;
 
@@ -314,7 +471,9 @@
         });
         // Story 6949: the Files tab (Solutions' Files tab, on Daily Work's own tables)
         if (window.DWFiles && mId) {
-            window.DWFilesHost = { reload: countFiles };
+            // Story 7002: after a change on the Files tab the notes' file chips are read again; showNote goes to a note
+            window.DWFilesHost = { reload: function () { countFiles(); return loadNoteFiles().then(function () { if (mStory) { var t0 = $('dwBody').scrollTop; draw(); $('dwBody').scrollTop = t0; } }); },
+                                   showNote: showNote };
             window.DWFiles.init();
         }
         var saved = vsGet(KEY_TAB);
@@ -330,6 +489,12 @@
             var anyShut = !!$('stNotes').querySelector('.dwn.has-more:not(.open)');
             window.DWNotes.setAll($('stNotes'), anyShut);
             this.textContent = anyShut ? 'Fold all' : 'Open all';
+        });
+        $('stNotes').addEventListener('click', function (ev) {   // Story 7002: a note's paperclip and its file chips
+            var fb = ev.target.closest('[data-note-files]');
+            if (fb) { ev.stopPropagation(); openNoteFiles(+fb.getAttribute('data-note-files')); return; }
+            var ch = ev.target.closest('[data-nf-open]');
+            if (ch) { ev.stopPropagation(); openStoryFile(+ch.getAttribute('data-nf-open')); }
         });
         $('stNotes').addEventListener('click', function (ev) {   // Story 6949: a note's Edit / Delete
             var b = ev.target.closest('[data-note-edit], [data-note-delete]'); if (!b) return;

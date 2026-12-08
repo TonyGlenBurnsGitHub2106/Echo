@@ -79,8 +79,9 @@
                 (opts.day ? '<span class="dwn-day">' + esc(usShort(n.noteDate)) + '</span>' : '') +
                 '<span class="dwn-label" data-testid="dw-note-label">' + (done ? '&#10003; ' : '') +
                     (n.itemId && !done ? '<span class="dwn-on">' + esc(n.itemTitle || 'An item') + ':</span> ' : '') + esc(labelOf(n)) + '</span>' +
-                (opts.tools === false ? '' : toolsHtml(n)) +
+                (opts.tools === false ? '' : toolsHtml(n, opts)) +
             '</div>' +
+            filesHtml(n, opts.files) +
             (more ? '<div class="dwn-body sl-md" data-testid="dw-note-text">' + md(n.text, n.cut) + (n.cut ? '<div class="dwn-cut">(View shows all of it)</div>' : '') + '</div>' : '') +
         '</div>';
     }
@@ -170,8 +171,26 @@
             ' placeholder="Blank = the first line of the note" value="' + esc(value || '') + '">';
     }
 
-    function toolsHtml(n) {
+    /**
+     * Story 7002 (Tony: "I need a way to link a file to a note"): the files linked to a note, as chips that show even
+     * when the note is rolled up. files = [{fileId, title, originalFileName}]; a tap on a chip (data-nf-open) is the
+     * page's to answer (the story page opens the file's View).
+     */
+    function filesHtml(n, files) {
+        if (!files || !files.length) return '';
+        return '<div class="dwn-files" data-testid="dw-note-files">' + files.map(function (f) {
+            var name = f.title || f.originalFileName || 'File';
+            return '<button type="button" class="dwn-file" data-nf-open="' + f.fileId + '" data-nf-note="' + n.id + '" title="Open ' + esc(name) +
+                '" data-testid="dw-note-file">&#128206; ' + esc(name) + '</button>';
+        }).join('') + '</div>';
+    }
+
+    /** opts.files (Story 7002): when the page passes the note's file list, a paperclip opens its Files sheet (data-note-files). */
+    function toolsHtml(n, opts) {
+        var files = opts && opts.files;
         return '<span class="dw-note-tools">' +
+            (files ? '<button type="button" class="dw-note-tool" data-note-files="' + n.id + '" title="Files on this note" aria-label="Files on this note"' +
+                ' data-testid="dw-note-files-btn">&#128206;' + (files.length ? '<span class="dwn-fcount">' + files.length + '</span>' : '') + '</button>' : '') +
             // Story 6959: read just this note in the Reader
             (n.entryId ? '<button type="button" class="dw-note-tool" data-note-read="' + n.id + '" data-note-entry="' + n.entryId +
                 '" data-note-title="' + esc(labelOf(n)) + '" title="Read this note in the Reader" aria-label="Read this note in the Reader" data-testid="dw-note-read">&#128214;</button>' : '') +

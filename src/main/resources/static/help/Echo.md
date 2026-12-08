@@ -216,6 +216,10 @@ form's notes (`l="..."` in `@prmNoteItems`; a note sent with no `l` keeps its la
 `atTop` on `POST .../items`, view-state `echo.dw.items.addTop.<story>`) (only the form shows; it posts saved / cancelled / deleted back). Pages: `daily-work-items.js` / `.css` (the items
 view, Solutions' design on Daily Work's tables, no shared schema), `daily-work-notes.js` (a note's Edit / Delete); `picasso-utils.js`
 gains the Print menu's Clipboard. The To Do tab no longer uses `daily-work-todo.js`.
+Story 7002, files on a note: table `DailyWorkNoteFile` (+ `_LOG`, triggers; ON DELETE CASCADE from the note and the file),
+procs `stp_DailyWorkNoteFile_Link` (same story only, files a Staging file under "Notes") / `_Unlink` / `_ListForEntry`,
+API `GET /api/daily-work/entries/{id}/note-files`, `POST` / `DELETE /api/daily-work/notes/{noteId}/files/{fileId}`.
+Story 7001: `picasso-capture.js` / `.css` copied from LeonardoWeb (Echo had never had them).
 Story 6949, a story's Files tab (Solutions' Files tab duplicated, never its schema). Tables:
 `DailyWorkFile` (`StoredFolder` + `StoredFileName`: every file records the folder its bytes went to),
 `DailyWorkFileVersion`, `DailyWorkFileFiling` (category or Staging, `IsImportant`, `DocumentDate`), `DailyWorkFileCategory`
@@ -558,7 +562,23 @@ category, each with its size, dates and version).
 **A story's files.** The **Files** tab (since 12/04/2026, Story 6949) works just like a solution's Files tab.
 The tab's label shows how many files the story has.
 
+**Files on a note** (since 12/07/2026, Story 7002). Say you did a review and want the email you sent with
+the note about it. Daily Work -> open a story -> **Notes** tab -> the paperclip on the note.
+
+- **+ Add new files** opens the same Add Files box (upload, scan, paste text, new text note). Each file is
+  saved on the story and linked to the note.
+- **Link a file already on this story** picks one from the story's files. Tap **Link**.
+- The note's files show as chips under it, even when the note is rolled up, and the paperclip shows how many.
+  Tap a chip to open the file's View, with Download, the Reader and New version, just as on the Files tab.
+- A file on a note is still the story's file, with everything the Files tab does. One that was still in
+  Staging is filed under a **Notes** category (made the first time it is needed). One already filed keeps
+  its category. On the Files tab, its card says **On note: ...**. Tap that to go to the note.
+- **Take off** (in the paperclip's sheet) takes the file off the note and leaves it on the story. Deleting the
+  note or the file takes the link with it.
+
 - **+ Add Files** (or drop files from the desktop onto the tab) uploads them. They land in **Staging**.
+  **Scan**, **Paste text** and **New text note** in the same box work too (fixed 12/07/2026, Story 7001: they
+  used to say `picasso-capture.js could not be loaded`).
 - **File to** puts a file under a category, and so does tapping one of the category chips on its card.
   **Select** files several at once, and **File all** on the Staging band files everything waiting there.
   **Categories** adds, renames, colors, reorders and deletes categories. Daily Work keeps its own list of
@@ -637,6 +657,10 @@ work like a solution's Items tab, on Daily Work's own records:
 - Each row: the round **tick**, the **status** (Not started, In progress, Blocked, Done, Skipped: tap it to
   pick another), the title, chips for sub-items and notes, and its tools: **+** a sub-item, a double tick
   (check or uncheck every sub-item), **View**, **Edit**, **Copy** (the title) and **Delete**.
+- **Resequence** (the down-arrow-and-tick button, on an item with two or more sub-items, since 12/07/2026,
+  Story 7006) puts the sub-items that are not done on top and the done ones (and skipped ones) at the bottom.
+  Each group keeps its own order. It asks first and says how many go each way. The same button on the
+  **Action Items** band does it for the story's top-level items. Sub-items further down keep their order.
 - Tap the title to open the row: it shows who it is assigned to, its priority (when not normal), its due
   day (red when late), when it closed, and its **detail** (written in Markdown: bold, lists, links).
 - **Edit** (and **+ Item**) opens the item's window: the item, its detail, status, priority (P1 highest to
