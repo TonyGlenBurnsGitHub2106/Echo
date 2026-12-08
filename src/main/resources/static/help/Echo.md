@@ -831,6 +831,8 @@ Names are unique.
   change any of them and run it. To keep the changes, tap **Save changes to** it (its name and what it is for
   are there too), or **Save New Report** for a copy under another name.
 - **Delete** asks first. It deletes only the saved choices, never your stories.
+- A saved report is headed by its own name ("Weekly for Heitor"), not by the kind of report it runs
+  ("A day: what I did"), wherever you run it: the Saved Reports tab, or the Reports tab while you edit it (12/08/2026).
 - Print on the Saved Reports tab prints the list of saved reports.
 
 Echo remembers the last report you chose. On the To Do tab, the header's **Print** prints the To Do list.

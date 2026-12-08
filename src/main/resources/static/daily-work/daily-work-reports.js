@@ -863,10 +863,14 @@
             groupBy: c.groupBy, optSummary: c.optSummary, fieldsByKind: byKind }));
     }
 
-    /** Make the report from a set of choices: Promise of {html, title}. */
-    async function make(c) {
-        var k = kindOf(c.kind);
-        return { html: await k.run(k, c), title: k.title };
+    /**
+     * Make the report from a set of choices: Promise of {html, title}. Story 7013: name = a saved report's name,
+     * which then heads the report in place of the kind ("Weekly for Heitor", not "A week: what I did").
+     */
+    async function make(c, name) {
+        var k = kindOf(c.kind), title = String(name || '').trim();
+        var use = title ? Object.assign({}, k, { title: title }) : k;
+        return { html: await k.run(use, c), title: use.title };
     }
 
     /** what: show | print | copy. */
@@ -878,7 +882,7 @@
         Array.prototype.forEach.call(btns, function (b) { b.disabled = true; });
         out.innerHTML = '<div class="dw-empty">Working on it...</div>';
         try {
-            var r = await make(c);
+            var r = await make(c, mLoaded && mLoaded.name);   // Story 7013: a saved report being run here keeps its name
             mLastHtml = r.html;
             mLastTitle = r.title;
             out.innerHTML = '<div class="dw-rp-paper" data-testid="dw-report-paper">' + mLastHtml + '</div>';
@@ -1110,7 +1114,7 @@
         try {
             var rp = savedParams(r), rd = rowDates(row, rp);   // Story 6974: the day or dates picked on the row
             Object.keys(rd).forEach(function (k) { rp[k] = rd[k]; });
-            var made = await make(rp);
+            var made = await make(rp, r.name);   // Story 7013
             mLastHtml = made.html; mLastTitle = r.name;
             if (act === 'show') out.innerHTML = '<div class="dw-rp-paper" data-testid="dw-saved-paper">' + made.html + '</div>';
             if (act === 'print') printNow(made.html, r.name);
