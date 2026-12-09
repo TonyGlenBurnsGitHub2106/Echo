@@ -6,6 +6,9 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.43.0 (2026-12-09)
+- Agent skills: a new leonardo-inbox skill. Tell your agent "check your Leonardo inbox and respond" and it reads, answers and resolves its messages with Felix. Run install-agent-skills.cmd once to add it.
+
 ## 1.42.1 (2026-12-09)
 - Daily Work: on the Saved Reports tab, Arrange moves to the far right of the title, out of the way.
 
