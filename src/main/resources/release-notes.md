@@ -6,6 +6,9 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.41.0 (2026-12-09)
+- Daily Work: a new report, To Do Summary. Each open story in your To Do order as one line, with its open action items under it. No status, ticks or counts. Copy gives just the lines.
+
 ## 1.40.0 (2026-12-08)
 - Daily Work: the Saved Reports tab has Arrange. Tap it and drag a report by its grip to put it in a new place. The order is kept.
 

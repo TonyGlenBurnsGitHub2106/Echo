@@ -822,6 +822,11 @@ the clipboard, or download it). The reports:
   itself with it is not repeated). Nothing else: no status, counts or notes. A story whose only work was
   checking items off shows as those items. **Copy** puts just the lines on the clipboard, ready for Teams or
   an email. Save it on the Saved Reports tab to run it with one tap each morning.
+- **To Do Summary** (since 12/09/2026, Story 7028): your to do list without the noise. Each open story is one
+  line, its number and title, in your To Do order, with its open action items under it, title only (a sub-item
+  a step further in). Nothing else: no status, ticks, due days, people or counts. A story with no open items is
+  still its one line. Who for, Team and Kind of work narrow it like the other reports. **Copy** puts just the
+  lines on the clipboard. **My To Do list** is still there when you want the details.
 - **A day: what I did** and **A week: what I did** (Monday to Sunday of the week the date falls in), and
   **Any dates: what I did**: day by day, each story with that day's notes. **What counts as work**
   (since 12/05/2026, Story 6954): the notes you wrote that day and the items you checked off that day,

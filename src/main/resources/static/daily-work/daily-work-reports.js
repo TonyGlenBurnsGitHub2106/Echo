@@ -583,6 +583,37 @@
             (p.optSummary ? summaryHtml(list) : '') + body, list.length);
     }
 
+    /**
+     * Story 7028 (Tony: "a to do list report that is similar to the recent story ... that is only print story header or
+     * list items. I need a list of to do items without all of the other noise, a To Do Summary."): the To Do tab as
+     * bare lines, like the stand-up (Story 7022). Each open story in To Do order is one line, number and title, with its
+     * open action items under it, title only (a sub-item one step further in). Nothing else: no numbering, status,
+     * marks, due days, people or counts. A story with no open items is still its one line. Copy gives just the lines.
+     */
+    async function todoSummaryReport(kind, p) {
+        p = p || {};
+        var list = (await stories({ status: 'open', sort: 'todo' })).filter(function (e) { return keepStory(e, p); });
+        var items = group(await itemsOf(list.map(function (e) { return e.id; })), 'entryId');
+        function closed(i) { return i.status === 'done' || i.status === 'skipped'; }
+        var lines = [];
+        list.forEach(function (e) {
+            lines.push('<p style="margin:12px 0 3px 0;font-size:11pt;font-weight:700" data-dw-todo-story="' + e.id + '">' +
+                esc(num(e) + ' ' + titleOf(e)) + '</p>');
+            var byParent = {};
+            (items[e.id] || []).forEach(function (i) { var k = i.parentId || 0; (byParent[k] = byParent[k] || []).push(i); });
+            (function level(parent, depth) {
+                (byParent[parent] || []).slice().sort(function (a, b) { return a.sortOrder - b.sortOrder || a.id - b.id; })
+                    .forEach(function (i) {
+                        if (closed(i)) return;   // a closed item's open sub-items cannot exist: a parent reopens with them
+                        lines.push('<p style="margin:0 0 3px ' + (depth * 22) + 'px;font-size:10.5pt" data-dw-todo-item="' + i.id + '">' + esc(i.title) + '</p>');
+                        if (depth < 20) level(i.id, depth + 1);
+                    });
+            })(0, 1);
+        });
+        var body = lines.length ? '<div data-dw-lines="1">' + lines.join('') + '</div>' : '<p>Nothing open on the To Do list.</p>';
+        return page(kind.title, 'Open stories in To Do order, with the action items still open' + filterLabel(p), body, null);
+    }
+
     async function resolvedReport(kind, p) {
         var sp = spanOf({ span: 'range' }, p);
         var F = fieldsOf(p, kind);
@@ -658,6 +689,7 @@
         { key: 'range-standup', title: 'Any dates: stand-up',      span: 'range', run: standupReport, noFields: true, which: true, filters: true, help: 'The stand-up over the dates you pick: the stories worked, then the items checked off.' },   // Story 7022
         { key: 'range-open', title: 'Any dates: what is not done', span: 'range', run: openReport,    filters: true, group: true, summary: true, help: 'The open stories worked on between the dates, with what is left.' },
         { key: 'todo',       title: 'My To Do list',                              run: todoReport,    filters: true, summary: true, help: 'The To Do tab on paper: open stories in your order, open items under each.' },
+        { key: 'todo-summary', title: 'To Do Summary',                           run: todoSummaryReport, noFields: true, filters: true, help: 'Just the to do lines: each open story (number and title) in your To Do order, with its open action items under it. No status, marks or counts. Copy gives just the lines.' },   // Story 7028
         { key: 'person',     title: 'By person',                   who: 'person', run: whoReport,     summary: true, help: 'Every story for one person: open ones, or all of them (optionally within dates).' },
         { key: 'team',       title: 'By team',                     who: 'team',   run: whoReport,     summary: true, help: 'Every story for one team.' },
         { key: 'story',      title: 'One story',                   story: true,   run: storyReport,   noFields: true, help: 'Everything on one story: details, action items and every note.' },   // Story 6981
