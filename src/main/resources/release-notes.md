@@ -6,6 +6,10 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.43.1 (2026-12-09)
+- Agent skills: the installer saves a copy of your agent's instructions before it rewrites them, and no longer adds a second skill list when the old one is missing its end line (it leaves the file alone and says what to fix).
+- Agent skills: leonardo-inbox now says the inbox is for getting information from Felix, with only short questions and acknowledgements going out.
+
 ## 1.43.0 (2026-12-09)
 - Agent skills: a new leonardo-inbox skill. Tell your agent "check your Leonardo inbox and respond" and it reads, answers and resolves its messages with Felix. Run install-agent-skills.cmd once to add it.
 

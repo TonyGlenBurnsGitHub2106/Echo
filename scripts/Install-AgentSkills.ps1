@@ -8,7 +8,7 @@
 #   .\scripts\Install-AgentSkills.ps1 -AgentHome "$env:USERPROFILE\.copilot" [-NoRetire] [-NoInstructions]
 #
 # What it does:
-#   1. copies agent-skills\<skill>\ to <AgentHome>\skills\<skill>\ (overwrites those five, nothing else),
+#   1. copies agent-skills\<skill>\ to <AgentHome>\skills\<skill>\ (overwrites those skills, nothing else),
 #      replacing {{ECHO_HOME}} {{ECHO_URL}} {{SQL_SERVER}} {{DATABASE}} in every .md;
 #   2. moves the retired skill "echo" (if there) to <AgentHome>\skills-retired\echo-<stamp> -- moved, never deleted;
 #   3. puts the keyword table into <AgentHome>\copilot-instructions.md between its markers (replaced if there);
@@ -80,13 +80,28 @@ if (-not $NoInstructions) {
     $text = if (Test-Path $inst) { [IO.File]::ReadAllText($inst) } else { '' }
     $start = '<!-- echo-skills:start'; $end = '<!-- echo-skills:end -->'
     $a = $text.IndexOf($start); $b = $text.IndexOf($end)
+    # Story 7032 (from Rex, 2026-12-09): a start marker with no end marker after it used to fall through
+    # to "append", leaving TWO keyword tables. Now that case writes nothing and says why, so the agent's
+    # own text is never guessed at. Before any rewrite, the old file is copied aside (never deleted).
+    $write = $true
     if ($a -ge 0 -and $b -gt $a) {
         $text = $text.Substring(0, $a) + $snippet + $text.Substring($b + $end.Length)
+    } elseif ($a -ge 0) {
+        $write = $false
+        Write-Warning ("$inst has the line '$start' but no '$end' after it. Left it untouched. " +
+            "Put '$end' back at the end of the Echo block (or remove the block), then run this again.")
     } else {
         $text = $text.TrimEnd() + "`r`n`r`n" + $snippet + "`r`n"
     }
-    [IO.File]::WriteAllText($inst, $text, (New-Object System.Text.UTF8Encoding($false)))
-    Write-Host "Keyword table is in $inst"
+    if ($write) {
+        if (Test-Path $inst) {
+            $bak = "$inst.bak-" + (Get-Date -Format 'yyyyMMdd-HHmmss')
+            Copy-Item -LiteralPath $inst -Destination $bak
+            Write-Host "Saved the old instructions as $bak"
+        }
+        [IO.File]::WriteAllText($inst, $text, (New-Object System.Text.UTF8Encoding($false)))
+        Write-Host "Keyword table is in $inst"
+    }
 }
 
 # 4. the keys live in user environment variables (Rex, 2026-12-07: never copy a key to disk). Checked, never shown.
