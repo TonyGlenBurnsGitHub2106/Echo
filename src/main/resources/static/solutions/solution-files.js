@@ -1417,6 +1417,12 @@
         /** A deep link (?file=, Leonardo Find) wants one file shown: wait for the tab's own load,
          *  page on until the row is there, then open the sepia View. */
         openFile: openFile,
+        /** Story 7037: a file's View from another tab (an item's paperclip), without switching tab.
+         *  The list is read first when this file is not in it yet (the tab may never have been shown). */
+        viewHere: async function (id) {
+            if (!byId(id)) { mLoading = load(); try { await mLoading; } catch (e) { /* openFile says so */ } }
+            return openFile(id);
+        },
         /** Story 5695 (Echo), Release 5: after a new version -- the list again, then the file's View. */
         reopen: async function (id) { mLoading = load(); await mLoading; await openView(id); }
     });

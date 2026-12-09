@@ -6,6 +6,9 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.46.0 (2026-12-09)
+- Solutions: files on an item. The paperclip on every item and sub-item adds new files to it, links a file already on the solution, or takes one off (the file stays on the Files tab). An item with files shows how many, and an open item shows them as chips you can tap to see the file.
+
 ## 1.45.0 (2026-12-09)
 - Solutions: an item's Add and Edit open on a sepia sheet, and the Detail box is the Daily Work note editor, with bold, lists, links, font and size, formatted as you type.
 - The Detail box grows to show the whole detail when the item opens. A detail has no length limit, so nothing long is cut.

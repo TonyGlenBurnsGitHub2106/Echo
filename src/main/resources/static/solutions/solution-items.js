@@ -93,7 +93,8 @@
     // ---- load -------------------------------------------------------------------
 
     async function load() {
-        var both = await Promise.all([SL.get('/api/solutions/' + Page.id + '/items'), SL.get('/api/solutions/' + Page.id + '/waits')]);
+        var both = await Promise.all([SL.get('/api/solutions/' + Page.id + '/items'), SL.get('/api/solutions/' + Page.id + '/waits'),
+                                      SL.get('/api/solutions/' + Page.id + '/files')]);
         var r = both[0];
         if (!r || !r.ok || !Array.isArray(r.data)) {
             $('pane-items').innerHTML = '<div class="sl-empty">' + esc(SL.failText(r, 'Could not load the items.')) + '</div>';
@@ -103,7 +104,133 @@
         // Story 5695 (Echo): which items wait on others, and how many of those are still open.
         mWaits = {};
         if (both[1] && both[1].ok && Array.isArray(both[1].data)) both[1].data.forEach(function (w) { mWaits[w.itemId] = w; });
+        // Story 7037: the solution's files, and which item each is on.
+        mFiles = (both[2] && both[2].ok && Array.isArray(both[2].data)) ? both[2].data : [];
         draw();
+        if ($('itemFilesOverlay').classList.contains('open')) drawFilesSheet();
+    }
+
+    // ---- Story 7037: files on an item ----------------------------------------------------------------
+    // Tony (2026-12-09): link a file to an item or a sub-item, the way Daily Work links files to a note.
+    // Solutions already had the place for it: a file of the solution can be on ONE item
+    // (SolutionFile.SolutionProjectItemID, PUT /files/{id} {itemId}, upload with itemId). The file stays
+    // on the Files tab either way; taking it off an item never deletes it.
+    var mFiles = [];
+    var mFilesItemId = 0;
+
+    function filesOn(itemId) { return mFiles.filter(function (f) { return f.itemId === itemId; }); }
+
+    function fileChip(f, where) {
+        return '<button type="button" class="sl-file-chip" data-file-open="' + f.id + '" title="View ' + esc(f.title) + '" data-testid="' + where + '">' +
+            '&#128206; ' + esc(SL.plain(f.title || f.originalFileName || 'File', 60)) + '</button>';
+    }
+
+    function filesCount(i) {
+        var n = filesOn(i.id).length;
+        return n ? ' <span class="sl-chip" title="' + n + (n === 1 ? ' file' : ' files') + ' on this item" data-testid="items-file-count">&#128206; ' + n + '</span>' : '';
+    }
+
+    function filesChips(i) {
+        var fs = filesOn(i.id);
+        return fs.length ? '<div class="sl-item-files" data-testid="items-files">' + fs.map(function (f) { return fileChip(f, 'items-file-chip'); }).join('') + '</div>' : '';
+    }
+
+    /** The Files tab's own View sheet, without leaving the Items tab. */
+    function viewFile(fileId) {
+        SL.close('itemFilesOverlay');
+        if ($('itemViewOverlay').classList.contains('open')) closeItemView();
+        var t = Page.tabs.files;
+        if (t && t.viewHere) t.viewHere(fileId);
+        else { Page.go('files'); t.openFile(fileId); }
+    }
+
+    function openFilesSheet(itemId) {
+        var i = byId(itemId);
+        if (!i) return;
+        mFilesItemId = itemId;
+        $('itemFilesTitle').textContent = 'Files on ' + i.title;
+        $('itemFilesSearch').value = '';
+        drawFilesSheet();
+        SL.open('itemFilesOverlay');
+    }
+
+    function size(n) {
+        n = +n || 0;
+        return n < 1024 ? n + ' B' : (n < 1048576 ? Math.round(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB');
+    }
+
+    function drawFilesSheet() {
+        var itemId = mFilesItemId, i = byId(itemId);
+        if (!i) { SL.close('itemFilesOverlay'); return; }
+        var mine = filesOn(itemId);
+        $('itemFilesList').innerHTML = mine.length ? mine.map(function (f) {
+            return '<div class="sl-if-row" data-testid="item-files-row">' + fileChip(f, 'item-files-open') +
+                '<span class="sl-muted">' + esc(size(f.sizeBytes)) + '</span>' +
+                '<button type="button" class="sl-btn" data-file-off="' + f.id + '" data-testid="item-files-off">Take off</button></div>';
+        }).join('') : '<div class="sl-muted" data-testid="item-files-none">No files on this item yet.</div>';
+        var q = $('itemFilesSearch').value.trim().toLowerCase();
+        var others = mFiles.filter(function (f) {
+            return f.itemId !== itemId && (!q || ((f.title || '') + ' ' + (f.originalFileName || '')).toLowerCase().indexOf(q) >= 0);
+        });
+        $('itemFilesOthers').innerHTML = others.length ? others.slice(0, 50).map(function (f) {
+            return '<div class="sl-if-row" data-testid="item-files-other">' + fileChip(f, 'item-files-other-open') +
+                (f.itemId ? '<span class="sl-muted">on ' + esc(SL.plain(f.itemTitle || 'another item', 40)) + '</span>' : '') +
+                '<button type="button" class="sl-btn" data-file-link="' + f.id + '" data-testid="item-files-link">' + (f.itemId ? 'Move here' : 'Link') + '</button></div>';
+        }).join('') + (others.length > 50 ? '<div class="sl-muted">' + (others.length - 50) + ' more. Type part of a name to find one.</div>' : '')
+            : '<div class="sl-muted" data-testid="item-files-no-others">' + (q ? 'No other file matches.' : 'Every file of this solution is on this item, or there are none yet.') + '</div>';
+        Array.prototype.forEach.call(document.querySelectorAll('#itemFilesOverlay [data-file-open]'), function (b) {
+            b.onclick = function () { viewFile(+b.getAttribute('data-file-open')); };
+        });
+        Array.prototype.forEach.call(document.querySelectorAll('#itemFilesOverlay [data-file-off]'), function (b) {
+            b.onclick = function () { SL.guard(b, function () { return takeFileOff(+b.getAttribute('data-file-off')); }); };
+        });
+        Array.prototype.forEach.call(document.querySelectorAll('#itemFilesOverlay [data-file-link]'), function (b) {
+            b.onclick = function () { SL.guard(b, function () { return linkFile(+b.getAttribute('data-file-link')); }); };
+        });
+    }
+
+    function fileById(id) { for (var k = 0; k < mFiles.length; k++) if (mFiles[k].id === id) return mFiles[k]; return null; }
+
+    async function setFileItem(fileId, itemId) {
+        var r = await SL.put('/api/solutions/files/' + fileId, { itemId: itemId });
+        if (!r || !r.ok) { await Picasso.error(SL.failText(r, 'That file could not be changed.')); return false; }
+        await refresh();
+        return true;
+    }
+
+    async function linkFile(fileId) {
+        var f = fileById(fileId), i = byId(mFilesItemId);
+        if (!f || !i) return;
+        if (f.itemId && !(await Picasso.yesNo('Move "' + f.title + '" to ' + i.title + '?\n\nIt is on ' + (f.itemTitle || 'another item') +
+                ' now. A file is on one item at a time.', { title: 'Move the file' }))) return;
+        await setFileItem(fileId, mFilesItemId);
+    }
+
+    async function takeFileOff(fileId) {
+        var f = fileById(fileId), i = byId(mFilesItemId);
+        if (!f || !i) return;
+        if (!(await Picasso.yesNo('Take "' + f.title + '" off ' + i.title + '?\n\nThe file stays on the solution\'s Files tab.', { title: 'Take the file off' }))) return;
+        await setFileItem(fileId, 0);
+    }
+
+    /** + Add new files: each one uploaded onto the solution AND this item, one after another. */
+    async function uploadToItem(fileList) {
+        var files = Array.prototype.slice.call(fileList || []), itemId = mFilesItemId, failed = [];
+        if (!files.length || !itemId) return;
+        function label(k) { return 'Uploading ' + (k + 1) + ' of ' + files.length + ': ' + files[k].name; }
+        Picasso.busy(label(0));
+        try {
+            for (var k = 0; k < files.length; k++) {
+                if (k > 0) { Picasso.busy(label(k)); Picasso.idle(); }
+                var form = new FormData();
+                form.append('file', files[k]);
+                form.append('itemId', String(itemId));
+                var r = await window.LWAuth.apiPostForm('/api/solutions/' + Page.id + '/files', form);
+                if (!r || !r.ok) failed.push(files[k].name + ' -- ' + SL.failText(r, 'could not be uploaded'));
+            }
+        } finally { Picasso.idle(); $('itemFilesInput').value = ''; }
+        await refresh();
+        if (failed.length) await Picasso.error('These did not upload:\n\n' + failed.join('\n'));
     }
 
     var mWaits = {};
@@ -233,7 +360,7 @@
         var head = pick + grip + tick + '<button type="button" class="sl-pill" style="background:' + esc(s.colorHex || '#6B7280') + '" data-status-of="' + i.id +
                 '" data-testid="items-status-btn">' + esc(i.statusName) + '</button>' +
             '<div class="main" data-fold="' + i.id + '" data-testid="items-title">' +
-                '<div class="title"><span class="chev' + (folded ? ' folded' : '') + '">&#9660;</span> ' + esc(i.title) + ' ' + subs + waitsChip(i) + '</div>';
+                '<div class="title"><span class="chev' + (folded ? ' folded' : '') + '">&#9660;</span> ' + esc(i.title) + ' ' + subs + waitsChip(i) + filesCount(i) + '</div>';
         // Every row carries the same tool strip, folded or not (Tony, 2026-10-12: a folded row had none, so
         // most rows -- they start folded -- could not be edited, viewed or copied without unfolding first).
         var tools = '<div class="tools">' +
@@ -245,6 +372,8 @@
                 // Story 7033: put the not-done sub-items first and the done ones last, each keeping its own order
                 (childCount > 1 ? '<button type="button" class="sl-iconbtn" title="Resequence: not done first, done last" aria-label="Resequence the sub-items of ' + esc(i.title) +
                     '" data-reseq-of="' + i.id + '" data-testid="items-sub-reseq">' + RESEQ_ICON + '</button>' : '') +
+                // Story 7037: the item's files -- add, link, take off
+                '<button type="button" class="sl-iconbtn" title="Files on this item" aria-label="Files on ' + esc(i.title) + '" data-files-of="' + i.id + '" data-testid="items-files-btn">&#128206;</button>' +
                 '<button type="button" class="sl-iconbtn" title="View" aria-label="View ' + esc(i.title) + '" data-view="' + i.id + '" data-testid="items-view-btn">&#128065;</button>' +
                 '<button type="button" class="sl-iconbtn" title="Edit" data-edit="' + i.id + '" data-testid="items-edit-btn">&#9998;</button>' +
                 '<button type="button" class="sl-iconbtn" title="Copy the title" aria-label="Copy the title ' + esc(i.title) + '" data-copy-item="' + i.id + '" data-testid="items-copy-btn">&#10697;</button>' +
@@ -263,6 +392,7 @@
             head +
                 '<div class="meta">' + meta.join('') + '</div>' +
                 (i.detailPreview ? '<div class="preview sl-md" data-testid="items-detail">' + SL.md(i.detailPreview, i.detailPreview.length >= 300) + '</div>' : '') +
+                filesChips(i) +
             '</div>' +
             checkBoxes(i) + tools + '</div>';
     }
@@ -292,6 +422,8 @@
         }); });
         each('[data-edit]',      function (b) { b.addEventListener('click', function () { openItem(+b.getAttribute('data-edit'), 0, null); }); });
         each('[data-view]',      function (b) { b.addEventListener('click', function () { openItemView(+b.getAttribute('data-view')); }); });
+        each('[data-files-of]',  function (b) { b.addEventListener('click', function () { openFilesSheet(+b.getAttribute('data-files-of')); }); });     // Story 7037
+        each('#pane-items [data-file-open]', function (b) { b.addEventListener('click', function (e) { e.stopPropagation(); viewFile(+b.getAttribute('data-file-open')); }); });
         each('[data-copy-item]', function (b) { b.addEventListener('click', function () { SL.guard(b, function () { return copyTitle(+b.getAttribute('data-copy-item')); }); }); });
         each('[data-item-grip]', wireItemGrip);
         each('[data-tick]', function (b) { b.addEventListener('click', function () { SL.guard(b, function () { return tickItem(+b.getAttribute('data-tick')); }); }); });
@@ -806,6 +938,15 @@
             window.Picasso.rollup.attach({ key: 'leo.sl.items.tools.collapsed', pane: $('toolbar-items'), toggle: $('itemToolsToggle') });
             $('itemCancel').addEventListener('click', function () { SL.close('itemOverlay'); });
             $('itemX').addEventListener('click', function () { SL.close('itemOverlay'); });     // Story 7036: the sepia sheet's X
+            // Story 7037: the files sheet
+            $('itemFilesX').addEventListener('click', function () { SL.close('itemFilesOverlay'); });
+            $('itemFilesClose').addEventListener('click', function () { SL.close('itemFilesOverlay'); });
+            $('itemFilesAdd').addEventListener('click', function () { $('itemFilesInput').click(); });
+            $('itemFilesInput').addEventListener('change', function () { uploadToItem($('itemFilesInput').files); });
+            $('itemFilesSearch').addEventListener('input', drawFilesSheet);
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && $('itemFilesOverlay').classList.contains('open')) SL.close('itemFilesOverlay');
+            });
             $('itemSave').addEventListener('click', function () { SL.guard($('itemSave'), saveItem); });
             $('statusCancel').addEventListener('click', function () { SL.close('statusOverlay'); });
             $('itemViewClose').addEventListener('click', closeItemView);

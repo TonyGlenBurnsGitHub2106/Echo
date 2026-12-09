@@ -541,6 +541,13 @@ and `</>` for the plain text underneath. It shows the formatting as you type. Th
 detail when the item opens, however long it is, and nothing is ever cut: the detail has no length limit.
 The list shows the first lines of a long detail. View and Edit show all of it.
 
+**Files on an item** (since 12/09/2026, Story 7037). Every item and sub-item has a paperclip. Tap it for the
+item's files: **+ Add new files** uploads files onto the solution and this item at once, **Link a file already
+on this solution** puts one of the solution's files on this item (a file on another item says so and offers
+**Move here**, since a file is on one item at a time), and **Take off** takes a file off the item. Taking a file
+off never deletes it: it stays on the Files tab. An item with files shows a paperclip and how many beside its
+title, and an open item shows its files as chips. Tap a chip to see the file without leaving the Items tab.
+
 **How old "Where things stand" is.** Under the summary on the Overview, Echo says when it was last
 written ("Written 46 days ago, 09/17/2026"). At two weeks or more it turns amber with an **Update it**
 button. It counts from when the words were written, not from when the solution was last saved. A

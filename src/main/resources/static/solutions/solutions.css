@@ -847,3 +847,15 @@ span.sl-kind { display: inline-block; flex: 0 0 auto; padding: 0 7px; border-rad
 .dwf-lookrow > * { flex: 0 1 220px; min-width: 150px; width: auto; margin: 0; }
 html.dwf-has-font .dwf-rich, html.dwf-has-font textarea[data-dwf] { font-family: var(--dwf-font); }
 html.dwf-has-size .dwf-rich, html.dwf-has-size textarea[data-dwf] { font-size: var(--dwf-size); }
+
+/* Story 7037: files on an item -- the chips under an open item and the paperclip's sheet */
+.sl-item-files { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.sl-file-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 3px 10px; border: 1px solid #d8c9a6; border-radius: 14px;
+                background: #fbf7ee; color: #5a4630; font-size: 12.5px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sl-file-chip:hover, .sl-file-chip:focus-visible { background: #f3e9d4; }
+.sl-if-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid #e3d6b8; }
+.sl-if-row:first-child { border-top: 0; }
+.sl-if-row .sl-file-chip { flex: 0 1 auto; min-width: 0; }
+.sl-if-row .sl-btn { margin-left: auto; }
+.sl-if-acts { margin: 10px 0 4px; }
+.sl-if-search { width: 100%; box-sizing: border-box; padding: 7px 9px; margin-bottom: 6px; border: 1px solid #d8c9a6; border-radius: 4px; background: #fffdf7; font: inherit; font-size: 14px; }
