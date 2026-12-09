@@ -6,6 +6,10 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.47.0 (2026-12-09)
+- Solutions: the arrow on each project's band decides where new items and sub-items go, the bottom of their list (pointing down, as before) or the top (pointing up), as Daily Work has it. Remembered for each project.
+- For AI agents: a new item can be put first with "atTop": true. Fetch the spec again and read the Added note.
+
 ## 1.46.0 (2026-12-09)
 - Solutions: files on an item. The paperclip on every item and sub-item adds new files to it, links a file already on the solution, or takes one off (the file stays on the Files tab). An item with files shows how many, and an open item shows them as chips you can tap to see the file.
 

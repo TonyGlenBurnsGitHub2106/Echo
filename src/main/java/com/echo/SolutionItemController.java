@@ -57,7 +57,13 @@ public class SolutionItemController extends SolutionControllerSupport {
     }
 
     public record ItemRequest(Integer parentItemId, String title, String detail, String statusCode,
-                              String assigneeCode, Integer priority, Integer sortOrder, String dueDate) {}
+                              String assigneeCode, Integer priority, Integer sortOrder, String dueDate, Boolean atTop) {
+        /** Story 7041: the shape before atTop (null = a new item goes last, as before). */
+        public ItemRequest(Integer parentItemId, String title, String detail, String statusCode,
+                           String assigneeCode, Integer priority, Integer sortOrder, String dueDate) {
+            this(parentItemId, title, detail, statusCode, assigneeCode, priority, sortOrder, dueDate, null);
+        }
+    }
 
     @PostMapping("/projects/{projectId:\\d+}/items")
     public ResponseEntity<?> create(HttpServletRequest req, @PathVariable int projectId, @RequestBody ItemRequest body) {
@@ -117,6 +123,6 @@ public class SolutionItemController extends SolutionControllerSupport {
         if (b == null) throw new IllegalArgumentException("An item is required.");
         return new ItemDraft(id, projectId, b.parentItemId(), id > 0 ? b.title() : required(b.title(), "A title"), b.detail(), b.statusCode(),
             b.assigneeCode(), orZero(b.priority()), orZero(b.sortOrder()), date(b.dueDate(), "The due date"),
-            isClear(b.dueDate()));
+            isClear(b.dueDate()), Boolean.TRUE.equals(b.atTop()));      // Story 7041
     }
 }

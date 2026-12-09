@@ -35,11 +35,18 @@ public final class SolutionDrafts {
 
     public record ItemDraft(int id, int projectId, Integer parentItemId, String title, String detail,
                             String statusCode, String assigneeCode, int priority, int sortOrder,
-                            LocalDateTime dueDate, boolean clearDueDate) {
+                            LocalDateTime dueDate, boolean clearDueDate, boolean atTop) {
         /** Story 5653: the shape before the clear flag; clearDueDate = false (keep the date). */
         public ItemDraft(int id, int projectId, Integer parentItemId, String title, String detail,
                          String statusCode, String assigneeCode, int priority, int sortOrder, LocalDateTime dueDate) {
-            this(id, projectId, parentItemId, title, detail, statusCode, assigneeCode, priority, sortOrder, dueDate, false);
+            this(id, projectId, parentItemId, title, detail, statusCode, assigneeCode, priority, sortOrder, dueDate, false, false);
+        }
+
+        /** Story 7041: the shape before atTop (a NEW item goes first among its siblings); atTop = false (last). */
+        public ItemDraft(int id, int projectId, Integer parentItemId, String title, String detail,
+                         String statusCode, String assigneeCode, int priority, int sortOrder, LocalDateTime dueDate,
+                         boolean clearDueDate) {
+            this(id, projectId, parentItemId, title, detail, statusCode, assigneeCode, priority, sortOrder, dueDate, clearDueDate, false);
         }
     }
 

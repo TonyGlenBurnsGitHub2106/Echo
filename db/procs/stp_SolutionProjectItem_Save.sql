@@ -15,7 +15,8 @@ CREATE PROCEDURE dbo.stp_SolutionProjectItem_Save
     @prmPriority              INT,
     @prmSortOrder             INT,
     @prmDueDate               DATETIME,
-    @prmAuthorCode            VARCHAR(20)
+    @prmAuthorCode            VARCHAR(20),
+    @prmAtTop                 BIT = 0          -- Story 7041: a NEW item goes first among its siblings (else last)
 AS
 
 /*
@@ -33,6 +34,10 @@ Date        Developer    Description
                          parent must live in the same project, and an item may not become its own descendant.
                          Closing an item stamps CompletedDate; reopening clears it. A new item lands last among
                          its siblings unless a sort order is given. Returns the id as SolutionProjectItemID.
+12/09/2026  Felix        Story 7041 (Echo, Story 5653): @prmAtTop -- a new item goes first among its siblings (one
+                         below the lowest sort order) instead of last. Tony: "Solution in echo need that arrow icon
+                         that means add to the top or to the bottom by default." An explicit sort order still wins;
+                         an edit never moves the item.
 
 */
 
@@ -90,6 +95,9 @@ END ELSE BEGIN
                                          AssigneeMemberID, Priority, SortOrder, DueDate, CompletedDate, CreatedByMemberID, ModifiedBy)
     VALUES (@prmSolutionProjectID, @prmParentItemID, @prmItemTitle, @prmItemDetail, @statusId, @assigneeId, @prmPriority,
             CASE WHEN ISNULL(@prmSortOrder, 0) > 0 THEN @prmSortOrder
+                 WHEN ISNULL(@prmAtTop, 0) = 1
+                      THEN ISNULL((SELECT MIN(SortOrder) FROM dbo.SolutionProjectItem
+                                   WHERE SolutionProjectID = @prmSolutionProjectID AND ISNULL(ParentItemID, 0) = ISNULL(@prmParentItemID, 0)), 1) - 1
                  ELSE ISNULL((SELECT MAX(SortOrder) FROM dbo.SolutionProjectItem
                               WHERE SolutionProjectID = @prmSolutionProjectID AND ISNULL(ParentItemID, 0) = ISNULL(@prmParentItemID, 0)), 0) + 1 END,
             @prmDueDate, CASE WHEN @isClosed = 1 THEN GETDATE() ELSE NULL END, @authorId, LOWER(@prmAuthorCode))

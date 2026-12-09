@@ -534,6 +534,12 @@ keeps the order it had, and sub-items further down keep theirs. The same button 
 for the project's top-level items, each taking its sub-items along. It asks first and says how many go each
 way. No status changes. If they are already in that order, it says so and changes nothing.
 
+**New items at the top or the bottom** (since 12/09/2026, Story 7041, the same as Daily Work's). Each
+project's band has an arrow beside + Item. Pointing down (the start) means a new item or sub-item goes to
+the bottom of its list. Tap it and it points up: new items and sub-items in that project go to the top of
+their list instead. Echo remembers the choice for each project. It only decides where NEW items land: it
+never moves the ones you have.
+
 **An item's Detail is a note** (since 12/09/2026, Story 7036). Add or Edit an item and it opens on a sepia
 sheet, with an X at the top and Save and Cancel always in sight at the bottom. The Detail box is the same
 editor as a Daily Work note: bold, italic, bullet and numbered lists, indent, links, the font and size (Aa),

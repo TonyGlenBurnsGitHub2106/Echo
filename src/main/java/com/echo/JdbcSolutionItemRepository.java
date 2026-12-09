@@ -26,9 +26,9 @@ public class JdbcSolutionItemRepository implements SolutionItemRepository {
 
     @Override
     public int save(ItemDraft d, String authorCode) {
-        return db.number("EXEC dbo.stp_SolutionProjectItem_Save ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?", "SolutionProjectItemID",
+        return db.number("EXEC dbo.stp_SolutionProjectItem_Save ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?", "SolutionProjectItemID",
             d.id(), d.projectId(), d.parentItemId(), d.title(), d.detail(), d.statusCode(), d.assigneeCode(),
-            d.priority(), d.sortOrder(), JdbcSolutionRepository.ts(d.dueDate()), authorCode);
+            d.priority(), d.sortOrder(), JdbcSolutionRepository.ts(d.dueDate()), authorCode, d.atTop());   // Story 7041: atTop
     }
 
     @Override

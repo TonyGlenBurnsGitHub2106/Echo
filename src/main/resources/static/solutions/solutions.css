@@ -859,3 +859,7 @@ html.dwf-has-size .dwf-rich, html.dwf-has-size textarea[data-dwf] { font-size: v
 .sl-if-row .sl-btn { margin-left: auto; }
 .sl-if-acts { margin: 10px 0 4px; }
 .sl-if-search { width: 100%; box-sizing: border-box; padding: 7px 9px; margin-bottom: 6px; border: 1px solid #d8c9a6; border-radius: 4px; background: #fffdf7; font: inherit; font-size: 14px; }
+
+/* Story 7041: the band's add-direction arrow (Daily Work's .dwi-add-dir) */
+.sl-add-dir { font-size: 15px; font-weight: 700; }
+.sl-add-dir.top { background: #EFF6FF; border-color: #2563EB; color: #1D4ED8; }

@@ -52,6 +52,17 @@
         { code: 'automated', field: 'automatedCode', label: 'Automated', short: 'Auto', steps: ['', 'done', 'wontdo'] }
     ];
     var CHECK_WORD = { '': 'not done', pass: 'passed', fail: 'failed', done: 'done', wontdo: "won't do" };
+    // Story 7041 -- Tony: "Solution in echo need that arrow icon that means add to the top or to the bottom by
+    // default. Items and subitems need it." Daily Work's arrow (Story 6949), one per project band: down = new items
+    // and sub-items of that project go to the bottom of their list (as before), up = to the top. Remembered per
+    // project in the database (view state); the server places the new row (atTop on the item POST).
+    var ADD_TOP_KEY = 'leo.sl.items.addTop.';
+    function addTop(projectId) { return !!(window.PicassoViewState && window.PicassoViewState.get(ADD_TOP_KEY + projectId) === '1'); }
+    function addDirTitle(projectId) {
+        return addTop(projectId) ? 'New items go to the TOP of their list (tap to add them at the bottom instead)'
+                                 : 'New items go to the BOTTOM of their list (tap to add them at the top instead)';
+    }
+
     function showChecks() { return !!(window.PicassoViewState && window.PicassoViewState.get(CHECKS_KEY) === '1'); }
     function paintChecksButton() {
         var b = $('btnItemsChecks');
@@ -322,6 +333,9 @@
                     // Story 7033: Resequence the project's top-level items, as Daily Work does (Story 7006)
                     (mine.filter(isTop).length > 1 ? '<button type="button" class="sl-iconbtn" data-reseq-in="' + p.id + '" title="Resequence the items: not done first, done last" aria-label="Resequence the items of ' +
                         esc(p.name) + '" data-testid="items-band-reseq">' + RESEQ_ICON + '</button>' : '') +
+                    // Story 7041: where new items and sub-items of this project go, top or bottom (Daily Work's arrow)
+                    '<button type="button" class="sl-iconbtn sl-add-dir' + (addTop(p.id) ? ' top' : '') + '" data-add-dir="' + p.id + '" title="' + addDirTitle(p.id) +
+                        '" aria-label="' + addDirTitle(p.id) + '" data-testid="items-band-add-dir">' + (addTop(p.id) ? '&#8593;' : '&#8595;') + '</button>' +
                     '<button type="button" class="sl-btn small" data-add-in="' + p.id + '" data-testid="items-band-add">+ Item</button></div>' +
                 '<div class="sl-band-body">' + (rows.length ? rows.join('') : '<div class="sl-empty" style="padding:14px">Nothing here' +
                     (mine.length ? ' matches the filter.' : ' yet.') + '</div>') + '</div></div>';
@@ -430,6 +444,13 @@
         each('[data-tick-all-in]', function (b) { b.addEventListener('click', function (e) {
             e.stopPropagation();                                                   // the band head folds on a click
             SL.guard(b, function () { return tickMany('project', +b.getAttribute('data-tick-all-in')); });
+        }); });
+        each('[data-add-dir]', function (b) { b.addEventListener('click', function (e) {     // Story 7041
+            e.stopPropagation();                                                   // the band head folds on a click
+            var pid = +b.getAttribute('data-add-dir');
+            if (window.PicassoViewState) window.PicassoViewState.set(ADD_TOP_KEY + pid, addTop(pid) ? '0' : '1');
+            draw();
+            SL.status(addTop(pid) ? 'New items in this project go to the top of their list.' : 'New items in this project go to the bottom of their list.');
         }); });
         each('[data-reseq-in]', function (b) { b.addEventListener('click', function (e) {
             e.stopPropagation();                                                   // the band head folds on a click
@@ -627,6 +648,7 @@
         } else {
             var projectId = mEditParentId ? mEditProjectId : (+$('iProject').value || mEditProjectId);
             if (mEditParentId) body.parentItemId = mEditParentId;
+            if (addTop(projectId)) body.atTop = true;                       // Story 7041: the band's arrow
             r = await SL.post('/api/solutions/projects/' + projectId + '/items', body);
         }
         if (!r || !r.ok) { SL.warn('itemWarn', SL.failText(r, 'The item could not be saved.')); return; }
@@ -929,6 +951,9 @@
             $('btnItemsExpand').addEventListener('click', function () { setAll(false); });
             $('btnItemsChecks').addEventListener('click', toggleChecks);
             paintChecksButton();
+            if (window.PicassoViewState) window.PicassoViewState.sync(ADD_TOP_KEY).then(function (changed) {   // Story 7041
+                if (changed && currentView() === 'tree' && !$('pane-items').hidden && mItems.length) draw();
+            });
             if (window.PicassoViewState) window.PicassoViewState.sync(CHECKS_KEY).then(function (changed) {
                 paintChecksButton();
                 if (changed && currentView() === 'tree' && !$('pane-items').hidden && mItems.length) draw();

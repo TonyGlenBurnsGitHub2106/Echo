@@ -176,6 +176,28 @@ class SolutionItemControllerSpec extends SolutionWebSupport {
         r.andExpect(status().isOk()).andExpect(jsonPath('$.id').value(101))
     }
 
+    // Story 7041: the band's add-direction arrow
+    @Unroll
+    def "create should pass atTop #expectedAtTop into the draft when the body says #scenario"() {
+
+        given:
+        Map<String, Object> body = [title: 'New one'] + extra
+
+        when:
+        ResultActions r = mvc.perform(json(asAgent(post('/api/solutions/projects/10/items')), body))
+
+        then:
+        1 * items.save({ ItemDraft d -> d.atTop() == expectedAtTop && d.title() == 'New one' }, 'rex') >> 102
+        1 * items.find(102) >> item(id: 102, statusCode: 'todo')
+        r.andExpect(status().isOk())
+
+        where:
+        scenario                 | extra            || expectedAtTop
+        "atTop true"             | [atTop: true]    || true
+        "atTop false"            | [atTop: false]   || false
+        "nothing about atTop"    | [:]              || false
+    }
+
     @Unroll
     def "create should answer #expectedStatus when #scenario"() {
 
