@@ -192,6 +192,9 @@
                     '<span class="sl-muted">' + open + ' open of ' + mine.length + '</span>' + Page.copyButton(p) +
                     (mine.length ? '<button type="button" class="sl-iconbtn" data-tick-all-in="' + p.id + '" title="Check or uncheck every item in this project" aria-label="Check or uncheck every item in ' +
                         esc(p.name) + '" data-testid="items-band-tick-all">&#10003;&#10003;</button>' : '') +
+                    // Story 7033: Resequence the project's top-level items, as Daily Work does (Story 7006)
+                    (mine.filter(isTop).length > 1 ? '<button type="button" class="sl-iconbtn" data-reseq-in="' + p.id + '" title="Resequence the items: not done first, done last" aria-label="Resequence the items of ' +
+                        esc(p.name) + '" data-testid="items-band-reseq">' + RESEQ_ICON + '</button>' : '') +
                     '<button type="button" class="sl-btn small" data-add-in="' + p.id + '" data-testid="items-band-add">+ Item</button></div>' +
                 '<div class="sl-band-body">' + (rows.length ? rows.join('') : '<div class="sl-empty" style="padding:14px">Nothing here' +
                     (mine.length ? ' matches the filter.' : ' yet.') + '</div>') + '</div></div>';
@@ -239,6 +242,9 @@
                 '<button type="button" class="sl-iconbtn" title="Add a sub-item" data-sub-of="' + i.id + '" data-testid="items-sub-btn">+</button>' +
                 (childCount ? '<button type="button" class="sl-iconbtn" title="Check or uncheck every sub-item" aria-label="Check or uncheck every sub-item of ' + esc(i.title) +
                     '" data-tick-subs="' + i.id + '" data-testid="items-sub-tick-all">&#10003;&#10003;</button>' : '') +
+                // Story 7033: put the not-done sub-items first and the done ones last, each keeping its own order
+                (childCount > 1 ? '<button type="button" class="sl-iconbtn" title="Resequence: not done first, done last" aria-label="Resequence the sub-items of ' + esc(i.title) +
+                    '" data-reseq-of="' + i.id + '" data-testid="items-sub-reseq">' + RESEQ_ICON + '</button>' : '') +
                 '<button type="button" class="sl-iconbtn" title="View" aria-label="View ' + esc(i.title) + '" data-view="' + i.id + '" data-testid="items-view-btn">&#128065;</button>' +
                 '<button type="button" class="sl-iconbtn" title="Edit" data-edit="' + i.id + '" data-testid="items-edit-btn">&#9998;</button>' +
                 '<button type="button" class="sl-iconbtn" title="Copy the title" aria-label="Copy the title ' + esc(i.title) + '" data-copy-item="' + i.id + '" data-testid="items-copy-btn">&#10697;</button>' +
@@ -293,6 +299,11 @@
             e.stopPropagation();                                                   // the band head folds on a click
             SL.guard(b, function () { return tickMany('project', +b.getAttribute('data-tick-all-in')); });
         }); });
+        each('[data-reseq-in]', function (b) { b.addEventListener('click', function (e) {
+            e.stopPropagation();                                                   // the band head folds on a click
+            SL.guard(b, function () { return resequence('project', +b.getAttribute('data-reseq-in')); });
+        }); });
+        each('[data-reseq-of]', function (b) { b.addEventListener('click', function () { SL.guard(b, function () { return resequence('item', +b.getAttribute('data-reseq-of')); }); }); });
         each('[data-tick-subs]', function (b) { b.addEventListener('click', function () { SL.guard(b, function () { return tickMany('item', +b.getAttribute('data-tick-subs')); }); }); });
         each('[data-check]', function (b) { b.addEventListener('click', function () { SL.guard(b, function () { return tapCheck(+b.getAttribute('data-check-item'), b.getAttribute('data-check')); }); }); });
         each('[data-status-of]', function (b) { b.addEventListener('click', function () { openStatus(+b.getAttribute('data-status-of')); }); });
@@ -590,6 +601,39 @@
         if (scope === 'item') Page.fold().set('item:' + id, false);                // show what changed
         else Page.fold().set('band:' + id, false);
         // Story 5653: the item (or the project's band) tapped stays where it is on screen
+        await keepSpot(scope === 'item' ? id : '[data-band="' + id + '"]', refresh, scope === 'item');
+    }
+
+    // ---- Story 7033: Resequence ---------------------------------------------------------------
+    // Tony (2026-12-09): "Echo needs the feature, the icon that lets you resequence not done subitems to come before
+    // done ones, but otherwise retain list order. It needs the same option for items themselves. Note: see the icon
+    // used and how it is implemented in daily work." Daily Work's Resequence (Story 7006): one level only (an item's
+    // own sub-items, or a project's top-level items), not done first, closed (done, skipped) last, each group in its
+    // own order, confirmed first. The icon is Daily Work's: an open circle over a green tick, never an arrow.
+    var RESEQ_ICON = '<span class="sl-reseq-ico" aria-hidden="true"><span>&#9675;</span><span>&#10003;</span></span>';
+    function isTop(i) { return !i.parentItemId; }
+    /** The siblings in their order, not done first, closed last (each group stable). */
+    function resequenceOrder(kids) {
+        return kids.filter(function (k) { return !k.closed; }).concat(kids.filter(function (k) { return k.closed; }));
+    }
+    function siblingsOf(scope, id) {
+        var kids = mItems.filter(function (i) { return scope === 'item' ? i.parentItemId === id : (i.projectId === id && isTop(i)); });
+        return kids.sort(function (a, b) { return (a.sortOrder - b.sortOrder) || (a.id - b.id); });
+    }
+    async function resequence(scope, id) {
+        var kids = siblingsOf(scope, id), order = resequenceOrder(kids);
+        var owner = scope === 'item' ? byId(id) : Page.projects.filter(function (p) { return p.id === id; })[0];
+        var what = scope === 'item' ? 'sub-items of "' + (owner ? owner.title : 'this item') + '"' : 'items of ' + (owner ? '"' + owner.name + '"' : 'this project');
+        var same = order.every(function (k, n) { return k.id === kids[n].id; });
+        if (same) { await window.Picasso.message('The ' + what + ' are already in that order: not done first, done last.'); return; }
+        var open = order.filter(function (k) { return !k.closed; }).length;
+        var ok = await window.Picasso.yesNo('Resequence the ' + what + '?\n\nThe ' + open + ' not done go on top and the ' + (order.length - open) +
+            ' done or skipped go to the bottom. Each group keeps its own order.', { title: 'Resequence' });
+        if (!ok) return;
+        var r = await SL.post(scope === 'item' ? '/api/solutions/items/' + id + '/resequence' : '/api/solutions/projects/' + id + '/items/resequence', {});
+        if (!r || !r.ok) { SL.toast(SL.failText(r, 'The new order was not saved.')); return; }
+        if (scope === 'item') Page.fold().set('item:' + id, false);                // show the new order
+        else Page.fold().set('band:' + id, false);
         await keepSpot(scope === 'item' ? id : '[data-band="' + id + '"]', refresh, scope === 'item');
     }
 

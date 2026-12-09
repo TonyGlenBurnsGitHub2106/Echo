@@ -47,6 +47,13 @@ public class JdbcSolutionItemRepository implements SolutionItemRepository {
             id, newProjectId == null ? 0 : newProjectId, newParentItemId == null ? 0 : newParentItemId, newSortOrder, modifiedBy);
     }
 
+    /** Story 7033 (Echo): stp_SolutionProjectItem_Resequence. */
+    @Override
+    public int resequence(int projectId, Integer parentItemId, String modifiedBy) {
+        return db.number("EXEC dbo.stp_SolutionProjectItem_Resequence ?, ?, ?", "ItemsMoved",
+            projectId, parentItemId == null ? 0 : parentItemId, modifiedBy);
+    }
+
     /** Story 5653 (2026-11-09): stp_SolutionProjectItem_RollUpParents, the ids comma separated. */
     @Override
     public int rollUpParents(List<Integer> itemIds, String modifiedBy) {

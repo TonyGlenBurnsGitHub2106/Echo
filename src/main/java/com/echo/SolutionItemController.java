@@ -19,6 +19,8 @@ import java.util.Map;
  *   POST   /api/solutions/items/{itemId}/status          {statusCode}
  *   POST   /api/solutions/items/{itemId}/check           {check, result} -- Story 5653: Reviewed / QA / Automated
  *   POST   /api/solutions/items/{itemId}/move            {projectId, parentItemId, sortOrder}
+ *   POST   /api/solutions/items/{itemId}/resequence      Story 7033: its sub-items, not done first, closed last
+ *   POST   /api/solutions/projects/{projectId}/items/resequence   Story 7033: the project's top-level items, the same
  *   GET    /api/solutions/items/{itemId}/locate          which solution and project it lives in
  *   DELETE /api/solutions/items/{itemId}                 (a person only; takes the whole subtree)
  */
@@ -90,6 +92,17 @@ public class SolutionItemController extends SolutionControllerSupport {
     public ResponseEntity<?> move(HttpServletRequest req, @PathVariable int itemId, @RequestBody MoveRequest body) {
         if (body == null) throw new IllegalArgumentException("A destination is required.");
         return ResponseEntity.ok(service.move(caller(req), itemId, body.projectId(), body.parentItemId(), orZero(body.sortOrder())));
+    }
+
+    /** Story 7033 (Echo): not done first, closed last, each group in its own order. {itemsMoved: n}. */
+    @PostMapping("/items/{itemId:\\d+}/resequence")
+    public ResponseEntity<?> resequenceSubItems(HttpServletRequest req, @PathVariable int itemId) {
+        return ResponseEntity.ok(ok("itemsMoved", service.resequence(caller(req), 0, itemId)));
+    }
+
+    @PostMapping("/projects/{projectId:\\d+}/items/resequence")
+    public ResponseEntity<?> resequenceItems(HttpServletRequest req, @PathVariable int projectId) {
+        return ResponseEntity.ok(ok("itemsMoved", service.resequence(caller(req), projectId, null)));
     }
 
     @DeleteMapping("/items/{itemId:\\d+}")

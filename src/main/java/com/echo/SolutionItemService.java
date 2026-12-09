@@ -148,6 +148,21 @@ public class SolutionItemService {
         return moved;
     }
 
+    /**
+     * Story 7033 (Echo): Resequence, as Daily Work has it (Story 7006). Tony (2026-12-09): "resequence not done subitems
+     * to come before done ones, but otherwise retain list order. It needs the same option for items themselves."
+     * With an item: its sub-items. Without one: the project's top-level items. Statuses do not change, so nothing
+     * rolls up. @return how many items changed place (0 = already in that order)
+     */
+    public int resequence(SolutionCaller caller, int projectId, Integer parentItemId) {
+        if (parentItemId != null && parentItemId > 0) {
+            Item parent = get(caller, parentItemId);
+            return items.resequence(parent.projectId(), parent.id(), caller.memberCode());
+        }
+        Project p = solutions.project(caller, projectId);
+        return items.resequence(p.id(), null, caller.memberCode());
+    }
+
     /** @return how many items were removed, the item's whole subtree included */
     public int delete(SolutionCaller caller, int itemId) {
         Item current = get(caller, itemId);

@@ -527,6 +527,13 @@ the item follows. You can still set its status by hand from the colored status b
 until one of its sub-items changes. The rule covers changes made many at once and changes made by an AI
 agent too.
 
+**Resequence: not done first, done last** (since 12/09/2026, Story 7033, the same as Daily Work's). On the
+Items tab, an item with two or more sub-items has a button with a small circle over a green tick. Tap it and
+Echo puts the sub-items that are not done on top and the done (and skipped) ones at the bottom. Each group
+keeps the order it had, and sub-items further down keep theirs. The same button on a project's band does it
+for the project's top-level items, each taking its sub-items along. It asks first and says how many go each
+way. No status changes. If they are already in that order, it says so and changes nothing.
+
 **How old "Where things stand" is.** Under the summary on the Overview, Echo says when it was last
 written ("Written 46 days ago, 09/17/2026"). At two weeks or more it turns amber with an **Update it**
 button. It counts from when the words were written, not from when the solution was last saved. A

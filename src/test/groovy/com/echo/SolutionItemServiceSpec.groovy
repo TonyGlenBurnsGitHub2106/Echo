@@ -655,6 +655,53 @@ class SolutionItemServiceSpec extends EchoSpockBaseSpec {
         thrown(SolutionNotFoundException)
     }
 
+    // ---- resequence (Story 7033) ----------------------------------------------------------
+
+    def "resequence should put an item's own sub-items in order, in the item's project"() {
+
+        given:
+        items.find(100) >> item(id: 100, projectId: 11, solutionId: 1)
+
+        when:
+        int moved = service.resequence(PERSON, 0, 100)
+
+        then:
+        1 * items.resequence(11, 100, 'tony') >> 3
+        moved == 3
+        0 * items.rollUpParents(*_)
+    }
+
+    def "resequence should put a project's top-level items in order when no item is named"() {
+
+        when:
+        int moved = service.resequence(PERSON, 10, null)
+
+        then:
+        1 * items.resequence(10, null, 'tony') >> 0
+        moved == 0
+    }
+
+    @Unroll
+    def "resequence should answer not found and change nothing when #scenario"() {
+
+        given:
+        SolutionCaller who = caller(callerName)
+        items.find(100) >> item(id: 100, solutionId: 1)
+
+        when:
+        service.resequence(who, projectId, itemId)
+
+        then:
+        thrown(SolutionNotFoundException)
+        0 * items.resequence(*_)
+
+        where:
+        scenario                                          | callerName | projectId | itemId
+        "the project does not exist"                      | "person"   | 99        | null
+        "the agent names a project it was not given"      | "agent"    | 20        | null
+        "the item does not exist"                         | "person"   | 0         | 555
+    }
+
     // ---- delete -------------------------------------------------------------------------
 
     @Unroll

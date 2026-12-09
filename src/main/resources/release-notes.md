@@ -6,6 +6,10 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.44.0 (2026-12-09)
+- Solutions: Resequence, as Daily Work has it. On the Items tab, the button with a small circle over a green tick puts the sub-items that are not done first and the done or skipped ones last, each group keeping its order. It is on every item with two or more sub-items, and on each project's band for its top-level items. It asks first.
+- For AI agents: two new calls do the same, items/{id}/resequence and projects/{id}/items/resequence. Fetch the spec again and read the Added note.
+
 ## 1.43.1 (2026-12-09)
 - Agent skills: the installer saves a copy of your agent's instructions before it rewrites them, and no longer adds a second skill list when the old one is missing its end line (it leaves the file alone and says what to fix).
 - Agent skills: leonardo-inbox now says the inbox is for getting information from Felix, with only short questions and acknowledgements going out.

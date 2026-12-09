@@ -363,6 +363,36 @@ class SolutionItemControllerSpec extends SolutionWebSupport {
         "the agent moves another solution's item"            | "agent" | "/api/solutions/items/200/move"  | "{}"               || 404
     }
 
+    def "resequence should answer the count moved, for an item's sub-items and for a project's items"() {
+
+        when:
+        ResultActions a = mvc.perform(json(asUser(post('/api/solutions/items/100/resequence')), [:]))
+        ResultActions b = mvc.perform(json(asAgent(post('/api/solutions/projects/10/items/resequence')), [:]))
+
+        then:
+        1 * items.resequence(10, 100, 'tony') >> 2
+        1 * items.resequence(10, null, 'rex') >> 0
+        a.andExpect(status().isOk()).andExpect(jsonPath('$.itemsMoved').value(2))
+        b.andExpect(status().isOk()).andExpect(jsonPath('$.itemsMoved').value(0))
+    }
+
+    @Unroll
+    def "resequence should answer 404 and change nothing when #scenario"() {
+
+        when:
+        ResultActions r = mvc.perform(json(by(who, post(path)), "{}"))
+
+        then:
+        r.andExpect(status().isNotFound())
+        0 * items.resequence(*_)
+
+        where:
+        scenario                                         | who     | path
+        "the agent resequences another solution's item"  | "agent" | "/api/solutions/items/200/resequence"
+        "the agent names a project it was not given"     | "agent" | "/api/solutions/projects/20/items/resequence"
+        "the project does not exist"                     | "user"  | "/api/solutions/projects/99/items/resequence"
+    }
+
     def "move should name the rule when the target project is in another solution"() {
 
         expect:

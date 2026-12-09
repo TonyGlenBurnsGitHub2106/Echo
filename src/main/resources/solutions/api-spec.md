@@ -90,6 +90,11 @@ working session; it is always current.
 > `notes` (on `POST /api/solutions/{id}/files` and `PUT /api/solutions/files/{fileId}`) no longer stop at
 > 1,000 characters.
 
+> **Added 2026-12-09 -- Resequence.** `POST /api/solutions/items/{itemId}/resequence` puts an item's sub-items
+> in order with the ones not done first and the closed ones (done, skipped) last, each group keeping its own
+> order. `POST /api/solutions/projects/{projectId}/items/resequence` does the same for a project's top-level
+> items. Statuses never change. Both answer `{"ok": true, "itemsMoved": n}`.
+
 ## 1. Connecting
 
 - Base URL: `{{BASE_URL}}`
@@ -273,6 +278,8 @@ status other than `todo` (see *Items*).
 | `POST /api/solutions/items/{itemId}/status` | `{statusCode}` -- the cheap way to change only the status. 400 "A status code is required." when it is missing or blank. Answers the item. |
 | `POST /api/solutions/items/{itemId}/check` | `{check, result}` -- set ONE of the item's three check boxes and nothing else. `check` is `reviewed`, `qa` or `automated` (any case); missing or blank is 400 "A check is required.", anything else 400 "check must be reviewed, qa or automated.". `result` for `reviewed` and `qa` is `pass` or `fail`; for `automated` it is `done` or `wontdo` (won't do: dealt with, it will not be automated); `""`, null or absent empties the box (not done). A result that does not fit the check is 400 ("The qa check takes pass or fail, or nothing for not done."). The status is not touched, no ancestor moves, no log entry is written; `modifiedDate` / `modifiedBy` are stamped. 404 "Item not found." Answers the item. |
 | `POST /api/solutions/items/{itemId}/move` | `{projectId, parentItemId, sortOrder}`. `projectId` 0 or absent means "same project"; `parentItemId` 0 or absent means "top level" -- so to reorder a sub-item among its siblings, send its `parentItemId` again or it goes to the top; `sortOrder` 0, absent, or past the end means "last". The item's whole sub-tree goes with it, and the siblings it lands among are renumbered 1, 2, 3 ... with it in its place. Answers the moved item. |
+| `POST /api/solutions/items/{itemId}/resequence` | No body. Puts the item's DIRECT sub-items in order: the ones not done first, then the closed ones (done, skipped, any closed status), each group keeping the order it had. Deeper levels keep their order. Statuses are not touched, nothing rolls up, no log entry is written; the items that change place get `sortOrder` 1, 2, 3 ... and `modifiedDate` / `modifiedBy`. Answers `{"ok": true, "itemsMoved": n}` -- 0 when they were already in that order (or it has no sub-items). 404 "Item not found." |
+| `POST /api/solutions/projects/{projectId}/items/resequence` | No body. The same for the project's TOP-LEVEL items (each keeps its sub-items under it). 404 "Project not found." Answers `{"ok": true, "itemsMoved": n}`. |
 
 Item fields (the list and the single item alike): `{id, projectId, solutionId, projectName, parentItemId,
 title, detail, detailPreview, hasDetail, statusCode, statusName, closed, colorHex, assigneeCode,
@@ -1295,6 +1302,8 @@ curl $H -X PUT    $B/api/solutions/items/42              -H "Content-Type: appli
 curl $H -X POST   $B/api/solutions/items/42/status       -H "Content-Type: application/json" -d '{"statusCode":"blocked"}'
 curl $H -X POST   $B/api/solutions/items/42/check        -H "Content-Type: application/json" -d '{"check":"qa","result":"pass"}'
 curl $H -X POST   $B/api/solutions/items/43/move         -H "Content-Type: application/json" -d '{"parentItemId":0,"sortOrder":1}'
+curl $H -X POST   $B/api/solutions/items/43/resequence
+curl $H -X POST   $B/api/solutions/projects/7/items/resequence
 curl $H -X DELETE $B/api/solutions/items/42
 
 # ---- log
