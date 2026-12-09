@@ -34,6 +34,9 @@
         .st-update-state { margin: 0 0 10px; }
         .st-update-state.ok { color: #1E7B34; }
         .st-update-state.bad { color: #C00000; }
+        .st-local-changes { margin: 0 0 10px; padding: 8px 10px; border: 1px solid #F59E0B; border-left-width: 4px; border-radius: 6px;
+                            background: #FFFBEB; color: #78350F; font-size: 13.5px; }
+        .st-local-changes ul { margin: 6px 0 0 18px; padding: 0; font-family: Consolas, Menlo, monospace; font-size: 12.5px; }
         /* Story 7012: Start with Windows */
         .st-check { display: flex; align-items: flex-start; gap: 8px; font-size: 11pt; cursor: pointer; margin: 0 0 10px; }
         .st-check input { width: 18px; height: 18px; margin: 2px 0 0; flex: none; }
@@ -92,6 +95,8 @@
                         Nothing is compiled on this computer. The Update Echo window shows the status, the log and the Update now button.
                         It is also on the main menu: Echo, Update Echo.</p>
                     <div class="st-update-state" id="updState" data-testid="settings-update-state">Loading&hellip;</div>
+                    <!-- Story 7044: files in the Echo folder that differ from the release, seen before anyone presses Update -->
+                    <div class="st-local-changes" id="updLocal" hidden data-testid="settings-local-changes"></div>
                     <button type="button" class="sl-btn primary" id="btnUpdate" data-testid="settings-update">Update Echo</button>
                 </div>
             </div>
@@ -316,6 +321,19 @@
     var FINAL_STATES = { done: 1, failed: 1, uptodate: 1 };
     $('btnUpdate').addEventListener('click', function () { window.EchoUpdate.open(); });
 
+    // Story 7044 (Rex's proposal 2, Tony's go): a warning when the Echo folder holds changes of its own.
+    async function loadLocalChanges() {
+        var r = await window.LWAuth.apiGet('/api/system/local-changes');
+        var box = $('updLocal');
+        if (!r || !r.ok || !r.data || !r.data.available || r.data.clean) { box.hidden = true; box.innerHTML = ''; return; }
+        var files = r.data.files || [];
+        function e(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+        box.innerHTML = '<strong>The Echo folder has local changes.</strong> ' + e(r.data.message) +
+            '<ul>' + files.slice(0, 30).map(function (f) { return '<li>' + e(f.code) + ' ' + e(f.path) + '</li>'; }).join('') +
+            (files.length > 30 ? '<li>and ' + (files.length - 30) + ' more</li>' : '') + '</ul>';
+        box.hidden = false;
+    }
+
     // ---- page themes (Story 6946) -----------------------------------------------------------------
     $('btnThemes').addEventListener('click', function () { if (window.PicassoPageThemes) window.PicassoPageThemes.openManager({}); });
     $('btnThemesReset').addEventListener('click', function () { if (window.PicassoPageThemes) window.PicassoPageThemes.resetAll(); });
@@ -331,6 +349,7 @@
         applyFolds();
         if (VS) { try { await VS.sync(PREFIX); } catch (e) { /* the cache holds */ } applyFolds(); }
         loadAbout();
+        loadLocalChanges();                                         // Story 7044
         loadDwFolder();   // Story 6949
         loadAutostart();  // Story 7012
         window.EchoUpdate.loadStatus();

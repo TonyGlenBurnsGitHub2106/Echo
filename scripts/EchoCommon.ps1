@@ -822,8 +822,95 @@ function Move-EchoCloneToCommit([string]$Root, [string]$Commit) {
     if ($LASTEXITCODE -eq 0) { Write-Host '  this folder already has the scripts of that release'; return $false }
     $out = & cmd /c "git -C `"$Root`" merge --ff-only $Commit 2>&1"
     $out | ForEach-Object { Write-Host "  $_" }
-    if ($LASTEXITCODE -ne 0) { throw 'git could not fast-forward to the release. Nothing was changed; sort out the local changes first.' }
+    if ($LASTEXITCODE -eq 0) { return $true }
+
+    # Story 7044 (Rex's proposal 1, Tony's go 2026-12-09): never a dead end on local changes. On 12-09 two files Rex
+    # had edited in the Echo folder stopped Update Echo with "sort out the local changes first". Now:
+    #   - commits made in this folder (not on GitHub): a stash cannot carry those, so stop, and say which ones;
+    #   - otherwise every changed or new file is set aside in a NAMED git stash (nothing deleted), and the update
+    #     goes on. Either way Tony gets a notification in Echo's Reading Nook saying exactly what happened.
+    $ahead = @(& cmd /c "git -C `"$Root`" log --oneline $Commit..HEAD 2>&1" | Where-Object { $_ })
+    if ($LASTEXITCODE -eq 0 -and $ahead.Count -gt 0) {
+        Write-EchoNotification $Root 'Update Echo stopped: the Echo folder has commits of its own' (
+            "Update Echo could not move this Echo folder to the new release, because the folder holds commits that are not on GitHub. " +
+            "A stash cannot carry commits, so nothing was changed and Echo is still running the version it had.`n`n" +
+            "## The commits`n`n" + (($ahead | ForEach-Object { "- $_" }) -join "`n") + "`n`n" +
+            "## What to do`n`nAsk your agent to look at these commits in the Echo folder (``git log``) and decide whether they should go to Felix through the inbox. " +
+            "Then the folder can be put back on the release with ``git reset --hard origin/main`` (only after the commits are kept somewhere), and Update Echo will work again.")
+        throw "The Echo folder has $($ahead.Count) commit(s) of its own, so it cannot move to the release. Nothing was changed. A notification in Echo's Reading Nook lists them."
+    }
+    $status = @(& cmd /c "git -C `"$Root`" status --porcelain 2>&1" | Where-Object { $_ })
+    if ($status.Count -eq 0) {
+        Write-EchoNotification $Root 'Update Echo stopped: git could not move to the release' (
+            "Update Echo could not move this Echo folder to the new release, and the folder has no local changes to set aside. Nothing was changed.`n`n" +
+            "## What git said`n`n``````text`n" + ($out -join "`n") + "`n```````n")
+        throw 'git could not fast-forward to the release, and there were no local changes to set aside. Nothing was changed. See the notification in the Reading Nook.'
+    }
+    $stamp = Get-Date -Format 'yyyy-MM-dd HH:mm'
+    $label = "Echo update $stamp`: local changes set aside"
+    Write-Host "  the Echo folder has $($status.Count) local change(s): setting them aside in a git stash ($label)" -ForegroundColor Yellow
+    $stashOut = & cmd /c "git -C `"$Root`" stash push --include-untracked -m `"$label`" 2>&1"
+    $stashOut | ForEach-Object { Write-Host "  $_" }
+    if ($LASTEXITCODE -ne 0) {
+        Write-EchoNotification $Root 'Update Echo stopped: local changes could not be set aside' (
+            "The Echo folder has local changes, and git could not set them aside, so nothing was changed.`n`n## The files`n`n" +
+            (($status | ForEach-Object { "- ``$_``" }) -join "`n") + "`n`n## What git said`n`n``````text`n" + ($stashOut -join "`n") + "`n```````n")
+        throw 'The Echo folder has local changes and git could not set them aside. Nothing was changed. See the notification in the Reading Nook.'
+    }
+    $stat = @(& cmd /c "git -C `"$Root`" stash show --include-untracked --stat stash@{0} 2>&1")
+    $out = & cmd /c "git -C `"$Root`" merge --ff-only $Commit 2>&1"
+    $out | ForEach-Object { Write-Host "  $_" }
+    $moved = ($LASTEXITCODE -eq 0)
+    $body = "Update Echo found files in the Echo folder that differ from the release. So the update would not stop, it set them aside in a git stash named **$label**. Nothing was deleted: every change is kept in that stash.`n`n" +
+            "## The files set aside`n`n" + (($status | ForEach-Object { "- ``$_``" }) -join "`n") + "`n`n" +
+            "(``M`` = changed, ``??`` = a new file git did not track, ``D`` = deleted, ``A`` = added.)`n`n" +
+            "## What changed in them`n`n``````text`n" + ($stat -join "`n") + "`n```````n`n" +
+            "## Getting them back`n`nIn the Echo folder: ``git stash list`` shows the stash, ``git stash show -p stash@{0}`` shows every line, and ``git stash apply stash@{0}`` puts the files back (after the update, which may conflict where the release changed the same lines). " +
+            "If the changes were suggestions for Echo itself, send them to Felix through the inbox instead, and the stash can stay as a record.`n`n" +
+            "Files under config\, EchoFiles\, logs\ and backups\ are never touched: git ignores them."
+    if (-not $moved) {
+        Write-EchoNotification $Root 'Update Echo stopped after setting local changes aside' ($body + "`n`n## But the update still could not go on`n`n``````text`n" + ($out -join "`n") + "`n```````n")
+        throw 'The local changes were set aside, but git still could not move to the release. Nothing else was changed. See the notification in the Reading Nook.'
+    }
+    Write-EchoNotification $Root 'Update Echo set local changes aside' $body
     return $true
+}
+
+# ==== The Reading Nook (Story 7043) ===================================================================================
+# Echo's Reading Nook is files in folders under <echo.files.path>\reading-nook (inbox, notifications, archive). A file in
+# notifications is an unread notification. Scripts that run while Echo is stopped (Update Echo) write one here directly,
+# the same shape as ReadingNookService.write: "# Title", a From line, the body; UTF-8 with no byte-order mark.
+function Get-EchoFilesFolder([string]$Root) {
+    $path = 'EchoFiles'
+    $local = Join-Path $Root 'config\application-local.properties'
+    if (Test-Path $local) {
+        foreach ($line in [IO.File]::ReadAllLines($local)) {
+            if ($line -match '^\s*echo\.files\.path\s*=\s*(.+?)\s*$') { $path = $Matches[1] }
+        }
+    }
+    $path = $path.Replace('\\', '\')
+    if ([IO.Path]::IsPathRooted($path)) { return $path }
+    return (Join-Path $Root $path)
+}
+
+function Write-EchoNotification([string]$Root, [string]$Title, [string]$Body) {
+    try {
+        $dir = Join-Path (Get-EchoFilesFolder $Root) 'reading-nook\notifications'
+        if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
+        $now  = Get-Date
+        $slug = ($Title.ToLowerInvariant() -replace '[^a-z0-9]+', '-').Trim('-')
+        if ($slug.Length -gt 50) { $slug = $slug.Substring(0, 50).TrimEnd('-') }
+        if (-not $slug) { $slug = 'note' }
+        $name = $now.ToString('yyyy-MM-dd-HHmmss') + '-' + $slug + '.md'
+        $file = Join-Path $dir $name
+        $n = 2
+        while (Test-Path $file) { $file = Join-Path $dir ($name -replace '\.md$', " ($n).md"); $n++ }
+        $text = "# $Title`n*From Update Echo - $($now.ToString('yyyy-MM-dd HH:mm'))*`n`n$Body`n"
+        [IO.File]::WriteAllText($file, $text, (New-Object System.Text.UTF8Encoding($false)))
+        Write-Host "  left a notification in Echo's Reading Nook: $Title"
+    } catch {
+        Write-Host "  could not leave a notification in the Reading Nook: $($_.Exception.Message)" -ForegroundColor Yellow
+    }
 }
 
 # Publishing computer only: the private signing key, opened with this Windows user's DPAPI.

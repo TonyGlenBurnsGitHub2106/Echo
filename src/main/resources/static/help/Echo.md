@@ -1013,6 +1013,27 @@ Since 12/08/2026 (Echo 1.35.0, Story 7015), every update tells you what it broug
   for a moment once it has copied. They are on the Release Notes page and in What's new, and never printed.
 - A new Echo, just installed, starts with nothing new to tell you.
 
+### The Reading Nook: Inbox, Notifications and Archive
+
+Since 12/09/2026 (Echo 1.48.0, Story 7043), Echo has a Reading Nook, like Leonardo's, with three nooks.
+
+- **Where:** the main menu's **Reading Nook** section (Inbox, Notifications, Archive), and the **Notifications**
+  tile on Quick Launch (added once by the update; remove it and it stays removed). The number beside
+  Notifications, amber, is how many you have not read yet. The tile shows it too.
+- **Notifications** are things Echo tells you, such as an update that set files aside or failed. A notification
+  stays unread while it sits in Notifications. Tap it to read it, then **Done, to Archive**. **Mark all read**
+  moves them all to Archive at once, after asking.
+- **Inbox** is for notes and files you want to read later. **+ Note** writes a note (with bold, lists and links,
+  as in Daily Work) into the nook you are on. **Add files** puts files there.
+- **Archive** keeps what you have read. **Back to Inbox** returns one.
+- Each file has **View** (a sepia page; a Markdown note shows formatted), **To ...** buttons to move it to another
+  nook, and **Delete**, which asks first and moves it to the nook's trash folder, never off the disk. In View,
+  **Reader** opens it in the Echo Reader and **Download** saves it. A file that is not text downloads when you
+  tap it. **Print** makes a list of the nook you are on.
+- The nook you were on is remembered.
+- **Where the files are:** in the Echo folder, under `EchoFiles\reading-nook\` (inbox, notifications, archive,
+  trash). Echo's backup saves the database only, so like the other files in EchoFiles they are not in it.
+
 ### Starting with Windows
 
 Since 12/08/2026 (Echo 1.36.0, Story 7012), Echo starts by itself each time you sign in to Windows, so it
@@ -1049,6 +1070,13 @@ Main menu -> Echo -> Settings:
   Every update is signed by the person who published it, and Echo checks that signature before it
   changes anything. An update that is not signed, is signed by anyone else, or is not newer than the
   Echo you have is refused, and the page says why. Nothing is changed when that happens.
+  **Changed files in the Echo folder no longer stop an update** (since 12/09/2026, Story 7044). If someone (an
+  agent, usually) edited files inside the Echo folder, Update Echo sets those changes aside in a named git stash,
+  where nothing is lost, updates anyway, and leaves a notification in the Reading Nook listing every file, what
+  changed in it, and how to get it back. Only commits made inside the folder still stop it (a stash cannot carry
+  those), and then the notification names them. Any update that fails leaves a notification saying why. The
+  Update Echo card here shows a yellow warning, listing the files, whenever the folder has such changes, so you
+  see them before you press Update.
 - **Start with Windows** (since 12/08/2026, Story 7012). Whether Echo starts when you sign in to Windows,
   and how the last start went. See *Starting with Windows*.
 - **Page themes.** Opens the Page Themes window (see *Page themes*), or resets every page to Default.

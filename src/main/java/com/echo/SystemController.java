@@ -26,6 +26,7 @@ import java.util.Map;
  *   GET /api/system/update/status how the last update went (signed in)
  *   GET /api/system/start-with-windows   Story 7012: is Echo started at sign-in, and how the last start went (signed in)
  *   PUT /api/system/start-with-windows   Story 7012: {on} switches it (signed in)
+ *   GET /api/system/local-changes        Story 7044: files in the Echo folder that differ from the release (signed in)
  *
  * /api/system/ is fenced off from every API client (ApiClientPathFence), so no agent can update Echo.
  */
@@ -37,8 +38,9 @@ public class SystemController {
     private final String filesPath;
     private final EchoUpdater updater;
     private final StartWithWindows startWithWindows;
+    private final LocalChanges localChanges;
 
-    public SystemController(DataSource ds, EchoUpdater updater, StartWithWindows startWithWindows,
+    public SystemController(DataSource ds, EchoUpdater updater, StartWithWindows startWithWindows, LocalChanges localChanges,
                             @Value("${echo.session.inactivity-minutes:0}") int idleMinutes,
                             @Value("${echo.files.path:EchoFiles}") String filesPath) {
         this.jdbc = new JdbcTemplate(ds);
@@ -46,7 +48,12 @@ public class SystemController {
         this.filesPath = filesPath;
         this.updater = updater;
         this.startWithWindows = startWithWindows;
+        this.localChanges = localChanges;
     }
+
+    // Story 7044: Settings warns when the Echo folder has local changes, before anyone presses Update.
+    @GetMapping("/api/system/local-changes")
+    public Map<String, Object> localChanges() { return localChanges.status(); }
 
     @GetMapping("/api/system/config")
     public Map<String, Object> config() { return Map.of("sessionInactivityMinutes", Math.max(0, idleMinutes)); }

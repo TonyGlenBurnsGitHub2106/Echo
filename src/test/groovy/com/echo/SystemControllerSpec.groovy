@@ -22,6 +22,26 @@ class SystemControllerSpec extends EchoWebSpec {
     @SpringBean DataSource ds = Mock()
     @SpringBean EchoUpdater updater = Mock()
     @SpringBean StartWithWindows startWithWindows = Mock()
+    @SpringBean LocalChanges localChanges = Mock()
+
+    // Story 7044: Settings warns of local changes in the Echo folder
+    def "local-changes should answer what LocalChanges found when a person asks"() {
+
+        given:
+        localChanges.status() >> [available: true, clean: false, files: [[code: 'M', path: 'scripts/Install-AgentSkills.ps1']], message: '1 file']
+
+        expect:
+        mvc.perform(asUser(get('/api/system/local-changes')))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath('$.clean').value(false))
+            .andExpect(jsonPath('$.files[0].path').value('scripts/Install-AgentSkills.ps1'))
+    }
+
+    def "local-changes should answer 401 when nobody is signed in"() {
+
+        expect:
+        mvc.perform(get('/api/system/local-changes')).andExpect(status().isUnauthorized())
+    }
 
     def "config should answer the idle minutes when nobody is signed in"() {
 

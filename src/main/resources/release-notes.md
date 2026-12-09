@@ -6,6 +6,12 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.48.0 (2026-12-09)
+- A Reading Nook, like Leonardo's, with Inbox, Notifications and Archive. The main menu has a Reading Nook section, and Notifications shows how many you have not read, on the menu and on its new Quick Launch tile.
+- Update Echo no longer stops when files in the Echo folder were changed: it sets the changes aside (nothing is lost), updates, and leaves a notification listing every file and how to get it back. A failed update leaves a notification too.
+- Settings warns, on the Update Echo card, when the Echo folder has changed files, before you press Update.
+- These protections start with the update after this one: the first update to 1.48.0 still runs the old update steps.
+
 ## 1.47.0 (2026-12-09)
 - Solutions: the arrow on each project's band decides where new items and sub-items go, the bottom of their list (pointing down, as before) or the top (pointing up), as Daily Work has it. Remembered for each project.
 - For AI agents: a new item can be put first with "atTop": true. Fetch the spec again and read the Added note.

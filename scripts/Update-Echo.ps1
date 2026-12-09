@@ -225,6 +225,12 @@ try {
         } catch { $why += " Echo could not be started again ($($_.Exception.Message)) -- run start-echo.cmd." }
     }
     Write-UpdateState 'failed' $why
+    # Story 7044: a failed update leaves a notification in Echo's Reading Nook, unless the step that failed already
+    # wrote a fuller one (Move-EchoCloneToCommit names the files or commits it found).
+    if ($why -notmatch 'Reading Nook') {
+        Write-EchoNotification $root 'Update Echo failed' ("Update Echo did not finish.`n`n## Why`n`n$why`n`n" +
+            "## Where to look`n`nThis run's log is in the Echo folder under logs\ (the newest update-*.log). Settings, Update Echo shows the end of it.")
+    }
     $exitCode = 1
 } finally {
     if ($transcribing) { Stop-Transcript | Out-Null }
