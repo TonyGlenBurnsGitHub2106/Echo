@@ -880,12 +880,15 @@ Names are unique.
 - **Edit** opens it on the Reports tab with its saved choices filled in. They are only the starting point:
   change any of them and run it. To keep the changes, tap **Save changes to** it (its name and what it is for
   are there too), or **Save New Report** for a copy under another name.
+- **Rename** (beside each report's name, since 12/09/2026, Story 7030) changes its name and what it is for, and
+  nothing else: its choices stay as they are.
 - **Delete** asks first. It deletes only the saved choices, never your stories.
 - A saved report is headed by its own name ("Weekly for Heitor"), not by the kind of report it runs
   ("A day: what I did"), wherever you run it: the Saved Reports tab, or the Reports tab while you edit it (12/08/2026).
 - **Arrange** (since 12/08/2026, Story 7023) puts the saved reports in your order: tap it, every report shrinks
   to its name with a grip, drag one by its grip to a new place (with the mouse or a finger), and tap **Done
-  arranging** or press Escape. The order is saved as you drag and kept for next time.
+  arranging** or press Escape. The order is saved as you drag and kept for next time. The button sits on the
+  far left of the Saved Reports title (since 12/09/2026, Story 7030) and shows once there are two reports.
 - Print on the Saved Reports tab prints the list of saved reports.
 
 Echo remembers the last report you chose. On the To Do tab, the header's **Print** prints the To Do list.

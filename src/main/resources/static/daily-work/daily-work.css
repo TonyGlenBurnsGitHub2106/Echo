@@ -358,6 +358,12 @@ a.dw-act { text-decoration: none; }
 .dw-sr-hint { font-size: 12.5px; color: #6B7280; }
 .dw-sr-grip { display: none; cursor: grab; color: #6B7280; font-size: 18px; line-height: 1; margin-right: 10px; touch-action: none; user-select: none; letter-spacing: -2px; padding: 4px 8px 4px 2px; }
 .dw-sr-arranging .dw-sr-grip { display: inline-block; }
+/* Story 7030: Arrange on the far left of the title; Rename beside a report's name (hidden while arranging) */
+.dw-sr-slot:empty { display: none; }
+.dw-sr-slot .dw-btn { font-size: 13px; padding: 5px 10px; font-weight: 600; }
+.dw-sr-rename { margin-left: 10px; background: none; border: 1px solid transparent; border-radius: 6px; color: #2563EB; font-size: 12.5px; cursor: pointer; padding: 3px 8px; }
+.dw-sr-rename:hover, .dw-sr-rename:focus-visible { border-color: #BFDBFE; background: #EFF6FF; }
+.dw-sr-arranging .dw-sr-rename { display: none; }
 .dw-sr-arranging .dw-sr-desc, .dw-sr-arranging .dw-sr-what, .dw-sr-arranging .dw-sr-dates, .dw-sr-arranging .dw-sr-btns, .dw-sr-arranging .dw-sr-out { display: none; }
 .dw-sr-arranging .dw-sr { padding: 8px 12px; }
 .dw-sr.dragging { opacity: .6; border-color: #2563EB; }

@@ -1058,7 +1058,7 @@
         var p = keepParams && report ? c : paramsOf(c);
         window.DWSheet.open({
             badge: 'Report',
-            title: report ? (keepParams ? 'Edit saved report' : 'Save changes to ' + report.name) : 'Save New Report',
+            title: report ? (keepParams ? 'Rename saved report' : 'Save changes to ' + report.name) : 'Save New Report',   // Story 7030
             html: '<label class="dw-nm-label" for="dwSrName">Report name</label>' +
                   '<input type="text" class="dw-nm-input" id="dwSrName" maxlength="100" data-testid="dw-saved-name" value="' + esc(report ? report.name : '') + '">' +
                   '<label class="dw-nm-label" for="dwSrDesc">What it is for</label>' +
@@ -1129,7 +1129,9 @@
         var p = savedParams(r);
         return '<div class="dw-sr" data-sr="' + r.id + '" data-testid="dw-saved-row">' +
             '<div class="dw-sr-head"><span class="dw-sr-grip" data-sr-grip title="Drag to put the report in a new place" aria-hidden="true">&#8942;&#8942;</span>' +
-                '<span class="dw-sr-name">' + esc(r.name) + '</span></div>' +
+                '<span class="dw-sr-name">' + esc(r.name) + '</span>' +
+                // Story 7030 (Tony: "make it such that I can edit the report name of a saved report")
+                '<button type="button" class="dw-sr-rename" data-sr-act="rename" data-testid="dw-saved-rename" title="Rename this report (and change what it is for)">&#9998; Rename</button></div>' +
             (r.description ? '<div class="dw-sr-desc sl-md">' + (window.DWFormat ? window.DWFormat.md(r.description) : esc(r.description)) + '</div>' : '') +
             '<div class="dw-sr-what">' + esc(describe(p)) + '</div>' +
             runDatesHtml(r, p) +
@@ -1165,11 +1167,19 @@
     // its print show it everywhere.
     var mSrArranging = false;
 
+    // Story 7030 (Tony: "put that arrange to the left of the Saved Reports title, on the far left"): the button lives in
+    // the tab's title (#dwSrArrangeSlot); only the hint stays above the list while arranging. A page without the slot
+    // keeps the button above the list.
+    function srSlot() { return document.getElementById('dwSrArrangeSlot'); }
+
     function srToolsHtml() {
-        if (mSaved.length < 2) return '';
-        return '<div class="dw-sr-tools"><button type="button" class="dw-btn' + (mSrArranging ? ' on' : '') + '" data-sr-arrange data-testid="dw-saved-arrange" aria-pressed="' +
-            mSrArranging + '" title="Drag the saved reports into a new order">' + (mSrArranging ? '&#10003; Done arranging' : '&#8645; Arrange') + '</button>' +
-            (mSrArranging ? '<span class="dw-sr-hint">Drag a report by its grip. The order is saved as you go.</span>' : '') + '</div>';
+        var slot = srSlot();
+        if (mSaved.length < 2) { if (slot) slot.innerHTML = ''; return ''; }
+        var btn = '<button type="button" class="dw-btn' + (mSrArranging ? ' on' : '') + '" data-sr-arrange data-testid="dw-saved-arrange" aria-pressed="' +
+            mSrArranging + '" title="Drag the saved reports into a new order">' + (mSrArranging ? '&#10003; Done arranging' : '&#8645; Arrange') + '</button>';
+        var hint = mSrArranging ? '<span class="dw-sr-hint">Drag a report by its grip. The order is saved as you go.</span>' : '';
+        if (slot) { slot.innerHTML = btn; return hint ? '<div class="dw-sr-tools">' + hint + '</div>' : ''; }
+        return '<div class="dw-sr-tools">' + btn + hint + '</div>';
     }
 
     function setSrArranging(on) {
@@ -1177,7 +1187,8 @@
         var list = mSavedHost.querySelector('#dwSrList');
         list.classList.toggle('dw-sr-arranging', mSrArranging);
         var tools = list.querySelector('.dw-sr-tools');
-        if (tools) tools.outerHTML = srToolsHtml();
+        if (tools) tools.parentNode.removeChild(tools);
+        list.insertAdjacentHTML('afterbegin', srToolsHtml());
     }
 
     function startSrDrag(grip, down) {
@@ -1224,6 +1235,8 @@
             host.addEventListener('click', onSavedClick);
             // Story 7023: Arrange
             host.addEventListener('click', function (e) { if (e.target.closest('[data-sr-arrange]')) setSrArranging(!mSrArranging); });
+            var slot = srSlot();   // Story 7030: the button in the title
+            if (slot) slot.addEventListener('click', function (e) { if (e.target.closest('[data-sr-arrange]')) setSrArranging(!mSrArranging); });
             host.addEventListener('pointerdown', function (e) {
                 var g = e.target.closest('[data-sr-grip]');
                 if (g && mSrArranging) startSrDrag(g, e);
@@ -1246,6 +1259,7 @@
         var row = b.closest('[data-sr]'), id = +row.getAttribute('data-sr');
         var r = mSaved.filter(function (x) { return x.id === id; })[0]; if (!r) return;
         var act = b.getAttribute('data-sr-act');
+        if (act === 'rename') { saveSheet(r, true); return; }   // Story 7030: name and description only, its choices kept
         if (act === 'edit') {
             if (mSavedOpts.goReports) mSavedOpts.goReports();
             openSaved(r, rowDates(row, savedParams(r)));

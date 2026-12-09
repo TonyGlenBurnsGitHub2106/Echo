@@ -6,6 +6,10 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.42.0 (2026-12-09)
+- Daily Work: on the Saved Reports tab, Arrange now sits on the far left of the Saved Reports title.
+- Daily Work: each saved report has Rename beside its name. Change the name (and what it is for) without touching its choices.
+
 ## 1.41.0 (2026-12-09)
 - Daily Work: a new report, To Do Summary. Each open story in your To Do order as one line, with its open action items under it. No status, ticks or counts. Copy gives just the lines.
 
