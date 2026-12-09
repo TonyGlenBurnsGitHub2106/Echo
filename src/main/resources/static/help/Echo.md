@@ -534,6 +534,13 @@ keeps the order it had, and sub-items further down keep theirs. The same button 
 for the project's top-level items, each taking its sub-items along. It asks first and says how many go each
 way. No status changes. If they are already in that order, it says so and changes nothing.
 
+**An item's Detail is a note** (since 12/09/2026, Story 7036). Add or Edit an item and it opens on a sepia
+sheet, with an X at the top and Save and Cancel always in sight at the bottom. The Detail box is the same
+editor as a Daily Work note: bold, italic, bullet and numbered lists, indent, links, the font and size (Aa),
+and `</>` for the plain text underneath. It shows the formatting as you type. The box grows to show the whole
+detail when the item opens, however long it is, and nothing is ever cut: the detail has no length limit.
+The list shows the first lines of a long detail. View and Edit show all of it.
+
 **How old "Where things stand" is.** Under the summary on the Overview, Echo says when it was last
 written ("Written 46 days ago, 09/17/2026"). At two weeks or more it turns amber with an **Update it**
 button. It counts from when the words were written, not from when the solution was last saved. A

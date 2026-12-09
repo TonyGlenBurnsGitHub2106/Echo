@@ -6,6 +6,10 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.45.0 (2026-12-09)
+- Solutions: an item's Add and Edit open on a sepia sheet, and the Detail box is the Daily Work note editor, with bold, lists, links, font and size, formatted as you type.
+- The Detail box grows to show the whole detail when the item opens. A detail has no length limit, so nothing long is cut.
+
 ## 1.44.0 (2026-12-09)
 - Solutions: Resequence, as Daily Work has it. On the Items tab, the button with a small circle over a green tick puts the sub-items that are not done first and the done or skipped ones last, each group keeping its order. It is on every item with two or more sub-items, and on each project's band for its top-level items. It asks first.
 - For AI agents: two new calls do the same, items/{id}/resequence and projects/{id}/items/resequence. Fetch the spec again and read the Added note.

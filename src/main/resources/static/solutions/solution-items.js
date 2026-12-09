@@ -805,6 +805,7 @@
             // Story 5653 (2026-11-09): the tools head row expands and collapses, remembered.
             window.Picasso.rollup.attach({ key: 'leo.sl.items.tools.collapsed', pane: $('toolbar-items'), toggle: $('itemToolsToggle') });
             $('itemCancel').addEventListener('click', function () { SL.close('itemOverlay'); });
+            $('itemX').addEventListener('click', function () { SL.close('itemOverlay'); });     // Story 7036: the sepia sheet's X
             $('itemSave').addEventListener('click', function () { SL.guard($('itemSave'), saveItem); });
             $('statusCancel').addEventListener('click', function () { SL.close('statusOverlay'); });
             $('itemViewClose').addEventListener('click', closeItemView);

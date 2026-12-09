@@ -815,3 +815,35 @@ span.sl-kind { display: inline-block; flex: 0 0 auto; padding: 0 7px; border-rad
 /* Story 7033: Resequence's icon, Daily Work's (Story 7006) -- an open circle over a green tick, never an arrow */
 .sl-reseq-ico { display: inline-flex; flex-direction: column; align-items: center; line-height: 1; font-size: 10px; gap: 0; }
 .sl-reseq-ico span:last-child { color: #15803D; font-weight: 700; }
+
+/* Story 7036: the item's Add / Edit on a sepia sheet (Leonardo's .ed-modal palette), its X stuck
+   top right and Save / Cancel stuck at the bottom while a long Detail scrolls. Detail is a note:
+   the Daily Work note editor (daily-work-format.js), and its box grows to fit what it holds. */
+.sl-modal.sl-edit-sepia { width: min(820px, 100%); background: #f7f0df; color: #3b3323; border: 1px solid #d8c9a6; padding-bottom: 0; }
+.sl-edit-sepia h2 { color: #3b3323; font-size: 20px; font-weight: 800; padding-right: 44px; border-bottom: 1px solid #d8c9a6; padding-bottom: 10px; }
+.sl-edit-sepia .fld label { color: #6f6144; }
+.sl-edit-sepia .sl-muted { color: #6f6144; }
+.sl-edit-sepia .fld input[type="text"], .sl-edit-sepia .fld textarea { background: #fffdf7; border-color: #d8c9a6; color: #3b3323; }
+.sl-edit-sepia .fld input[type="text"]:focus, .sl-edit-sepia .fld textarea:focus { outline: none; border-color: #9a6b2f; box-shadow: 0 0 0 2px rgba(154,107,47,.18); }
+.sl-edit-sepia .foot { position: sticky; bottom: 0; z-index: 2; margin: 6px -20px 0; padding: 10px 20px 14px; background: #f3ead6; border-top: 1px solid #d8c9a6; }
+.sl-sheet-x { position: sticky; top: 0; float: right; z-index: 3; margin: -6px -8px 0 8px; width: 36px; height: 36px; border: 1px solid #d8c9a6;
+              border-radius: 18px; background: #f7f0df; color: #6f6144; font-size: 22px; line-height: 1; cursor: pointer; }
+.sl-sheet-x:hover, .sl-sheet-x:focus-visible { background: #efe4c8; color: #3b3323; }
+.sl-edit-sepia .dwf-rich { display: block; width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid #d8c9a6; border-radius: 4px;
+                           background: #fffdf7; color: #3b3323; font-size: 15px; max-height: none; min-height: 8em; }
+.sl-edit-sepia .dwf-rich:focus { border-color: #9a6b2f; box-shadow: 0 0 0 2px rgba(154,107,47,.18); }
+/* The note editor's toolbar (copied from daily-work-items.css, which this page does not load) */
+.dwf-bar { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 4px; }
+.dwf-btn { min-width: 34px; height: 30px; padding: 0 8px; border: 1px solid #d8c9a6; border-radius: 6px; background: #fbf7ee;
+           color: #5a4630; font-size: 14px; line-height: 1; cursor: pointer; }
+.dwf-btn:hover { background: #f3e9d4; }
+.dwf-btn:active { background: #eadcbf; }
+.dwf-btn.on { background: #eadcbf; border-color: #b9a47c; }
+.dwf-rich { overflow-y: auto; cursor: text; outline: none; word-break: break-word; }
+.dwf-rich:empty::before { content: attr(data-placeholder); color: #9CA3AF; pointer-events: none; }
+.dwf-linkrow, .dwf-lookrow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; width: 100%; margin-top: 2px; }
+.dwf-linkrow[hidden], .dwf-lookrow[hidden] { display: none; }
+.dwf-linkurl { flex: 1 1 220px; min-width: 0; height: 30px; padding: 0 8px; border: 1px solid #d8c9a6; border-radius: 6px; font-size: 14px; }
+.dwf-lookrow > * { flex: 0 1 220px; min-width: 150px; width: auto; margin: 0; }
+html.dwf-has-font .dwf-rich, html.dwf-has-font textarea[data-dwf] { font-family: var(--dwf-font); }
+html.dwf-has-size .dwf-rich, html.dwf-has-size textarea[data-dwf] { font-size: var(--dwf-size); }

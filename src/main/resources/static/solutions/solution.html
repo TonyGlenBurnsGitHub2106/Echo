@@ -24,7 +24,7 @@
     <link rel="stylesheet" href="/contacts/entity-web.css?v=2">
     <link rel="stylesheet" href="/contacts/entity-phones.css?v=1">
     <link rel="stylesheet" href="/contacts/entity-logins.css?v=1">
-    <link rel="stylesheet" href="solutions.css?v=56">
+    <link rel="stylesheet" href="solutions.css?v=57">
     <script src="/picasso-voice.js?v=14" defer></script>
     <!-- Story 6946: Page Themes, worn from the icon band's palette (after this page's stylesheets). -->
     <script src="/theme-concepts/theme-concepts-data.js?v=1"></script>
@@ -485,12 +485,15 @@
 
 <!-- Add / edit an item -->
 <div class="sl-overlay" id="itemOverlay" data-testid="item-overlay">
-    <div class="sl-modal">
+    <!-- Story 7036: a sepia sheet, and Detail is a note -- the Daily Work note editor (formatting
+         as you type, daily-work-format.js), growing to fit what it holds. -->
+    <div class="sl-modal sl-edit-sepia" role="dialog" aria-labelledby="itemTitleBar">
+        <button type="button" class="sl-sheet-x" id="itemX" aria-label="Close" title="Close" data-testid="item-x">&times;</button>
         <h2 id="itemTitleBar">New item</h2>
         <div class="warn" id="itemWarn"></div>
         <div class="sl-muted" id="itemContext" style="margin-bottom:10px"></div>
         <div class="fld"><label for="iTitle">Title</label><input type="text" id="iTitle" data-testid="item-title" placeholder="What has to happen" autocomplete="off"></div>
-        <div class="fld"><label for="iDetail">Detail</label><textarea id="iDetail" data-testid="item-detail" placeholder="Anything that helps whoever picks this up"></textarea></div>
+        <div class="fld"><label for="iDetail">Detail</label><textarea id="iDetail" data-dw-format rows="5" data-testid="item-detail" placeholder="Anything that helps whoever picks this up"></textarea></div>
         <div class="row2">
             <div class="fld" id="iProjectFld"><label for="iProject">Project</label><select id="iProject" data-testid="item-project-select"></select></div>
             <div class="fld"><label for="iStatus">Status</label><select id="iStatus" data-testid="item-status-select"></select></div>
@@ -1166,9 +1169,10 @@
 <script src="/picasso-view-state.js?v=4"></script>
 <script src="/picasso-tags.js?v=5"></script>
 <script src="solutions-common.js?v=13"></script>
+<script src="/daily-work/daily-work-format.js?v=3"></script>
 <script src="solution.js?v=41"></script>
 <script src="solution-overview.js?v=5"></script>
-<script src="solution-items.js?v=31"></script>
+<script src="solution-items.js?v=32"></script>
 <script src="solution-log.js?v=12"></script>
 <script src="solution-notes.js?v=23"></script>
 <script src="solution-terms.js?v=2"></script>
