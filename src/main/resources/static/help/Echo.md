@@ -878,6 +878,9 @@ Names are unique.
 - **Delete** asks first. It deletes only the saved choices, never your stories.
 - A saved report is headed by its own name ("Weekly for Heitor"), not by the kind of report it runs
   ("A day: what I did"), wherever you run it: the Saved Reports tab, or the Reports tab while you edit it (12/08/2026).
+- **Arrange** (since 12/08/2026, Story 7023) puts the saved reports in your order: tap it, every report shrinks
+  to its name with a grip, drag one by its grip to a new place (with the mouse or a finger), and tap **Done
+  arranging** or press Escape. The order is saved as you drag and kept for next time.
 - Print on the Saved Reports tab prints the list of saved reports.
 
 Echo remembers the last report you chose. On the To Do tab, the header's **Print** prints the To Do list.

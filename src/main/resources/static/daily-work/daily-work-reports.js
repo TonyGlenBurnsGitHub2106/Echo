@@ -1096,7 +1096,8 @@
     function savedRowHtml(r) {
         var p = savedParams(r);
         return '<div class="dw-sr" data-sr="' + r.id + '" data-testid="dw-saved-row">' +
-            '<div class="dw-sr-head"><span class="dw-sr-name">' + esc(r.name) + '</span></div>' +
+            '<div class="dw-sr-head"><span class="dw-sr-grip" data-sr-grip title="Drag to put the report in a new place" aria-hidden="true">&#8942;&#8942;</span>' +
+                '<span class="dw-sr-name">' + esc(r.name) + '</span></div>' +
             (r.description ? '<div class="dw-sr-desc sl-md">' + (window.DWFormat ? window.DWFormat.md(r.description) : esc(r.description)) + '</div>' : '') +
             '<div class="dw-sr-what">' + esc(describe(p)) + '</div>' +
             runDatesHtml(r, p) +
@@ -1118,9 +1119,68 @@
         catch (e) { list.innerHTML = '<div class="dw-empty">' + esc(e.message) + '</div>'; return; }
         var count = mSavedHost.querySelector('#dwSrCount');
         if (count) count.textContent = mSaved.length ? mSaved.length + (mSaved.length === 1 ? ' report' : ' reports') : '';
-        list.innerHTML = mSaved.length ? mSaved.map(savedRowHtml).join('')
+        if (mSaved.length < 2) mSrArranging = false;
+        list.classList.toggle('dw-sr-arranging', mSrArranging);
+        list.innerHTML = mSaved.length ? srToolsHtml() + mSaved.map(savedRowHtml).join('')
             : '<div class="dw-empty" data-testid="dw-saved-empty">No saved reports yet. On the Reports tab, pick a report and its choices, then tap Save New Report.</div>';
         if (window.PicassoSelect) Array.prototype.forEach.call(list.querySelectorAll('select'), function (s) { window.PicassoSelect.refresh(s); });
+    }
+
+    // ---- Story 7023 (Tony: "Make saved reports sequencable, using the standard icon"): Arrange -------------------
+    // The house's Arrange (Leonardo Terms "Arrange"): the button switches arranging on, every report shrinks to its
+    // name with a grip, drag a grip (mouse or finger) to a new place, the order is saved at once; Done arranging or
+    // Escape ends it. Never arrows. The order is kept in Echo's database (SortOrder), so the Saved Reports tab and
+    // its print show it everywhere.
+    var mSrArranging = false;
+
+    function srToolsHtml() {
+        if (mSaved.length < 2) return '';
+        return '<div class="dw-sr-tools"><button type="button" class="dw-btn' + (mSrArranging ? ' on' : '') + '" data-sr-arrange data-testid="dw-saved-arrange" aria-pressed="' +
+            mSrArranging + '" title="Drag the saved reports into a new order">' + (mSrArranging ? '&#10003; Done arranging' : '&#8645; Arrange') + '</button>' +
+            (mSrArranging ? '<span class="dw-sr-hint">Drag a report by its grip. The order is saved as you go.</span>' : '') + '</div>';
+    }
+
+    function setSrArranging(on) {
+        mSrArranging = !!on;
+        var list = mSavedHost.querySelector('#dwSrList');
+        list.classList.toggle('dw-sr-arranging', mSrArranging);
+        var tools = list.querySelector('.dw-sr-tools');
+        if (tools) tools.outerHTML = srToolsHtml();
+    }
+
+    function startSrDrag(grip, down) {
+        var row = grip.closest('.dw-sr'), list = row && row.parentNode;
+        if (!row || !list) return;
+        down.preventDefault();
+        row.classList.add('dragging');
+        function order() { return Array.prototype.map.call(list.querySelectorAll('.dw-sr[data-sr]'), function (x) { return +x.getAttribute('data-sr'); }); }
+        var before = order().join(',');
+        var scroller = document.scrollingElement;
+        function onMove(ev) {
+            if (ev.clientY < 48) scroller.scrollTop -= 14;
+            if (ev.clientY > window.innerHeight - 48) scroller.scrollTop += 14;
+            var under = document.elementFromPoint(ev.clientX, ev.clientY);
+            var over = under && under.closest ? under.closest('.dw-sr[data-sr]') : null;
+            if (!over || over === row || over.parentNode !== list) return;
+            var r = over.getBoundingClientRect();
+            var ref = ev.clientY > r.top + r.height / 2 ? over.nextSibling : over;
+            if (ref === row || row.nextSibling === ref) return;
+            list.insertBefore(row, ref);
+        }
+        async function onUp() {
+            document.removeEventListener('pointermove', onMove);
+            document.removeEventListener('pointerup', onUp);
+            document.removeEventListener('pointercancel', onUp);
+            row.classList.remove('dragging');
+            var ids = order();
+            if (ids.join(',') === before) return;
+            var r = await window.LWAuth.apiPost('/api/daily-work/saved-reports/order', { ids: ids }, 'PUT');
+            if (!r || !r.ok) { await window.Picasso.error(fail(r, 'The new order was not saved.'), { title: 'Saved Reports' }); }
+            await paintSaved();
+        }
+        document.addEventListener('pointermove', onMove);
+        document.addEventListener('pointerup', onUp);
+        document.addEventListener('pointercancel', onUp);
     }
 
     async function mountSaved(host, opts) {
@@ -1130,6 +1190,15 @@
             host.setAttribute('data-mounted', '1');
             host.innerHTML = '<div class="dw-sr-list" id="dwSrList" data-testid="dw-saved-list"><div class="dw-empty">Loading...</div></div>';
             host.addEventListener('click', onSavedClick);
+            // Story 7023: Arrange
+            host.addEventListener('click', function (e) { if (e.target.closest('[data-sr-arrange]')) setSrArranging(!mSrArranging); });
+            host.addEventListener('pointerdown', function (e) {
+                var g = e.target.closest('[data-sr-grip]');
+                if (g && mSrArranging) startSrDrag(g, e);
+            });
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && mSrArranging && mSavedHost && mSavedHost.offsetParent !== null && !document.querySelector('.pdlg-backdrop')) setSrArranging(false);
+            });
             // Story 6974: a ready-made range on a row hides its two dates
             host.addEventListener('change', function (e) {
                 if (e.target.getAttribute('data-sr-date') !== 'preset') return;

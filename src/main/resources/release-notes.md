@@ -6,6 +6,9 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.40.0 (2026-12-08)
+- Daily Work: the Saved Reports tab has Arrange. Tap it and drag a report by its grip to put it in a new place. The order is kept.
+
 ## 1.39.0 (2026-12-08)
 - Daily Work: a new report, A day: stand-up (and Any dates: stand-up). One line per story worked that day, then one line per action item checked off. Copy gives just the lines, ready for Teams or an email.
 

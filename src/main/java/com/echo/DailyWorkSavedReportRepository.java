@@ -16,4 +16,7 @@ public interface DailyWorkSavedReportRepository {
 
     /** True when the report was there to delete. */
     boolean delete(int id);
+
+    /** Story 7023: puts the reports in the order given (first shown first) and answers the list in its new order. */
+    List<SavedReport> reorder(List<Integer> ids, String user);
 }

@@ -41,6 +41,13 @@ public class DailyWorkSavedReportService {
 
     public boolean delete(int id) { return id > 0 && repo.delete(id); }
 
+    /** Story 7023: the saved reports in a new order. Answers the list in that order. */
+    public List<SavedReport> reorder(List<Integer> ids, String user) {
+        if (ids == null || ids.isEmpty()) throw new IllegalArgumentException("Send the saved reports' ids in the new order.");
+        if (ids.stream().anyMatch(i -> i == null || i <= 0)) throw new IllegalArgumentException("A saved report id is missing.");
+        return repo.reorder(ids, user);
+    }
+
     static SavedReportDraft check(SavedReportDraft d) {
         if (d == null) throw new IllegalArgumentException("Nothing to save.");
         String name = trim(d.name());

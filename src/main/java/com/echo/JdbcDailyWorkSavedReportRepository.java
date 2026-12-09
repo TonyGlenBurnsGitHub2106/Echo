@@ -45,6 +45,13 @@ public class JdbcDailyWorkSavedReportRepository implements DailyWorkSavedReportR
         return v instanceof Number n && n.intValue() > 0;
     }
 
+    @Override
+    public List<SavedReport> reorder(List<Integer> ids, String user) {   // Story 7023
+        String csv = ids.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(","));
+        return jdbc.queryForList("EXEC dbo.stp_DailyWorkSavedReport_Reorder ?, ?", csv, user).stream()
+            .map(JdbcDailyWorkSavedReportRepository::row).toList();
+    }
+
     static SavedReport row(Map<String, Object> r) {
         return new SavedReport(num(r.get("DailyWorkSavedReportID")), str(r.get("ReportName")), str(r.get("ReportDescription")),
             str(r.get("ReportKey")), str(r.get("ParamsJson")), num(r.get("SortOrder")), str(r.get("CreatedBy")),

@@ -352,6 +352,15 @@ a.dw-act { text-decoration: none; }
 .dw-rp-more .dw-rp-opt { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; margin: 0 0 12px; }
 .dw-rp-more .dw-rp-opt input { width: 18px; height: 18px; margin: 1px 0 0; flex: 0 0 auto; }
 .dw-sr-list { display: flex; flex-direction: column; gap: 10px; padding-top: 6px; }
+/* Story 7023: Arrange on the Saved Reports tab -- rows shrink to their names with a grip, dragged by mouse or finger */
+.dw-sr-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.dw-sr-tools .dw-btn.on { background: #EFF6FF; border-color: #2563EB; color: #1D4ED8; }
+.dw-sr-hint { font-size: 12.5px; color: #6B7280; }
+.dw-sr-grip { display: none; cursor: grab; color: #6B7280; font-size: 18px; line-height: 1; margin-right: 10px; touch-action: none; user-select: none; letter-spacing: -2px; padding: 4px 8px 4px 2px; }
+.dw-sr-arranging .dw-sr-grip { display: inline-block; }
+.dw-sr-arranging .dw-sr-desc, .dw-sr-arranging .dw-sr-what, .dw-sr-arranging .dw-sr-dates, .dw-sr-arranging .dw-sr-btns, .dw-sr-arranging .dw-sr-out { display: none; }
+.dw-sr-arranging .dw-sr { padding: 8px 12px; }
+.dw-sr.dragging { opacity: .6; border-color: #2563EB; }
 .dw-sr { border: 1px solid #E5E7EB; border-radius: 8px; padding: 10px 12px; background: #fff; }
 .dw-sr-name { font-weight: 700; font-size: 15px; color: #111827; }
 .dw-sr-desc { margin: 3px 0 0; font-size: 14px; color: #374151; }

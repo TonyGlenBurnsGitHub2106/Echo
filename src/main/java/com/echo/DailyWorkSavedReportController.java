@@ -21,6 +21,7 @@ import java.util.function.Supplier;
  *   POST   /api/daily-work/saved-reports              {name, description?, reportKey, params}   a new one; answers it
  *   PUT    /api/daily-work/saved-reports/{id}         the same body; changes one; answers it
  *   DELETE /api/daily-work/saved-reports/{id}         deletes one (the page asks first)
+ *   PUT    /api/daily-work/saved-reports/order        {ids} the new order, first shown first; answers the list (Story 7023)
  *
  * Signed-in people only; an API client is fenced out like the rest of /api/daily-work.
  */
@@ -44,6 +45,14 @@ public class DailyWorkSavedReportController {
     public ResponseEntity<?> update(@PathVariable int id, @RequestBody(required = false) SavedReportDraft draft) {
         return answer(() -> service.save(id, draft, DailyWorkController.user()));
     }
+
+    /** Story 7023: PUT /api/daily-work/saved-reports/order {ids: [3, 1, 2]}, first shown first. Answers the list. */
+    @PutMapping("/order")
+    public ResponseEntity<?> reorder(@RequestBody(required = false) OrderRequest req) {
+        return answer(() -> service.reorder(req == null ? null : req.ids, DailyWorkController.user()));
+    }
+
+    public static class OrderRequest { public java.util.List<Integer> ids; }
 
     @DeleteMapping("/{id:\\d+}")
     public ResponseEntity<?> delete(@PathVariable int id) {

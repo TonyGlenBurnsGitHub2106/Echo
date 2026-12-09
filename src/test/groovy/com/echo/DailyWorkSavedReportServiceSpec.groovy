@@ -104,4 +104,30 @@ class DailyWorkSavedReportServiceSpec extends EchoSpockBaseSpec {
         !none
         four
     }
+
+    // Story 7023: Arrange on the Saved Reports tab
+    def "a new order goes to the database as given and answers the list"() {
+        when:
+        def r = service.reorder([3, 1, 2], 'tony')
+
+        then:
+        1 * repo.reorder([3, 1, 2], 'tony') >> [report(3), report(1), report(2)]
+        r*.id() == [3, 1, 2]
+    }
+
+    @Unroll
+    def "an order is refused before the database when #why"() {
+        when:
+        service.reorder(ids, 'tony')
+
+        then:
+        thrown(IllegalArgumentException)
+        0 * repo.reorder(_, _)
+
+        where:
+        why            | ids
+        'it is empty'  | []
+        'it is absent' | null
+        'an id is bad' | [3, 0]
+    }
 }
