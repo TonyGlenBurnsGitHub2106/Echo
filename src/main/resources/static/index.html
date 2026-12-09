@@ -25,6 +25,8 @@
     <script src="/release-notes/whats-new.js?v=2" defer></script>
     <!-- Story 7012: a plain-words band when Echo runs but its database does not answer. -->
     <script src="/system/database-down.js?v=1" defer></script>
+    <!-- Story 7043: the Reading Nook counts on the menu -->
+    <script src="/reading-nook/nook-count.js?v=1" defer></script>
     <style>
         /* ---- Login card -------------------------------------------------------- */
         #loginView {
@@ -138,6 +140,10 @@
         .report-links.collapsed > *:not(h2) { display: none; }
         .report-links a { display: block; padding: 8px 12px; background: #F5F5F7; border: 1px solid #E0E0E2; border-radius: 3px; color: #0A66C2; margin-bottom: 6px; font-size: 12pt; }
         .report-links a:hover { background: #ECF4FD; }
+        /* Story 7043: how many files wait in a nook; amber for unread notifications */
+        .nav-count:not(:empty) { display: inline-block; min-width: 20px; padding: 0 7px; margin-left: 6px; border-radius: 10px; background: #E5E7EB;
+                                 color: #374151; font-size: 11pt; line-height: 20px; text-align: center; font-weight: 700; }
+        .nav-count.hot:not(:empty) { background: #F59E0B; color: #1F2937; }
         .picasso-header button {
             background: transparent;
             color: #FFFFFF;
@@ -206,6 +212,13 @@
             <div class="report-links" data-section="work">
                 <h2>Work</h2>
                 <a href="/daily-work/daily-work.html" data-testid="nav-daily-work">Daily Work</a>
+            </div>
+            <!-- Story 7043: the Reading Nook; Notifications carries the unread count, like Leonardo's -->
+            <div class="report-links" data-section="nook">
+                <h2>Reading Nook</h2>
+                <a href="/reading-nook/reading-nook.html?view=inbox" data-testid="nav-nook-inbox">Inbox <span class="nav-count" data-nook-count="inbox"></span></a>
+                <a href="/reading-nook/reading-nook.html?view=notifications" data-testid="nav-nook-notifications">Notifications <span class="nav-count hot" data-nook-count="notifications"></span></a>
+                <a href="/reading-nook/reading-nook.html?view=archive" data-testid="nav-nook-archive">Archive</a>
             </div>
             <div class="report-links" data-section="echo">
                 <h2>Echo</h2>

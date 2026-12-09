@@ -427,3 +427,21 @@ BEGIN
     END CATCH
 END
 GO
+
+-- ---- Story 7043 (2026-12-09): a Quick Launch pin for the Reading Nook's Notifications, ONCE ----
+-- Its address names "notification", so quick-launch.js shows the unread count on it, as Leonardo does. Placed once
+-- (a database mark records it): a pin Tony removes is never put back.
+IF NOT EXISTS (SELECT 1 FROM sys.extended_properties WHERE class = 0 AND name = N'Seed_QuickLaunch_Notifications')
+BEGIN
+    DECLARE @bellIcon NVARCHAR(8) = NCHAR(0xD83D) + NCHAR(0xDD14)   -- the bell emoji, as a surrogate pair
+    IF NOT EXISTS (SELECT 1 FROM dbo.QuickLaunch WHERE URL LIKE N'/reading-nook/reading-nook.html?view=notifications%')
+        EXEC dbo.stp_QuickLaunch_Save @prmQuickLaunchID = 0, @prmLabel = N'Notifications',
+             @prmURL = N'/reading-nook/reading-nook.html?view=notifications', @prmIconKey = @bellIcon
+    BEGIN TRY
+        EXEC sys.sp_addextendedproperty @name = N'Seed_QuickLaunch_Notifications', @value = N'Story 7043, 2026-12-09'
+    END TRY
+    BEGIN CATCH
+        PRINT 'Could not mark the Notifications Quick Launch seed as done: ' + ERROR_MESSAGE()
+    END CATCH
+END
+GO
