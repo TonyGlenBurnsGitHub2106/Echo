@@ -888,7 +888,7 @@ Names are unique.
 - **Arrange** (since 12/08/2026, Story 7023) puts the saved reports in your order: tap it, every report shrinks
   to its name with a grip, drag one by its grip to a new place (with the mouse or a finger), and tap **Done
   arranging** or press Escape. The order is saved as you drag and kept for next time. The button sits on the
-  far left of the Saved Reports title (since 12/09/2026, Story 7030) and shows once there are two reports.
+  far right of the Saved Reports title, out of the way (since 12/09/2026, Story 7030) and shows once there are two reports.
 - Print on the Saved Reports tab prints the list of saved reports.
 
 Echo remembers the last report you chose. On the To Do tab, the header's **Print** prints the To Do list.

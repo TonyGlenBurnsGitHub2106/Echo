@@ -1167,7 +1167,7 @@
     // its print show it everywhere.
     var mSrArranging = false;
 
-    // Story 7030 (Tony: "put that arrange to the left of the Saved Reports title, on the far left"): the button lives in
+    // Story 7030 (Tony: "to the left ... on the far left", then "I meant to the right, out of the way"): the button lives in
     // the tab's title (#dwSrArrangeSlot); only the hint stays above the list while arranging. A page without the slot
     // keeps the button above the list.
     function srSlot() { return document.getElementById('dwSrArrangeSlot'); }
