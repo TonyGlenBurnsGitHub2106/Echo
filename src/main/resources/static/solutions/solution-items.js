@@ -381,8 +381,8 @@
                 '<button type="button" class="sl-iconbtn sl-arrange-only" title="Move up" data-move="' + i.id + '" data-to="' + (index) + '"' + (index === 0 ? ' disabled' : '') + ' data-testid="items-up-btn">&#9650;</button>' +
                 '<button type="button" class="sl-iconbtn sl-arrange-only" title="Move down" data-move="' + i.id + '" data-to="' + (index + 2) + '"' + (index >= siblingCount - 1 ? ' disabled' : '') + ' data-testid="items-down-btn">&#9660;</button>' +
                 '<button type="button" class="sl-iconbtn" title="Add a sub-item" data-sub-of="' + i.id + '" data-testid="items-sub-btn">+</button>' +
-                (childCount ? '<button type="button" class="sl-iconbtn" title="Check or uncheck every sub-item" aria-label="Check or uncheck every sub-item of ' + esc(i.title) +
-                    '" data-tick-subs="' + i.id + '" data-testid="items-sub-tick-all">&#10003;&#10003;</button>' : '') +
+                // 2026-12-10, Tony: the row's Check all / Uncheck all of its sub-items is gone ("I find myself only
+                // ever touching it accidentally. I want it gone."). The item's own tick still offers it.
                 // Story 7033: put the not-done sub-items first and the done ones last, each keeping its own order
                 (childCount > 1 ? '<button type="button" class="sl-iconbtn" title="Resequence: not done first, done last" aria-label="Resequence the sub-items of ' + esc(i.title) +
                     '" data-reseq-of="' + i.id + '" data-testid="items-sub-reseq">' + RESEQ_ICON + '</button>' : '') +
@@ -457,7 +457,6 @@
             SL.guard(b, function () { return resequence('project', +b.getAttribute('data-reseq-in')); });
         }); });
         each('[data-reseq-of]', function (b) { b.addEventListener('click', function () { SL.guard(b, function () { return resequence('item', +b.getAttribute('data-reseq-of')); }); }); });
-        each('[data-tick-subs]', function (b) { b.addEventListener('click', function () { SL.guard(b, function () { return tickMany('item', +b.getAttribute('data-tick-subs')); }); }); });
         each('[data-check]', function (b) { b.addEventListener('click', function () { SL.guard(b, function () { return tapCheck(+b.getAttribute('data-check-item'), b.getAttribute('data-check')); }); }); });
         each('[data-status-of]', function (b) { b.addEventListener('click', function () { openStatus(+b.getAttribute('data-status-of')); }); });
         each('[data-delete]',    function (b) { b.addEventListener('click', function () { removeItem(+b.getAttribute('data-delete')); }); });

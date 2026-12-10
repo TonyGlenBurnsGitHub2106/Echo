@@ -563,7 +563,8 @@ at every level, so finishing the last sub-sub-item can close its parent and that
 every sub-item was skipped, the item shows as skipped, and if any of them is done, it shows as done. Adding a new open sub-item to a done item reopens it,
 and deleting or moving away the last open one closes it. An item with no sub-items is just itself and ticks
 as before. Tapping the tick on an item that has sub-items asks whether to check or uncheck all of them, and
-the item follows. You can still set its status by hand from the colored status button. It stays that way
+the item follows. (An item's row no longer has a separate double-tick button for this: it went on 12/10/2026 because it
+was too easy to touch by accident. The item's own tick does the same.) You can still set its status by hand from the colored status button. It stays that way
 until one of its sub-items changes. The rule covers changes made many at once and changes made by an AI
 agent too.
 

@@ -6,6 +6,10 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.60.1 (2026-12-10)
+
+- Solutions: an item's row no longer has the double-tick button that checked or unchecked all its sub-items. It was too easy to touch by accident. Tapping the item's own tick still offers Check all / Uncheck all.
+
 ## 1.60.0 (2026-12-10)
 
 - Daily Work: paste a screenshot straight onto a story. Press **Ctrl+V** anywhere on the story's page (not in a text box), or tap **Paste screenshot** on its Files tab. The picture is saved to the story's files as "Screenshot <date time>.png".
