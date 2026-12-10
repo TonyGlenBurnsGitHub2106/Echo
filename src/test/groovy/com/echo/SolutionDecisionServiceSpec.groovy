@@ -1018,10 +1018,10 @@ class SolutionDecisionServiceSpec extends SolutionServiceSupport {
     def "amend should append through the repository and answer the decision"() {
 
         when:
-        Decision d = service.amend(TONY, 20, 'The vendor is Availity.')
+        Decision d = service.amend(TONY, 20, 'The vendor is Northwind.')
 
         then:
-        1 * decisions.amendDecision(20, 'The vendor is Availity.', 'tony') >> new Saved(20, 500)
+        1 * decisions.amendDecision(20, 'The vendor is Northwind.', 'tony') >> new Saved(20, 500)
         d.id() == 20
     }
 

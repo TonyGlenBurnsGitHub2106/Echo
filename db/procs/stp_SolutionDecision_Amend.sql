@@ -15,7 +15,7 @@ AS
 TEST
 ----
 
-    EXEC stp_SolutionDecision_Amend 12, N'The vendor is Availity, not Change Healthcare.', 'tony'
+    EXEC stp_SolutionDecision_Amend 12, N'The vendor is Northwind, not Contoso.', 'tony'
 
 VERSION HISTORY
 

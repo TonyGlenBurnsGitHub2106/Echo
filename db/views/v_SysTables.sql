@@ -1,5 +1,6 @@
 -- Story 5653 (Echo), Story 7055 (2026-12-10): copied unchanged from Leonardo's LeonardoConsolidated\SQL\SQL Views\v_SysTables.sql,
--- same name, so schema questions are asked the same way in both databases.
+-- same name, so schema questions are asked the same way in both databases. (Its old ticket references are left out:
+-- this repository is public.)
 SET QUOTED_IDENTIFIER ON
 GO
 SET ANSI_NULLS ON
@@ -34,8 +35,6 @@ HISTORY
 Date        Developer       Description
 ----------  -------------   ------------------------------------------------------------------
 10/03/2017  TBurns          Like v_syscolumns
-10/19/2017  TBurns          MATRIXAR-8104, MATRIXAR-18099, MATRIXAR-17867, MATRIXAR-17878, MATRIXAR-18089
-                            Managed Care Work - Inheritance, Edit UI and Contacts Pages. Adding header doc
 
 
 */

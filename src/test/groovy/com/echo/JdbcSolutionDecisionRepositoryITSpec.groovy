@@ -818,24 +818,24 @@ class JdbcSolutionDecisionRepositoryITSpec extends EchoDbITSpec {
     def "amendDecision should append dated amendments to a locked decision, journal each, and refuse a proposal"() {
 
         given:
-        Saved s = decide(repo, sid, 'Use Availity')
+        Saved s = decide(repo, sid, 'Use Northwind')
         Saved p = decide(repo, sid, 'Maybe later', 'proposed')
         int logs = count('SELECT COUNT(*) FROM dbo.SolutionLog WHERE SolutionID = ?', sid)
 
         when:
-        repo.amendDecision(s.id(), ' The vendor is Availity, not Change. ', 'tony')
+        repo.amendDecision(s.id(), ' The vendor is Northwind, not Contoso. ', 'tony')
         repo.amendDecision(s.id(), 'Go-live moved to January.', 'rex')
         Decision d = repo.findDecision(s.id())
 
         then:
-        d.amendments().contains('The vendor is Availity, not Change.')
+        d.amendments().contains('The vendor is Northwind, not Contoso.')
         d.amendments().indexOf('The vendor') < d.amendments().indexOf('Go-live moved')
-        d.amendments() ==~ /(?s)\*\*\d{2}\/\d{2}\/\d{4}.*:\*\* The vendor is Availity, not Change\.\n\n\*\*\d{2}\/\d{2}\/\d{4}.*:\*\* Go-live moved to January\./
+        d.amendments() ==~ /(?s)\*\*\d{2}\/\d{2}\/\d{4}.*:\*\* The vendor is Northwind, not Change\.\n\n\*\*\d{2}\/\d{2}\/\d{4}.*:\*\* Go-live moved to January\./
         d.outcome() == null
         d.statusCode() == 'accepted'
         count('SELECT COUNT(*) FROM dbo.SolutionLog WHERE SolutionID = ?', sid) == logs + 2
         row('SELECT TOP 1 LogText FROM dbo.SolutionLog WHERE SolutionID = ? ORDER BY SequenceNumber DESC', sid).LogText ==
-            '**Amended:** D-1 Use Availity\n\nGo-live moved to January.'
+            '**Amended:** D-1 Use Northwind\n\nGo-live moved to January.'
         ruleOf { repo.amendDecision(p.id(), 'x', 'tony') }.message ==
             'A proposed decision is still being written: edit it instead of amending it. Nothing was added.'
         ruleOf { repo.amendDecision(s.id(), '   ', 'tony') }.message == 'Write the amendment: what is corrected or added. Nothing was added.'

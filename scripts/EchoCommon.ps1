@@ -17,7 +17,7 @@ function Get-EchoJavaMajor([string]$JavaHome) {
 # write, and the usual folders -- including unzipped JDKs in C:\Java, C:\JDK, C:\Tony\Dev\JDK
 # (Story 5653: the first run on the home computer missed its JDK 21, which is unzipped there, not installed).
 # Every folder BESIDE a Java it finds is looked at too (Story 5653: at work JAVA_HOME named a Zulu 17
-# in C:\dev\SNF\java and the Temurin 25 unzipped next to it was never seen). Echo is built from
+# in a work folder and the Temurin 25 unzipped next to it was never seen). Echo is built from
 # source, so it must be a JDK (bin\javac.exe), not a JRE.
 function Find-EchoJava([string]$JavaHome) {
     if ($JavaHome) {

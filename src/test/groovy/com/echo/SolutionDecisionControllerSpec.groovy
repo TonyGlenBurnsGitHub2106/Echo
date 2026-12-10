@@ -612,12 +612,12 @@ class SolutionDecisionControllerSpec extends ConfigWebSupport {
     def "amend should append the text through the service and answer the decision"() {
 
         when:
-        mvc.perform(asUser(request('POST', '/api/solutions/decisions/20/amend', '{"text":"The vendor is Availity."}')))
+        mvc.perform(asUser(request('POST', '/api/solutions/decisions/20/amend', '{"text":"The vendor is Northwind."}')))
             .andExpect(status().isOk())
             .andExpect(jsonPath('$.id').value(20))
 
         then:
-        1 * decisions.amendDecision(20, 'The vendor is Availity.', 'tony') >> new Saved(20, 500)
+        1 * decisions.amendDecision(20, 'The vendor is Northwind.', 'tony') >> new Saved(20, 500)
     }
 
     def "amend should answer 400 and change nothing when there is no text"() {

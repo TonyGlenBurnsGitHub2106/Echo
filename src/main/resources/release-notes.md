@@ -6,6 +6,10 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.58.1 (2026-12-10)
+
+- Housekeeping from a security review of Echo's public repository: example text and comments no longer name real companies. Nothing you use changed.
+
 ## 1.58.0 (2026-12-10)
 
 - Daily Work: a story has a **Reviews** tab. It lists the reviews that count toward the story; tap one to open it. **+ New review** starts one already tied to the story, **Link a review** ties one you have, **Unlink** unties one.
