@@ -325,6 +325,11 @@ told otherwise -- and the password is the one you chose when the installer asked
 `set-password.cmd` to choose a new one. Echo keeps you signed in on that browser; tap the **Logout** icon
 at the right of the icon band to sign out.
 
+**How long you stay signed in** (since 12/10/2026, Story 7058): 30 days from the last time you used Echo on that
+browser, so a browser you use at least once a month never asks again. You are asked again after 30 days away,
+after **Logout**, after a password change, or after **Sign out everywhere**. Let the browser save the password and
+it fills the form in for you (in Chrome, the key icon in the address bar).
+
 Five wrong passwords in a row lock the account for fifteen minutes.
 
 **When Echo cannot reach its database.** If the computer runs short of memory, SQL Server can slow to a crawl,

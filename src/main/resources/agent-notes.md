@@ -8,6 +8,10 @@
      When Echo starts on a new version it leaves each new version's section in the Rex Inbox nook (AgentNotes.java).
      tools\Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.55.0
+
+None. A person's sign-in now lasts 30 days from last use; agent keys are not affected.
+
 ## 1.54.0
 
 None. Page changes only (Update Times categories, Decisions and Reviews headers, the review form); nothing changed for agents.

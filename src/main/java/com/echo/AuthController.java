@@ -24,7 +24,7 @@ import java.util.Map;
  *
  *   POST /api/auth/login            {username, password} -> {accessToken, username, displayName}
  *                                    + the httpOnly refresh cookie
- *   POST /api/auth/refresh          (cookie) -> {accessToken}; 401 when the cookie is dead
+ *   POST /api/auth/refresh          (cookie) -> {accessToken} and a renewed cookie (Story 7058); 401 when the cookie is dead
  *   POST /api/auth/logout           clears the cookie
  *   POST /api/auth/logout-everywhere  signs this person out of every browser
  *   POST /api/auth/change-password  {currentPassword, newPassword}
@@ -77,7 +77,12 @@ public class AuthController {
             return ResponseEntity.status(401)
                 .header(HttpHeaders.SET_COOKIE, cookie("", 0, req).toString())
                 .body(Map.of("ok", false, "error", "Not signed in"));
-        return ResponseEntity.ok(tokenBody(u));
+        // Story 7058 (Tony, 2026-12-10: "Make it so"): every refresh hands back a NEW refresh cookie, so a sign-in lasts
+        // 30 days from the last time Echo was used, not 30 days from signing in. Signing out, changing the password and
+        // Sign out everywhere still end it at once (the session generation is in the cookie).
+        return ResponseEntity.ok()
+            .header(HttpHeaders.SET_COOKIE, cookie(jwt.issueRefresh(u), jwt.refreshMs(), req).toString())
+            .body(tokenBody(u));
     }
 
     @PostMapping("/api/auth/logout")

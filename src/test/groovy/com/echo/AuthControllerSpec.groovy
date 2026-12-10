@@ -294,7 +294,7 @@ class AuthControllerSpec extends EchoWebSpec {
     // POST /api/auth/refresh
     // =====================================================================================
 
-    def "refresh should mint a new access token without a new cookie when the refresh cookie is live"() {
+    def "refresh should mint a new access token AND renew the refresh cookie for another 30 days when it is live (Story 7058)"() {
 
         given:
         AppUser u = person(true, null, 2, HASH)
@@ -311,8 +311,15 @@ class AuthControllerSpec extends EchoWebSpec {
 
         then:
         1 * users.byId(1) >> u
-        r.response.getHeader('Set-Cookie') == null
         jwt.validate((String) body.accessToken, JwtService.TYPE_ACCESS) != null
+        String cookie = r.response.getHeader('Set-Cookie')
+        cookie.startsWith('echo_refresh=')
+        cookie.contains('Max-Age=2592000')
+        cookie.contains('HttpOnly')
+        cookie.contains('Path=/api/auth')
+        Claims renewed = jwt.validate(r.response.getCookie('echo_refresh').value, JwtService.TYPE_REFRESH)
+        JwtService.userId(renewed) == 1
+        JwtService.generation(renewed) == 2      // the same session: Sign out everywhere still ends it
     }
 
     @Unroll
