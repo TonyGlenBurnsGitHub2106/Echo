@@ -47,6 +47,23 @@ Invoke-EchoQuery "SELECT TOP 5 DailyWorkEntryID, Title FROM dbo.DailyWorkEntry O
 For a value Tony typed (a search word), use a parameter (`$cmd.Parameters.AddWithValue('@q', "%$word%")`),
 never paste it into the SQL text.
 
+## What a table holds: v_SysTables and v_SysColumns (Echo 1.53.0)
+
+Before writing SQL against a table you have not read lately, ask the database what it holds. Do not guess column
+names. The two views have the same names and columns as Leonardo's:
+
+```sql
+SELECT TableName FROM v_SysTables ORDER BY TableName;              -- every table
+
+SELECT column_id, ColumnName, TypeName, ColumnLength, Is_Nullable, Is_Identity,
+       IsPrimaryKeyColumn, DefaultValue
+FROM   v_SysColumns
+WHERE  TableName = 'DailyWorkItem'
+ORDER BY column_id;                                                -- one table's columns, in order
+```
+
+The position column is `column_id` (lowercase), not ColumnID. `ColumnLength` and `max_length` are in bytes: an
+nvarchar shows twice its character count (NVARCHAR(500) reads 1000, MAX reads -1).
 ## Daily Work tables
 
 | Table / view | Holds | Key columns |

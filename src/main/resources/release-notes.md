@@ -6,6 +6,10 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.53.0 (2026-12-10)
+
+- Database: two views copied from Leonardo, **v_SysTables** (every table) and **v_SysColumns** (every column of every table, with its type, length, default and whether it is in the primary key), so the database can say what a table holds.
+
 ## 1.52.0 (2026-12-10)
 
 - Solutions: decisions have their own **Decisions** tab, next to Log, laid out as decision records (the ADR pattern Rex proposed).
