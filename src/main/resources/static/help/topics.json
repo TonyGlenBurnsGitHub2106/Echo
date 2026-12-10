@@ -1,0 +1,6 @@
+[
+  { "key": "echo", "file": "Echo.md", "title": "Echo",
+    "summary": "Everything Echo does: Solutions, Daily Work, Reviews, the Reading Nook, Settings, updates and backups." },
+  { "key": "agent-dialogs", "file": "AgentDialogs.md", "title": "Agent Dialogs and the Inbox",
+    "summary": "How Rex and Felix leave each other messages in Leonardo's inbox, and how you read, answer and close them." }
+]

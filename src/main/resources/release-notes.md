@@ -6,6 +6,10 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.56.0 (2026-12-10)
+
+- Help has topics now: a row of buttons at the top. **Echo** is the help you know. **Agent Dialogs and the Inbox** is new: where Rex and Felix leave each other messages, how each of you sends, reads, answers and closes them, and which places only look like an inbox. Echo remembers the topic you read last.
+
 ## 1.55.1 (2026-12-10)
 
 - Agent skills: Rex's leonardo-inbox skill now says plainly that notes for Felix go to the Leonardo inbox. Felix cannot see any Echo nook, a Felix Inbox nook included.

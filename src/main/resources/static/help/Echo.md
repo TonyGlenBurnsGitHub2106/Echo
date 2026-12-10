@@ -1117,7 +1117,7 @@ Since 12/09/2026 (Echo 1.49.0, Stories 7047 to 7049), the nook does what Leonard
   **Rename nook** changes them, and **Remove nook** takes away an empty one (its files are never lost with it).
   They show on the main menu too, with their counts.
 - **The Rex Inbox** is a nook for Rex (your agent at work). Every Echo update leaves him a note there saying what
-  changed for him and which of his skills to use. He reads it and moves it to Archive.
+  changed for him and which of his skills to use. He reads it and resolves it. It is not where Rex and Felix message each other: that is Leonardo's inbox, see *Agent Dialogs and the Inbox* (the second Help topic).
 - **Trash.** Deleted files wait here. **Restore** puts one back in Inbox. **Empty Trash** asks twice, then sends
   everything in it to the Windows Recycle Bin, so even that can be undone from there.
 - **Drag and drop.** Drag a file onto another nook's tab to move it there (on the phone: hold the file for half a

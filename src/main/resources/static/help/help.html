@@ -20,6 +20,12 @@
         .hp-doc th { background: #F5F5F7; }
         .hp-doc code { background: #F0F0F4; padding: 1px 5px; border-radius: 3px; font: 9.5pt Consolas, monospace; }
         .hp-doc blockquote { margin: 8px 0; padding: 4px 12px; border-left: 3px solid #C9CDD6; color: #555; }
+        /* Story 7059: the topics, one row of buttons above the topic */
+        .hp-topics { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+        .hp-topics button { padding: 7px 14px; font-size: 10.5pt; border: 1px solid #C9CDD3; border-radius: 16px; background: #fff;
+                            color: #1F2937; cursor: pointer; }
+        .hp-topics button.on { background: #1F2937; border-color: #1F2937; color: #fff; }
+        .hp-sum { margin: 0 2px 10px; color: #4B5563; font-size: 10.5pt; }
     </style>
     <!-- Story 6946: Page Themes, worn from the icon band's palette (after this page's stylesheets). -->
     <script src="/theme-concepts/theme-concepts-data.js?v=1"></script>
@@ -34,6 +40,10 @@
     </div>
     <div class="sl-body">
         <div class="sl-wrap">
+            <!-- Story 7059 (Tony, 2026-12-10: "create a help something in echo and then create a topic"): Help holds
+                 topics, each its own Markdown file, listed in help/topics.json. -->
+            <div class="hp-topics" id="topics" role="tablist" aria-label="Help topics" data-testid="help-topics"></div>
+            <p class="hp-sum" id="topicSum" data-testid="help-topic-summary"></p>
             <div class="hp-doc" id="doc" data-testid="help-doc">Loading&hellip;</div>
         </div>
     </div>
@@ -42,24 +52,58 @@
 <script src="/marked.min.js?v=1"></script>
 <script src="/picasso-utils.js?v=65"></script>
 <script src="/auth.js?v=38"></script>
+<script src="/picasso-view-state.js?v=4"></script>
 <script>
 (function () {
     'use strict';
-    // The help text is Echo's own file (help/Echo.md, written with the app), drawn with marked.
-    async function load() {
-        var doc = document.getElementById('doc');
+    // The help text is Echo's own Markdown files, written with the app, drawn with marked. Story 7059: there are
+    // topics now (help/topics.json). ?topic=<key> opens one; otherwise the one read last (view state echo.help.topic),
+    // else the first.
+    var KEY = 'echo.help.topic', mTopics = [], mTopic = null;
+    function $(id) { return document.getElementById(id); }
+    function esc(s) { return String(s || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+    function vs() { return window.PicassoViewState || null; }
+    function paintTopics() {
+        $('topics').innerHTML = mTopics.map(function (t) {
+            var on = mTopic && t.key === mTopic.key;
+            return '<button type="button" role="tab" aria-selected="' + on + '" class="' + (on ? 'on' : '') + '" data-topic="' + esc(t.key) +
+                '" data-testid="help-topic-' + esc(t.key) + '" title="' + esc(t.summary) + '">' + esc(t.title) + '</button>';
+        }).join('');
+        $('topicSum').textContent = mTopic ? mTopic.summary : '';
+    }
+    async function show(key, remember) {
+        mTopic = mTopics.filter(function (t) { return t.key === key; })[0] || mTopics[0];
+        if (!mTopic) return;
+        paintTopics();
+        document.title = (mTopic.key === 'echo' ? 'Help' : mTopic.title + ' - Help') + ' \u2014 Echo';
+        if (remember && vs()) vs().set(KEY, mTopic.key);
+        var doc = $('doc');
+        doc.textContent = 'Loading...';
         try {
-            var r = await fetch('/help/Echo.md?v=31', { cache: 'no-store' });
+            var r = await fetch('/help/' + mTopic.file + '?v=32', { cache: 'no-store' });
+            if (!r.ok) throw new Error(r.status);
             var text = await r.text();
             doc.innerHTML = window.marked ? window.marked.parse(text, { gfm: true }) : '<pre></pre>';
             if (!window.marked) doc.firstChild.textContent = text;
         } catch (e) {
             doc.textContent = 'The help could not be loaded.';
         }
+        window.scrollTo(0, 0);
     }
-    document.getElementById('btnPrint').addEventListener('click', function (e) {
+    async function load() {
+        try { mTopics = await (await fetch('/help/topics.json?v=1', { cache: 'no-store' })).json(); }
+        catch (e) { mTopics = [{ key: 'echo', file: 'Echo.md', title: 'Echo', summary: '' }]; }
+        if (vs() && vs().sync) { try { await vs().sync(KEY); } catch (e) { /* the device copy will do */ } }
+        var m = /[?&]topic=([a-z0-9-]+)/.exec(location.search);
+        await show(m ? m[1] : ((vs() && vs().get(KEY)) || mTopics[0].key), !!m);
+    }
+    $('topics').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-topic]');
+        if (b) show(b.getAttribute('data-topic'), true);
+    });
+    $('btnPrint').addEventListener('click', function (e) {
         e.preventDefault();
-        window.Picasso.printThisPage({ selector: '#doc', title: 'Echo Help' });
+        window.Picasso.printThisPage({ selector: '#doc', title: 'Echo Help - ' + (mTopic ? mTopic.title : 'Help') });
     });
     window.LWAuth.ensureAuth().then(function (t) { if (t) load(); });
 })();
