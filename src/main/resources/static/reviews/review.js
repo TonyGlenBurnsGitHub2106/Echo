@@ -21,7 +21,7 @@
 
     function $(id) { return document.getElementById(id); }
     function keyOpen() { return 'echo.rv.rounds.' + mId; }
-    function tab() { var on = document.querySelector('[data-tab].on'); return on ? on.getAttribute('data-tab') : 'rounds'; }
+    function tab() { var on = document.querySelector('[data-tab].on'); return on ? on.getAttribute('data-tab') : 'details'; }
     function lastRound() { return D && D.rounds.length ? D.rounds[D.rounds.length - 1] : null; }
     function findingById(id) { return D.findings.filter(function (f) { return f.id === id; })[0] || null; }
     function roundById(id) { return D.rounds.filter(function (r) { return r.id === id; })[0] || null; }
@@ -356,8 +356,9 @@
         $('btnDelete').addEventListener('click', deleteReview);
         $('btnAddLink').addEventListener('click', addLink);
         $('btnPrint').addEventListener('click', function (e) { e.preventDefault(); print(); });
-        var saved = RV.vsGet(KEY_TAB);
-        setTab(mFlash ? 'findings' : (saved === 'findings' || saved === 'details' || saved === 'links' ? saved : 'rounds'));
+        // Story 7057 (Tony: "after I open it, the Details tab should be first"): a review opens on Details, or on Findings
+        // when it was opened to show one finding. The last tab is no longer carried from one review to the next.
+        setTab(mFlash ? 'findings' : 'details');
         if (!mId) { $('rvTitle').textContent = 'No review named'; return; }
         await load();
     })();

@@ -154,12 +154,18 @@
     </div>
 
     <!-- Story 7054 (Echo, Story 5653): the Decisions tab -- the decision log, numbered D-n, in the ADR style -->
-    <div class="sl-toolbar" id="toolbar-decisions" hidden data-testid="solution-toolbar-decisions">
+    <!-- Story 7054 follow-up (Tony, 2026-12-10): the tool row rolls up, remembered, and a Fold All icon folds or opens
+         every decision card. -->
+    <div class="sl-toolbar sl-rolltools ef-pane" id="toolbar-decisions" hidden data-testid="solution-toolbar-decisions">
+        <button type="button" class="ef-tools-toggle" id="decToolsToggle" aria-expanded="true" title="Fold the decision tools away, or bring them back" data-testid="dec-tools-toggle"><span class="ef-caret">&#9662;</span><span class="ef-summary" id="decToolsSummary">Decisions and tools</span></button>
+        <div class="ef-tools sl-tools" data-testid="dec-tools-pane">
         <div class="sl-contents" data-testid="dec-tools">
             <div class="fld"><label for="fDecStatus">Show</label><select id="fDecStatus" data-testid="dec-filter-status"></select></div>
             <div class="grow"><label for="fDecSearch">Search</label><input type="search" id="fDecSearch" data-testid="dec-filter-search" placeholder="Search the decisions, or D-7" autocomplete="off"></div>
             <span class="spacer"></span>
+            <button type="button" class="sl-btn" id="btnDecFoldAll" data-testid="dec-fold-all" title="Fold every decision" aria-label="Fold every decision">&#9656;&#9656;</button>
             <button type="button" class="sl-btn primary" id="btnDecAdd" data-testid="dec-add-btn">+ Decision</button>
+        </div>
         </div>
     </div>
 
@@ -1232,7 +1238,7 @@
 <script src="solution-terms.js?v=2"></script>
 <script src="solution-links.js?v=5"></script>
 <script src="solution-topics.js?v=3"></script>
-<script src="solution-decisions.js?v=3"></script>
+<script src="solution-decisions.js?v=4"></script>
 <script src="solution-lens.js?v=1"></script>
 <script src="solution-activity.js?v=1"></script>
 <script src="solution-changes.js?v=1"></script>

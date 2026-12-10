@@ -5,7 +5,14 @@
 .rv-page .dw-wrap { max-width: none; margin: 0; }
 
 .rv-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; background: #F8FAFC; border-bottom: 1px solid #E5E7EB; }
-.rv-tools .ps-select { min-width: 150px; }
+/* Story 7057: the filters sit in one row on a wide screen and two to a row on a phone (a Picasso dropdown is full
+   width unless told otherwise, which stacked them down half the page). */
+.rv-tools .ps-select { width: auto; flex: 0 1 170px; min-width: 140px; }
+.rv-tools-sum { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 600px) {
+    .rv-tools .rv-search { flex: 1 1 100%; }
+    .rv-tools .ps-select { flex: 1 1 calc(50% - 8px); min-width: 0; }
+}
 .rv-search { flex: 1 1 260px; min-width: 180px; padding: 7px 10px; font: inherit; font-size: 14px; border: 1px solid #C9CDD6; border-radius: 4px; }
 .rv-pane-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }
 .rv-count { font-weight: 650; font-size: 14px; }

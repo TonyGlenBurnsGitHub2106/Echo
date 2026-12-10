@@ -112,7 +112,12 @@
         build();
         mOpts = opts || {};
         q('#dwShBadge').textContent = mOpts.badge || 'Daily Work';
-        q('#dwShTitle').textContent = mOpts.title || '';
+        // Story 7057 (Tony, 2026-12-10, the New review modal: "get rid of the review label and new review label ... then we
+        // don't need the hr on top either"): badge: false shows no badge, and a sheet with no heading draws none -- the
+        // heading's rule went with it. The X stays.
+        q('#dwShBadge').hidden = mOpts.badge === false;
+        q('#dwShTitle').textContent = mOpts.heading === false ? '' : (mOpts.title || '');
+        q('#dwShTitle').hidden = !q('#dwShTitle').textContent;
         q('.dw-sh-fields').innerHTML = mOpts.html || '';
         q('.dw-sh-extra').innerHTML = mOpts.extraHtml || '';
         q('[data-sh="save"]').textContent = mOpts.saveLabel || 'Save';

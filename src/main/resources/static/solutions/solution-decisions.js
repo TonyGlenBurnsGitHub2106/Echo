@@ -128,6 +128,7 @@
         list.innerHTML = l.rows.length ? l.rows.map(function (rec) { return card(kind, rec); }).join('')
             : '<div class="sl-empty">' + (all ? 'Nothing here matches.' : (kind === 'question' ? 'No questions yet. + Question asks one.' : 'No decisions yet. + Decision records one.')) + '</div>';
         $(EL[kind].more).hidden = !l.more;
+        if (kind === 'decision') paintFoldAll();
         SL.status(total + ' ' + NOUN[kind][total === 1 ? 0 : 1] + (all !== total ? ' shown (' + all + ' in all)' : ''));
     }
 
@@ -155,6 +156,23 @@
         var cls = (rec.statusCode === 'answered' || rec.statusCode === 'accepted') ? ' sl-dq-done'
             : (rec.statusCode === 'dropped' || rec.statusCode === 'superseded' || rec.statusCode === 'rejected' || rec.statusCode === 'deprecated' ? ' sl-dq-quiet' : '');
         return '<div class="sl-topic sl-dq' + cls + (open ? '' : ' folded') + '" data-dq="' + rec.id + '" data-testid="dq-card">' + head + body + '</div>';
+    }
+
+    // Story 7054 follow-up (Tony, 2026-12-10: "the expand collapse all icon toggle in the header"): one tap folds every
+    // decision card, the next opens them all. The icon says what the next tap does. Remembered (PicassoGroupState).
+    function anyDecisionOpen() { return mList.decision.rows.some(function (r) { return folds('decision').isOpen(String(r.id)); }); }
+    function paintFoldAll() {
+        var b = $('btnDecFoldAll');
+        if (!b) return;
+        var open = anyDecisionOpen();
+        b.innerHTML = open ? '&#9656;&#9656;' : '&#9662;&#9662;';
+        b.title = open ? 'Fold every decision' : 'Open every decision';
+        b.setAttribute('aria-label', b.title);
+        b.disabled = !mList.decision.rows.length;
+    }
+    function foldAllDecisions() {
+        if (anyDecisionOpen()) folds('decision').collapseAll(); else folds('decision').expandAll();
+        draw('decision');
     }
 
     function metaLine(kind, rec) {
@@ -529,6 +547,9 @@
         $('fDecSearch').addEventListener('input', function () { clearTimeout(mTimer); mTimer = setTimeout(function () { saveFilter('decision'); loadFirst('decision'); }, TYPING_PAUSE_MS); });
         $('fDecSearch').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(mTimer); saveFilter('decision'); loadFirst('decision'); } });
         $('btnDecAdd').addEventListener('click', function () { openEditor('decision', 0); });
+        $('btnDecFoldAll').addEventListener('click', foldAllDecisions);
+        // The tool row rolls up and stays the way it was left.
+        window.Picasso.rollup.attach({ key: 'leo.sl.decisions.tools.collapsed', pane: $('toolbar-decisions'), toggle: $('decToolsToggle') });
         $('dqViewAccept').addEventListener('click', function () { SL.guard($('dqViewAccept'), function () { return moveStatus('accepted'); }); });
         $('dqViewReject').addEventListener('click', function () { SL.guard($('dqViewReject'), function () { return moveStatus('rejected'); }); });
         $('dqViewDeprecate').addEventListener('click', function () { SL.guard($('dqViewDeprecate'), function () { return moveStatus('deprecated'); }); });

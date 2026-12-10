@@ -8,6 +8,10 @@
      When Echo starts on a new version it leaves each new version's section in the Rex Inbox nook (AgentNotes.java).
      tools\Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.54.0
+
+None. Page changes only (Update Times categories, Decisions and Reviews headers, the review form); nothing changed for agents.
+
 ## 1.53.0
 
 **Your echo-db skill changed: re-run `install-agent-skills.cmd`.** Echo's database now has `v_SysTables` and `v_SysColumns`, the same views Leonardo has. Read a table's columns from `v_SysColumns` before writing SQL against it, instead of guessing. The skill has the queries. Resolve this note when you have re-installed.

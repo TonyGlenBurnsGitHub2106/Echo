@@ -9,6 +9,12 @@
  *     bar for its share of the whole; then the time between the steps and the whole.
  * Folds are remembered in the database (PicassoViewState, echo.ut.*); a card never folded before is open when it is
  * the newest update or the averages, folded otherwise. Print is a report of what the page shows.
+ *
+ * Story 7056 (2026-12-10). Tony: "add ... a summary of each run that has category times ... 1. Downloading / pulling
+ * 2 Service stopping and starting. 3. SQL times, which combine times for all SQL operations. ... a toggle that shows one
+ * or the other, as I never want to see them both at once. Then have drill down that lets me click into the detail for
+ * any one of them." Categories / Steps switches every card at once (remembered, echo.ut.view; Categories when never
+ * chosen). A category's row opens its steps in a modal. Steps are sorted into categories here, by name (CATS).
  */
 (function () {
     'use strict';
@@ -50,6 +56,122 @@
         return pad(h) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()) + '.' + String(d.getMilliseconds() + 1000).slice(1) + ' ' + ap;
     }
     var OUTCOME = { done: 'Done', uptodate: 'Already up to date', failed: 'Failed' };
+
+    // ---- Story 7056: categories ----------------------------------------------------------------------------------
+    // A step belongs to the first category whose rule matches its name; anything else is Other steps.
+    var CATS = [
+        { key: 'download', name: 'Download and pull', note: 'getting the new program: git pull, or finding and downloading the release',
+          test: /^(Get the newest source|Find and check the newest release|Download the program)/i },
+        { key: 'service', name: 'Stop and start Echo', note: 'stopping Echo, starting it, and waiting until it answers',
+          test: /^(Stop Echo|Start Echo|Check that Echo answers)/i },
+        { key: 'sql', name: 'SQL', note: 'every database step: the backup and the database update, all its scripts',
+          test: /^(Database\b|Back up the database)/i },
+        { key: 'other', name: 'Other steps', note: 'getting ready, checks, swapping the program in', test: null }
+    ];
+    function catOf(stepName) {
+        for (var i = 0; i < CATS.length; i++) if (CATS[i].test && CATS[i].test.test(stepName || '')) return CATS[i];
+        return CATS[CATS.length - 1];
+    }
+    /** One update's time per category: [{cat, ms, steps}], every category listed, in CATS order. */
+    function categoriesOf(r) {
+        var out = CATS.map(function (c) { return { cat: c, ms: 0, steps: [] }; });
+        (r.steps || []).forEach(function (s) {
+            var c = catOf(s.name), row = out.filter(function (o) { return o.cat === c; })[0];
+            row.ms += Number(s.ms) || 0; row.steps.push(s);
+        });
+        return out;
+    }
+    function view() { return vsGet('view') === 'steps' ? 'steps' : 'categories'; }
+    function bar(ms, base, cls, forPrint) {
+        return forPrint ? '' : '<td class="bar"><div class="ut-bar ' + (cls || '') + '" style="width:' + Math.min(100, Math.round((Number(ms) || 0) * 100 / Math.max(1, base))) + '%"></div></td>';
+    }
+    function catTable(r, forPrint) {
+        var cats = categoriesOf(r), base = Math.max(1, r.wholeMs), biggest = null;
+        cats.forEach(function (c) { if (c.steps.length && (!biggest || c.ms > biggest.ms)) biggest = c; });
+        return '<table class="ut-steps ut-cats" data-testid="ut-cat-table"><thead><tr><th>Category</th><th class="num">Took</th><th class="num">Steps</th>' +
+               (forPrint ? '' : '<th class="bar">Share of the whole</th><th class="go"></th>') + '</tr></thead><tbody>' +
+               cats.map(function (c) {
+                   var drill = !forPrint && c.steps.length;
+                   return '<tr class="' + (c === biggest ? 'slowest' : '') + (drill ? ' ut-drillrow' : '') + '" data-cat="' + c.cat.key + '" data-testid="ut-cat-row">' +
+                          '<td class="name">' + esc(c.cat.name) + '</td><td class="num">' + secs(c.ms) + '</td><td class="num">' + c.steps.length + '</td>' +
+                          bar(c.ms, base, '', forPrint) +
+                          (forPrint ? '' : '<td class="go">' + (drill ? '<button type="button" class="ut-btn ut-small" data-drill="' + c.cat.key + '" data-testid="ut-cat-drill">Steps</button>' : '') + '</td>') + '</tr>';
+               }).join('') +
+               '<tr class="between" data-testid="ut-between-row"><td class="name">Between the steps</td><td class="num">' + secs(r.betweenMs) + '</td><td></td>' +
+                 bar(r.betweenMs, base, 'between', forPrint) + (forPrint ? '' : '<td></td>') + '</tr>' +
+               '<tr class="whole" data-testid="ut-whole-row"><td class="name">The whole update</td><td class="num">' + secs(r.wholeMs) + '</td><td class="num">' + (r.steps || []).length + '</td>' +
+                 bar(r.wholeMs, base, 'whole', forPrint) + (forPrint ? '' : '<td></td>') + '</tr>' +
+               '</tbody></table>';
+    }
+    /** The averages by category: over the last finished updates loaded (the same ones the step averages use). */
+    function catAverages() {
+        var done = mRuns.filter(function (r) { return r.outcome === 'done'; }).slice(0, mLastN);
+        var rows = CATS.map(function (c) { return { cat: c, total: 0, max: 0, runs: 0 }; });
+        var whole = { total: 0, max: 0 }, between = { total: 0, max: 0 };
+        done.forEach(function (r) {
+            categoriesOf(r).forEach(function (c, i) {
+                if (!c.steps.length) return;
+                rows[i].total += c.ms; rows[i].max = Math.max(rows[i].max, c.ms); rows[i].runs++;
+            });
+            whole.total += r.wholeMs || 0; whole.max = Math.max(whole.max, r.wholeMs || 0);
+            between.total += r.betweenMs || 0; between.max = Math.max(between.max, r.betweenMs || 0);
+        });
+        return { n: done.length, rows: rows, whole: whole, between: between };
+    }
+    function catAvgTable(forPrint) {
+        var a = catAverages(), n = Math.max(1, a.n), base = a.whole.total / n, biggest = null;
+        a.rows.forEach(function (r) { if (r.runs && (!biggest || r.total / r.runs > biggest.total / biggest.runs)) biggest = r; });
+        function line(cls, name, avg, max, inn, barCls, key) {
+            var drill = !forPrint && key;
+            return '<tr class="' + cls + (drill ? ' ut-drillrow' : '') + '"' + (key ? ' data-cat="' + key + '"' : '') + ' data-testid="ut-avg-cat-row"><td class="name">' + esc(name) + '</td>' +
+                   '<td class="num">' + secs(avg) + '</td><td class="num">' + secs(max) + '</td><td class="num">' + inn + '</td>' + bar(avg, base, barCls, forPrint) +
+                   (forPrint ? '' : '<td class="go">' + (drill ? '<button type="button" class="ut-btn ut-small" data-drill-avg="' + key + '" data-testid="ut-avg-cat-drill">Steps</button>' : '') + '</td>') + '</tr>';
+        }
+        return '<table class="ut-steps ut-cats" data-testid="ut-avg-cat-table"><thead><tr><th>Category</th><th class="num">Average</th><th class="num">Longest</th><th class="num">In</th>' +
+               (forPrint ? '' : '<th class="bar">Share of the whole</th><th class="go"></th>') + '</tr></thead><tbody>' +
+               a.rows.map(function (r) {
+                   return line(r === biggest ? 'slowest' : '', r.cat.name, r.runs ? r.total / r.runs : 0, r.max, r.runs + ' of ' + a.n, '', r.runs ? r.cat.key : null);
+               }).join('') +
+               line('between', 'Between the steps', a.between.total / n, a.between.max, a.n + ' of ' + a.n, 'between', null) +
+               line('whole', 'The whole update', a.whole.total / n, a.whole.max, a.n + ' of ' + a.n, 'whole', null) +
+               '</tbody></table>';
+    }
+
+    // ---- Story 7056: the drill-down modal ---------------------------------------------------------------------------
+    function openDrill(title, sub, html) {
+        $('utDrillTitle').textContent = title;
+        $('utDrillSub').textContent = sub;
+        $('utDrillBody').innerHTML = html;
+        $('utDrill').classList.add('open');
+        $('utDrillClose').focus();
+    }
+    function closeDrill() { $('utDrill').classList.remove('open'); }
+    function drillRun(r, key) {
+        var c = categoriesOf(r).filter(function (x) { return x.cat.key === key; })[0];
+        if (!c) return;
+        var base = Math.max(1, c.ms);
+        openDrill(c.cat.name + ': ' + secs(c.ms), dateTime(r.finished) + ', ' + versions(r) + '. ' + c.cat.note + '.',
+            '<table class="ut-steps" data-testid="ut-drill-table"><thead><tr><th class="num">#</th><th>Step</th><th class="when">Started</th><th class="num">Took</th>' +
+            '<th class="bar">Share of ' + esc(c.cat.name) + '</th><th class="detail">Detail</th></tr></thead><tbody>' +
+            c.steps.map(function (s) {
+                return '<tr data-testid="ut-drill-row"><td class="num">' + s.number + '</td><td class="name">' + esc(s.name) + '</td><td class="when">' + esc(timeOnly(s.started)) + '</td>' +
+                       '<td class="num">' + secs(s.ms) + '</td>' + bar(s.ms, base, '', false) + '<td class="detail">' + esc(s.detail || '') + '</td></tr>';
+            }).join('') +
+            '<tr class="whole"><td></td><td class="name">' + esc(c.cat.name) + ', all ' + c.steps.length + '</td><td class="when"></td><td class="num">' + secs(c.ms) + '</td>' +
+            bar(c.ms, base, 'whole', false) + '<td class="detail">' + Math.round(c.ms * 100 / Math.max(1, r.wholeMs)) + '% of the whole update</td></tr></tbody></table>');
+    }
+    function drillAverage(key) {
+        var c = CATS.filter(function (x) { return x.key === key; })[0];
+        var steps = mAverages.filter(function (a) { return a.kind === 'step' && catOf(a.name) === c; });
+        var total = steps.reduce(function (t, a) { return t + (a.avgMs || 0); }, 0);
+        openDrill(c.name + ': ' + secs(total) + ' on average', 'Each step\'s average over the last finished updates. ' + c.note + '.',
+            '<table class="ut-steps" data-testid="ut-drill-table"><thead><tr><th>Step</th><th class="num">Average</th><th class="num">Longest</th><th class="num">In</th>' +
+            '<th class="bar">Share of ' + esc(c.name) + '</th></tr></thead><tbody>' +
+            steps.map(function (a) {
+                return '<tr data-testid="ut-drill-row"><td class="name">' + esc(a.name) + '</td><td class="num">' + secs(a.avgMs) + '</td><td class="num">' + secs(a.maxMs) + '</td>' +
+                       '<td class="num">' + a.runCount + ' of ' + a.ofRuns + '</td>' + bar(a.avgMs, Math.max(1, total), '', false) + '</tr>';
+            }).join('') + '</tbody></table>');
+    }
 
     // ---- folds, remembered in the database ------------------------------------------------------------------------
     function vsGet(k) { try { return (window.PicassoViewState && window.PicassoViewState.get(VS + k)) || ''; } catch (e) { return ''; } }
@@ -105,11 +227,11 @@
             '<div class="ut-card ut-avg" data-key="avg" data-testid="ut-avg-card">' +
               '<div class="ut-head" role="button" tabindex="0" aria-expanded="true" data-testid="ut-avg-head">' +
                 '<h2>Where the time goes</h2>' +
-                '<span class="ut-sub">the last ' + (n === 1 ? 'finished update' : n + ' finished updates') + ', the slowest step in bold</span>' +
+                '<span class="ut-sub">the last ' + (n === 1 ? 'finished update' : n + ' finished updates') + ', the slowest ' + (view() === 'categories' ? 'category' : 'step') + ' in bold</span>' +
                 '<span class="ut-whole">' + (whole ? secs(whole.avgMs) + ' on average' : '') + '</span>' +
                 '<span class="ut-chev" aria-hidden="true">&#9662;</span>' +
               '</div>' +
-              '<div class="ut-body">' + averagesTable(mAverages, false) + '</div>' +
+              '<div class="ut-body">' + (view() === 'categories' ? catAvgTable(false) : averagesTable(mAverages, false)) + '</div>' +
             '</div>';
         var card = host.querySelector('.ut-card');
         setFold(card, isFolded('avg', true), false);
@@ -153,7 +275,7 @@
                  '</div>' +
                  '<div class="ut-body">' +
                    (r.message ? '<p class="ut-msg">' + esc(r.message) + '</p>' : '') +
-                   stepsTable(r, false) +
+                   (view() === 'categories' ? catTable(r, false) : stepsTable(r, false)) +
                  '</div>' +
                '</div>';
     }
@@ -176,7 +298,16 @@
         $('utIntro').textContent = (mTotal === 1 ? 'One update' : mTotal + ' updates') + ' timed. The last one, on ' + dateTime(last.finished) +
             ', took ' + secs(last.wholeMs) + ' from start to finish. Tap an update to see its steps.';
     }
+    function paintView() {
+        var v = view();
+        ['categories', 'steps'].forEach(function (k) {
+            var b = $(k === 'categories' ? 'btnViewCats' : 'btnViewSteps');
+            b.classList.toggle('on', v === k);
+            b.setAttribute('aria-pressed', v === k ? 'true' : 'false');
+        });
+    }
     function paint() {
+        paintView();
         paintAverages();
         paintRuns();
         paintIntro();
@@ -204,12 +335,14 @@
         var open = {};
         cards().forEach(function (c) { if (!c.classList.contains('folded')) open[c.getAttribute('data-key')] = 1; });
         var html = '<p>' + esc($('utIntro').textContent) + '</p>';
-        if (mAverages.length && open.avg) html += '<h2>Where the time goes</h2>' + averagesTable(mAverages, true);
+        var cat = view() === 'categories';
+        html += '<p>Shown by ' + (cat ? 'category' : 'step') + '.</p>';
+        if (mAverages.length && open.avg) html += '<h2>Where the time goes</h2>' + (cat ? catAvgTable(true) : averagesTable(mAverages, true));
         if (!mRuns.length) return html + '<p>No update has been timed yet.</p>';
         html += '<h2>' + (mRuns.length === 1 ? 'One update' : mRuns.length + ' updates') + '</h2>';
         mRuns.forEach(function (r) {
             html += '<h3>' + esc(dateTime(r.finished)) + ', ' + esc(versions(r)) + ', ' + esc(OUTCOME[r.outcome] || r.outcome) + ', ' + secs(r.wholeMs) + '</h3>';
-            if (open['run.' + r.id]) html += (r.message ? '<p>' + esc(r.message) + '</p>' : '') + stepsTable(r, true);
+            if (open['run.' + r.id]) html += (r.message ? '<p>' + esc(r.message) + '</p>' : '') + (cat ? catTable(r, true) : stepsTable(r, true));
         });
         return html;
     }
@@ -225,6 +358,26 @@
         paintFoldAll();
     });
     $('btnReload').addEventListener('click', function () { load(false); });
+    // Story 7056: Categories or Steps, never both; the choice is remembered.
+    function setView(v) { if (view() === v) return; vsSet('view', v); paint(); }
+    $('btnViewCats').addEventListener('click', function () { setView('categories'); });
+    $('btnViewSteps').addEventListener('click', function () { setView('steps'); });
+    // A category row, or its Steps button, opens that category's steps.
+    function onDrill(e) {
+        var b = e.target.closest('[data-drill],[data-drill-avg],.ut-drillrow');
+        if (!b) return;
+        var row = b.closest('tr'), key = b.getAttribute('data-drill') || b.getAttribute('data-drill-avg') || (row && row.getAttribute('data-cat'));
+        if (!key) return;
+        if (b.closest('.ut-avg')) { drillAverage(key); return; }
+        var card = b.closest('.ut-card'), id = card ? +card.getAttribute('data-id') : 0;
+        var r = mRuns.filter(function (x) { return x.id === id; })[0];
+        if (r) drillRun(r, key);
+    }
+    $('utList').addEventListener('click', onDrill);
+    $('utAverages').addEventListener('click', onDrill);
+    $('utDrillX').addEventListener('click', closeDrill);
+    $('utDrillClose').addEventListener('click', closeDrill);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('utDrill').classList.contains('open')) closeDrill(); });
     $('btnMore').addEventListener('click', function () { load(true); });
 
     function paintCrumbs() {

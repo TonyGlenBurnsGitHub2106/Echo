@@ -16,7 +16,7 @@
     <link rel="stylesheet" href="/picasso-base.css?v=6">
     <link rel="stylesheet" href="/solutions/solutions.css?v=61">
     <link rel="stylesheet" href="/picasso-crumbs.css?v=2">
-    <link rel="stylesheet" href="/settings/update-times.css?v=1">
+    <link rel="stylesheet" href="/settings/update-times.css?v=2">
     <!-- Story 6946: Page Themes, worn from the icon band's palette (after this page's stylesheets). -->
     <script src="/theme-concepts/theme-concepts-data.js?v=1"></script>
     <script src="/theme-concepts/theme-concepts-more.js?v=1"></script>
@@ -35,6 +35,11 @@
         <div class="sl-wrap ut-wrap">
             <p class="ut-intro" id="utIntro" data-testid="ut-intro">Loading&hellip;</p>
             <div class="ut-tools">
+                <!-- Story 7056: by category or by step, never both; remembered -->
+                <div class="ut-seg" role="group" aria-label="Show the times by" data-testid="ut-view">
+                    <button type="button" class="ut-btn" id="btnViewCats" aria-pressed="true" data-testid="ut-view-categories" title="Download, stop and start, SQL, and the rest">Categories</button>
+                    <button type="button" class="ut-btn" id="btnViewSteps" aria-pressed="false" data-testid="ut-view-steps" title="Every step on its own">Steps</button>
+                </div>
                 <button type="button" class="ut-btn" id="btnFoldAll" data-testid="ut-fold-all" title="Open or fold every card">Fold all</button>
                 <button type="button" class="ut-btn" id="btnReload" data-testid="ut-reload" title="Read the times again">Refresh</button>
             </div>
@@ -47,12 +52,22 @@
     </div>
     <div class="sl-status" id="statusBar" data-testid="update-times-status">Echo | Update Times</div>
 </div>
+<!-- Story 7056: one category's steps (a run's, or the averages'). Closes by its X, its Close, or Escape. -->
+<div class="sl-overlay" id="utDrill" data-testid="ut-drill">
+    <div class="sl-modal ut-drill" role="dialog" aria-labelledby="utDrillTitle">
+        <button type="button" class="ut-x" id="utDrillX" aria-label="Close" title="Close" data-testid="ut-drill-x">&times;</button>
+        <h2 id="utDrillTitle" data-testid="ut-drill-title"></h2>
+        <div class="ut-drill-sub" id="utDrillSub" data-testid="ut-drill-sub"></div>
+        <div class="ut-drill-body" id="utDrillBody" data-testid="ut-drill-body"></div>
+        <div class="foot"><button type="button" class="ut-btn ut-primary" id="utDrillClose" data-testid="ut-drill-close">Close</button></div>
+    </div>
+</div>
 <!-- What Print prints: the times as the page shows them, drawn at print time. -->
 <div id="utReport" hidden data-testid="ut-report"></div>
 <script src="/picasso-utils.js?v=65"></script>
 <script src="/auth.js?v=38"></script>
 <script src="/picasso-view-state.js?v=4"></script>
 <script src="/picasso-crumbs.js?v=1"></script>
-<script src="/settings/update-times.js?v=1"></script>
+<script src="/settings/update-times.js?v=2"></script>
 </body>
 </html>

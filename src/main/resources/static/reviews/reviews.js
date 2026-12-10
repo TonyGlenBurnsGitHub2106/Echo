@@ -6,7 +6,7 @@
 (function () {
     'use strict';
 
-    var KEY_TAB = 'echo.rv.list.tab', KEY_FILTERS = 'echo.rv.list.filters', KEY_OPEN = 'echo.rv.list.open', KEY_TOOLS = 'echo.rv.rollup.tools';
+    var KEY_TAB = 'echo.rv.list.tab', KEY_FILTERS = 'echo.rv.list.filters', KEY_OPEN = 'echo.rv.list.open', KEY_TOOLS = 'echo.rv.rollup.head';   // Story 7057: a new key, so the filters start rolled up once for everyone
     var RV = window.RV, esc = RV.esc;
     var mReviews = [], mFindings = [], mReport = 'person', mOpen = {}, mTimer = 0, mLoaded = {};
 
@@ -19,6 +19,18 @@
     }
     var mFOpen = true;   // the Findings tab: only open ones (open or disputed), or every live finding
     function saveFilters() { RV.vsSet(KEY_FILTERS, JSON.stringify(filters())); }
+
+    // Story 7057 (Tony, 2026-12-10: "reviews needs full header rollup. The filters alone take up half the page."): the
+    // filters start rolled up, and the Filters button says what they are set to, so a rolled-up filter is never a surprise.
+    function paintToolsSummary() {
+        var f = filters(), bits = [($('rvStatus').selectedOptions[0] || {}).text || 'Active'];
+        if (f.q) bits.push('""' + (f.q.length > 24 ? f.q.slice(0, 24) + '...' : f.q) + '""');
+        if (f.person) bits.push(($('rvPerson').selectedOptions[0] || {}).text);
+        if (f.kind) bits.push(($('rvKindF').selectedOptions[0] || {}).text);
+        if (f.sev) bits.push(($('rvSev').selectedOptions[0] || {}).text);
+        $('rvToolsSum').textContent = 'Filters: ' + bits.join(', ');
+        $('btnTools').title = 'Show or hide the filters (' + bits.join(', ') + ')';
+    }
     function refresh(sel) { if (window.PicassoSelect && window.PicassoSelect.refresh) window.PicassoSelect.refresh(sel); }
 
     function setTab(t) {
@@ -219,7 +231,7 @@
         $('rvKindF').innerHTML = '<option value="">Any kind</option>' + K.map(function (k) { return '<option value="' + k.id + '">' + esc(k.name) + '</option>'; }).join('');
     }
 
-    function later() { clearTimeout(mTimer); mTimer = setTimeout(function () { saveFilters(); load(); }, 300); }
+    function later() { paintToolsSummary(); clearTimeout(mTimer); mTimer = setTimeout(function () { saveFilters(); load(); }, 300); }
 
     (async function () {
         var t = await window.LWAuth.ensureAuth();
@@ -227,7 +239,12 @@
         if (window.PicassoViewState && window.PicassoViewState.sync) { try { await window.PicassoViewState.sync('echo.'); } catch (e) { /* the cache will do */ } }
         if (window.PicassoCrumbs) window.PicassoCrumbs.render($('rvCrumbs'), [{ label: 'Echo', href: '/', testid: 'reviews-crumb-echo' }],
             { page: 'reviews', stubBefore: '#rvTitle' });
-        if (window.Picasso.rollup) window.Picasso.rollup.attach({ key: KEY_TOOLS, pane: $('rvHeadTools'), toggle: $('btnTools') });
+        if (window.Picasso.rollup) {
+            // Rolled up until it is opened once; after that, the way it was left (Story 7057).
+            var was = RV.vsGet(KEY_TOOLS);
+            if (was !== '0' && was !== '1') window.Picasso.rollup.set(KEY_TOOLS, $('rvHeadTools'), $('btnTools'), true);
+            window.Picasso.rollup.attach({ key: KEY_TOOLS, pane: $('rvHeadTools'), toggle: $('btnTools') });
+        }
         await fillPickers();
         try {
             var saved = JSON.parse(RV.vsGet(KEY_FILTERS) || '{}');
@@ -240,6 +257,7 @@
         } catch (e) { /* start clean */ }
         try { (JSON.parse(RV.vsGet(KEY_OPEN) || '[]') || []).forEach(function (id) { mOpen[id] = true; }); } catch (e) { /* none open */ }
         ['rvStatus', 'rvPerson', 'rvKindF', 'rvSev'].forEach(function (id) { refresh($(id)); $(id).addEventListener('change', later); });
+        paintToolsSummary();
         $('rvSearch').addEventListener('input', later);
 
         Array.prototype.forEach.call(document.querySelectorAll('[data-tab]'), function (b) {

@@ -440,6 +440,9 @@ Architecture Decision Record, a common way to keep a decision log. Rex proposed 
   applies and nothing replaces it. Each of these asks first, naming the decision, and writes a log entry.
 - **Show** filters the tab: Current, Proposed, Accepted, Rejected, Deprecated, Replaced, or every
   decision.
+- **Fold and roll up.** The fold icon beside **+ Decision** folds every decision card, or opens them all; it shows
+  what the next tap does. **Decisions and tools** at the top of the tab rolls the filters and buttons away. Echo
+  remembers both.
 - **Print.** On the Decisions tab, **Print** prints the Decision Log: a table of the decisions shown,
   with number, status, date, who decided, and what replaced each one. **Print** in a decision's View
   prints that one record. Both go through the Print menu, so every place it can send to works.
@@ -1007,8 +1010,10 @@ Keep a review of someone's work: a pull request, a design, a test plan or a docu
 form for a new review and for editing: the title, the kind, whose work it is, the team, a second reviewer, the
 ticket or PR number (Subject key), a link to the work, and a Daily Work story if you want the review counted there.
 
-A review opens on its own page with four tabs:
+A review opens on its own page with four tabs, and always opens on **Details**, the first (since 12/10/2026, Story
+7057; when you open it to show one finding, it opens on Findings):
 
+- **Details**: everything about the review. **Edit** opens the same form.
 - **Rounds**: each round of the review, round 1 first. **+ Start round** begins the next one and brings every open
   finding along. Its summary starts from the kind's template. **Verdict** sets the day, the verdict (changes
   requested, approved with comments, approved) and the summary. **+ Finding** adds what to change: how much it
@@ -1016,9 +1021,13 @@ A review opens on its own page with four tabs:
   **Answer** records their answer and whether it was fixed, won't be fixed, or is disputed. **Copy** puts the round
   on the clipboard, formatted, ready to paste into Teams or an e-mail.
 - **Findings**: the cycle. Each finding once, with its status in every round it lived through. Tap one to answer it.
-- **Details**: everything about the review. **Edit** opens the same form.
 - **Links**: links to the PR, the ticket or the build, and the reviews related to this one (same subject, same
   person's work, or the same area).
+
+On the Reviews page the filters (search, status, person, kind, severity) and the **Templates** and **+ New review**
+buttons are under **Filters** in the header. They start rolled up, and the button says what the filters are set to
+("Filters: Active"), so the list gets the page. Tap it to open them, in one row on a wide screen. Echo remembers
+whether you left them open. The **+ New review** form has no heading, to leave more room, and a taller Description.
 
 On the Reviews page, the **Findings** tab answers "why did I ask for that?": search any word of the what, the why or
 their answer, across every review. **Reports** has Reviews by person, Open findings, and Why I asked by area.
@@ -1214,6 +1223,13 @@ Main menu -> Echo -> Settings:
 - **Update Times** (since 12/09/2026, Leonardo Story 7045). How long each update took, piece by piece. Open it
   from the **Update Times** button beside Update Echo here, from the Update Echo window, or from the main menu:
   Echo -> Update Times.
+  - **Categories or Steps** (since 12/10/2026, Story 7056). The two buttons at the top show the times one way or
+    the other, never both, and Echo remembers which. **Categories** (the start) adds the steps up: **Download and
+    pull** (getting the new program), **Stop and start Echo** (stopping it, starting it, waiting until it
+    answers), **SQL** (the database backup and every database update step) and **Other steps**, then the time
+    between the steps and the whole update. Tap a category, or its **Steps** button, to see the steps inside it in
+    a window: each one's time, its share of the category, and its detail. On **Where the time goes**, the same tap
+    shows each step's average. **Steps** shows every step on its own, as before. Print prints whichever you chose.
   - **Where the time goes** sums up the last 10 finished updates: each step's average and longest time, with
     the slowest step in bold.
   - Below it, every update has a card, newest first. The header shows when it finished, the versions it went

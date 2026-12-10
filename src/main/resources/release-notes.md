@@ -6,6 +6,14 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.54.0 (2026-12-10)
+
+- Update Times: **Categories** adds each update up as Download and pull, Stop and start Echo, SQL, and Other steps. **Categories** and **Steps** switch between the two, and Echo remembers which. Tap a category to see its steps.
+- Solutions, Decisions tab: a fold icon folds or opens every decision, and **Decisions and tools** rolls the tool row away. Both are remembered.
+- Reviews: the filters start rolled up under **Filters**, which now says what they are set to, and sit in one row when opened.
+- Reviews: the **+ New review** form drops its heading for more room, and Description is taller.
+- A review now opens on **Details**, its first tab.
+
 ## 1.53.0 (2026-12-10)
 
 - Database: two views copied from Leonardo, **v_SysTables** (every table) and **v_SysColumns** (every column of every table, with its type, length, default and whether it is in the primary key), so the database can say what a table holds.

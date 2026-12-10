@@ -105,8 +105,9 @@
             return '<option value="' + e.id + '"' + (e.id === r.dailyWorkEntryId ? ' selected' : '') + '>' + esc('W-' + e.id + ' ' + storyTitle(e)) + '</option>';
         }).join('');
         window.DWSheet.open({
-            badge: 'Review',
-            title: review ? num(review) + ' ' + review.title : 'New review',
+            badge: false,                                                         // Story 7057: more room for the form
+            title: review ? num(review) + ' ' + review.title : 'New review',       // still names it in a question about lost typing
+            heading: review ? true : false,                                        // an edit says which review; a new one needs no heading
             html:
                 '<label class="dw-nm-label" for="rvTitle">Title <span class="dw-req">*</span></label>' +
                 '<input type="text" id="rvTitle" class="dw-nm-input" maxlength="200" autocomplete="off" data-testid="rv-form-title" value="' + esc(r.title) + '" placeholder="What is being reviewed">' +
@@ -134,7 +135,7 @@
                 '</div>' +
                 '<div class="rv-hint">With a story picked, each round with a verdict leaves a note on it, so Days and the Daily Work reports count the review.</div>' +
                 '<label class="dw-nm-label" for="rvDesc">Description</label>' +
-                '<textarea id="rvDesc" class="dw-nm-text small" data-dw-format data-testid="rv-form-desc">' + esc(r.description) + '</textarea>',
+                '<textarea id="rvDesc" class="dw-nm-text" rows="6" data-dw-format data-testid="rv-form-desc">' + esc(r.description) + '</textarea>',
             onOpen: function (sh) {
                 wireAdd(sh.querySelector('#rvAuthor'), 'contacts', sh.querySelector('#rvTeam'));
                 wireAdd(sh.querySelector('#rvSecond'), 'contacts', sh.querySelector('#rvTeam'));

@@ -48,3 +48,22 @@
     .ut-steps td.when, .ut-steps th.when, .ut-steps td.detail, .ut-steps th.detail { display: none; }
     .ut-steps td.bar { width: 25%; min-width: 40px; }
 }
+
+/* Story 7056: Categories / Steps, and the drill-down */
+.ut-seg { display: inline-flex; margin-right: 6px; }
+.ut-seg .ut-btn { border-radius: 0; }
+.ut-seg .ut-btn:first-child { border-radius: 4px 0 0 4px; }
+.ut-seg .ut-btn:last-child { border-radius: 0 4px 4px 0; border-left: none; }
+.ut-seg .ut-btn.on { background: #2563EB; border-color: #2563EB; color: #fff; }
+.ut-btn.ut-small { padding: 2px 9px; font-size: 9.5pt; }
+.ut-btn.ut-primary { background: #2563EB; border-color: #2563EB; color: #fff; }
+.ut-steps tr.ut-drillrow { cursor: pointer; }
+.ut-steps tr.ut-drillrow:hover td { background: #F5F8FF; }
+.ut-steps td.go, .ut-steps th.go { width: 1%; white-space: nowrap; text-align: right; }
+.ut-drill { width: min(820px, 100%); position: relative; }
+.ut-drill h2 { margin: 0 40px 4px 0; font-size: 13pt; }
+.ut-drill-sub { font-size: 10pt; color: #6B7280; margin-bottom: 8px; }
+.ut-drill-body { overflow-x: auto; }
+.ut-x { position: absolute; top: 10px; right: 10px; width: 34px; height: 34px; border: 1px solid #D1D5DB; border-radius: 50%; background: #fff;
+        font-size: 18px; line-height: 1; color: #4B5563; cursor: pointer; }
+.ut-x:hover { background: #F3F4F6; }
