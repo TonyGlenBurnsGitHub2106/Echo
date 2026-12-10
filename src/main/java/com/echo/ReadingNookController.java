@@ -24,7 +24,7 @@ import java.util.Map;
  * is given it on purpose.
  *
  *   GET    /api/reading-nook?view=inbox                  the nook's files, newest first
- *   GET    /api/reading-nook/counts                      {key: count} for every nook
+ *   GET    /api/reading-nook/counts                      {key: count} for every nook (open files only, Story 7052)
  *   GET    /api/reading-nook/nooks                       every nook in menu order: {key, label, description, builtIn, id, count}
  *   POST   /api/reading-nook/nooks      {label, description}   add a nook (its folder is named from the label)
  *   PUT    /api/reading-nook/nooks/{id} {label, description}   rename an added nook (its folder never changes)
@@ -36,6 +36,7 @@ import java.util.Map;
  *   POST   /api/reading-nook/move   {view, name, to}     to another nook; answers the file where it landed
  *   POST   /api/reading-nook/copy   {view, name, to}     a copy in another nook
  *   POST   /api/reading-nook/rename {view, name, newName}
+ *   POST   /api/reading-nook/resolve {view, name, resolved}  Story 7052: handled (true) or open again (false)
  *   DELETE /api/reading-nook/file?view=&name=            into the Trash (never off the disk)
  *   POST   /api/reading-nook/empty-trash                 every Trash file to the Windows Recycle Bin; {emptied}
  *   GET    /api/reading-nook/search?q=                   every nook: [{file, snippet}]
@@ -128,6 +129,12 @@ public class ReadingNookController {
         return ResponseEntity.ok(nook.move(b.view, b.name, b.to));
     }
 
+    /** Story 7052: Resolve -- a handled file stays in its nook but drops out of the open list and the counts. */
+    @PostMapping("/resolve")
+    public ResponseEntity<?> resolve(@RequestBody(required = false) ResolveRequest b) {
+        if (b == null || b.resolved == null) throw new IllegalArgumentException("Say which file, and resolved true or false.");
+        return ResponseEntity.ok(nook.resolve(b.view, b.name, b.resolved));
+    }
     @PostMapping("/copy")
     public ResponseEntity<?> copy(@RequestBody(required = false) MoveRequest b) {
         if (b == null) throw new IllegalArgumentException("Say which file to copy, and where.");
@@ -196,6 +203,8 @@ public class ReadingNookController {
     public ResponseEntity<?> failed(IllegalStateException ex) { return ResponseEntity.status(500).body(Map.of("error", ex.getMessage())); }
 
     public static class MoveRequest { public String view; public String name; public String to; }
+
+    public static class ResolveRequest { public String view; public String name; public Boolean resolved; }
 
     public static class RenameRequest { public String view; public String name; public String newName; }
 

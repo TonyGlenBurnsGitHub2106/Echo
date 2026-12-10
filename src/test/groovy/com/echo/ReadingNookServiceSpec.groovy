@@ -288,4 +288,90 @@ class ReadingNookServiceSpec extends EchoSpockBaseSpec {
         then:
         names == ['one.txt', 'two.txt']
     }
+
+    // ---- Story 7052: Resolve ----
+
+    def "resolve should keep the file in its nook, mark it resolved, and take it out of the open count"() {
+
+        given:
+        Path inbox = Files.createDirectories(tmp.resolve('reading-nook/inbox'))
+        Files.writeString(inbox.resolve('a.md'), '# A')
+        Files.writeString(inbox.resolve('b.md'), '# B')
+
+        when:
+        ReadingNookService.NookFile f = nook.resolve('inbox', 'a.md', true)
+
+        then:
+        f.resolved()
+        nook.list('inbox').collectEntries { [(it.name()): it.resolved()] } == ['a.md': true, 'b.md': false]
+        nook.count('inbox') == 1
+        Files.exists(inbox.resolve('a.md'))
+    }
+
+    def "the resolved list should never show up as a file, and cannot be opened"() {
+
+        given:
+        Path inbox = Files.createDirectories(tmp.resolve('reading-nook/inbox'))
+        Files.writeString(inbox.resolve('a.md'), '# A')
+        nook.resolve('inbox', 'a.md', true)
+
+        when:
+        nook.text('inbox', '.resolved')
+
+        then:
+        Files.exists(inbox.resolve('.resolved'))
+        nook.list('inbox')*.name() == ['a.md']
+        thrown(IllegalArgumentException)
+    }
+
+    def "reopening should bring a resolved file back into the open count"() {
+
+        given:
+        Path inbox = Files.createDirectories(tmp.resolve('reading-nook/inbox'))
+        Files.writeString(inbox.resolve('a.md'), '# A')
+        nook.resolve('inbox', 'a.md', true)
+
+        when:
+        ReadingNookService.NookFile f = nook.resolve('inbox', 'a.md', false)
+
+        then:
+        !f.resolved()
+        nook.count('inbox') == 1
+    }
+
+    def "a resolved file should stay resolved through a move and a rename, but come back open from the Trash"() {
+
+        given:
+        Path inbox = Files.createDirectories(tmp.resolve('reading-nook/inbox'))
+        Files.writeString(inbox.resolve('a.md'), '# A')
+        nook.resolve('inbox', 'a.md', true)
+
+        when:
+        ReadingNookService.NookFile moved = nook.move('inbox', 'a.md', 'archive')
+        ReadingNookService.NookFile renamed = nook.rename('archive', moved.name(), 'kept')
+        nook.delete('archive', renamed.name())
+        ReadingNookService.NookFile back = nook.move('trash', renamed.name(), 'inbox')
+
+        then:
+        moved.resolved()
+        renamed.resolved()
+        renamed.name() == 'kept.md'
+        !back.resolved()
+        nook.count('inbox') == 1
+        !nook.resolvedIn(inbox).contains('a.md')
+    }
+
+    def "a file in the Trash cannot be resolved"() {
+
+        given:
+        Path trash = Files.createDirectories(tmp.resolve('reading-nook/trash'))
+        Files.writeString(trash.resolve('t.md'), '# T')
+
+        when:
+        nook.resolve('trash', 't.md', true)
+
+        then:
+        IllegalArgumentException ex = thrown()
+        ex.message.contains('Restore it first')
+    }
 }

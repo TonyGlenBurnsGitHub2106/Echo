@@ -1094,6 +1094,21 @@ Since 12/09/2026 (Echo 1.49.0, Stories 7047 to 7049), the nook does what Leonard
 - **Open folder** shows the nook's folder in Explorer.
 - Not brought over from Leonardo, because Echo has no place for them: e-mailing a file, and Leonardo Files.
 
+Since 12/10/2026 (Story 7052), a message you have read and handled is **resolved**, not moved:
+
+- **Resolve.** Every file has a **Resolve** button, on its row and in its View sheet. It asks first, then the file
+  stays in its nook but leaves the open list and the nook's count. A resolved file shows a green edge and a
+  green **Resolved** tick. **Reopen** puts it back on the open list.
+- **Open only / Showing all.** The button beside Search says what you are seeing. **Open only** (the start)
+  hides resolved files. Tap it and it reads **Showing all**, with resolved files listed too. Echo remembers
+  which one you chose. Search always looks through everything, and the Trash has no Resolve.
+- **The counts** on the tabs and the main menu count open files only, so a resolved notification no longer
+  counts as unread.
+- A resolved file stays resolved when you move or rename it. Sent to the Trash and restored, it comes back open.
+- **Where it is kept:** beside the files, in a hidden list named `.resolved` in each nook's folder, so it goes
+  wherever the files go. Agents resolve with `POST /api/reading-nook/resolve {view, name, resolved}`.
+
+
 ### Backups
 
 Since 12/09/2026 (Echo 1.50.0, Story 7050), Echo backs itself up. Nobody has to remember to.

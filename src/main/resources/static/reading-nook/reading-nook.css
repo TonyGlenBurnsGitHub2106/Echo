@@ -48,3 +48,9 @@
     .rnk-row { flex-wrap: wrap; }
     .rnk-acts { width: 100%; justify-content: flex-start; }
 }
+
+/* Story 7052: Resolve. A resolved row is quieter with a green edge and a tick -- never struck through. */
+.rnk-row.resolved { border-left: 4px solid #16A34A; }
+.rnk-row.resolved .rnk-title { font-weight: 600; color: #4B5563; }
+.rnk-done { display: inline-block; margin-right: 8px; font-size: 12px; font-weight: 700; color: #15803D; }
+.rnk-openonly.on { background: #EFF6FF; border-color: #93C5FD; color: #1D4ED8; }

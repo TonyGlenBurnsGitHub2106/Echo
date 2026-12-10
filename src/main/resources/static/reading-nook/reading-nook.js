@@ -11,6 +11,11 @@
  * Move, Download zip, Delete. Each file: View (sepia page; Edit, Print, Reader, Download, Done), Move, Copy,
  * Rename, Delete (to Trash; Restore in Trash). Search looks through every nook. Print uses Echo's own Print
  * dialog. Delete moves to Trash; Empty Trash sends the Trash to the Windows Recycle Bin after asking twice.
+ *
+ * Story 7052 (2026-12-10). Tony: "a way to 'resolve' something in the inbox, and a toggle to show open only that
+ * flips to show all when clicked and shows all and is remembered. In echo, messages once read and handled, need to
+ * be resolved." Resolve (on the row and in the View sheet) keeps the file in its nook but out of the open list and
+ * the counts; Reopen brings it back. The Open only / All button is remembered (view state echo.nook.openOnly).
  * Leonardo's e-mail and Leonardo Files have no place in Echo and are left out.
  */
 (function () {
@@ -18,6 +23,8 @@
     var SL = window.SolutionsCommon, $ = SL.$, esc = SL.esc;
     var VS = window.PicassoViewState;
     var K_VIEW = 'echo.nook.view';
+    var K_OPEN = 'echo.nook.openOnly';   // Story 7052: '1' = open only (the default), '0' = all
+    var mOpenOnly = true;
     var mNooks = [];          // [{key, label, description, builtIn, id, count}]
     var mView = 'inbox';
     var mFiles = [];          // the nook's files, or the search hits ({...file, view})
@@ -25,6 +32,7 @@
     var mSelecting = false;
     var mPicked = {};         // name -> true (this nook)
     var mOpen = null;         // the file in the View sheet
+    var mResolvedHidden = 0;  // Story 7052: resolved files the Open only view is hiding
     var mAsk = null;          // what the small sheet's Save does
 
     function vsGet(k) { try { return VS && VS.get ? VS.get(k) : null; } catch (e) { return null; } }
@@ -61,12 +69,42 @@
         $('btnRemoveNook').hidden = searching() || n.builtIn !== false;
         $('btnNote').hidden = $('btnAdd').hidden = searching() || mView === 'trash';
         $('btnFolder').hidden = searching();
+        paintOpenOnly();
         $('rnkHint').textContent = searching() ? 'Results from every nook.' :
             (n.description || ({ inbox: 'Notes and files you put here to read. Drag a file onto another tab to move it.',
                 notifications: 'Unread until you read one and tap Done, which moves it to Archive.',
                 archive: 'What you have read and kept.',
                 trash: 'Deleted files wait here until you Empty Trash, which sends them to the Windows Recycle Bin.' })[mView] || '');
         $('viewDone').textContent = mView === 'archive' ? 'Back to Inbox' : (mView === 'trash' ? 'Restore to Inbox' : 'Done, to Archive');
+    }
+
+    // Story 7052: the Open only / All toggle. The label says what is shown now; a tap flips it and remembers.
+    function paintOpenOnly() {
+        var b = $('btnOpenOnly');
+        b.hidden = searching() || mView === 'trash';
+        b.textContent = mOpenOnly ? 'Open only' : 'Showing all';
+        b.setAttribute('aria-pressed', mOpenOnly ? 'true' : 'false');
+        b.classList.toggle('on', mOpenOnly);
+        b.title = mOpenOnly ? 'Showing open files only. Tap to show resolved ones too.' : 'Showing every file, resolved too. Tap to show open ones only.';
+    }
+
+    function toggleOpenOnly() {
+        mOpenOnly = !mOpenOnly;
+        vsSet(K_OPEN, mOpenOnly ? '1' : '0');
+        paintOpenOnly();
+        return load();
+    }
+
+    async function setResolved(f, yes) {
+        var t = f.title || f.name;
+        var ok = yes
+            ? await Picasso.yesNo('Resolve "' + t + '"?\n\nIt stays in ' + label(fileView(f)) + ' but leaves the open list and the count. Showing all brings it back into view.', { title: 'Resolve' })
+            : await Picasso.yesNo('Reopen "' + t + '"?\n\nIt goes back on the open list.', { title: 'Reopen' });
+        if (!ok) return false;
+        var r = await SL.post('/api/reading-nook/resolve', { view: fileView(f), name: f.name, resolved: yes });
+        if (!r || !r.ok) { await Picasso.error(SL.failText(r, yes ? 'That could not be resolved.' : 'That could not be reopened.')); return false; }
+        SL.status((yes ? 'Resolved "' : 'Reopened "') + t + '".');
+        return true;
     }
 
     function setView(v) {
@@ -90,6 +128,11 @@
             return;
         }
         mFiles = q ? r.data.map(function (h) { var f = h.file; f.snippet = h.snippet; return f; }) : (r.data.files || []);
+        mResolvedHidden = 0;
+        if (!q && mOpenOnly) {      // Story 7052: a search always looks through everything
+            mResolvedHidden = mFiles.filter(function (f) { return f.resolved; }).length;
+            mFiles = mFiles.filter(function (f) { return !f.resolved; });
+        }
         Object.keys(mPicked).forEach(function (k) { if (!mFiles.some(function (f) { return f.name === k; })) delete mPicked[k]; });
         draw();
         refreshCounts();
@@ -106,7 +149,10 @@
         var v = fileView(f);
         if (v === 'trash') return '<button type="button" class="sl-btn small" data-act="restore" data-i="' + i + '" data-testid="rnk-restore">Restore</button>' +
             '<button type="button" class="sl-btn small" data-act="move" data-i="' + i + '" data-testid="rnk-move">Move</button>';
-        return '<button type="button" class="sl-btn small" data-act="open" data-i="' + i + '" data-testid="rnk-view">View</button>' +
+        var res = f.resolved
+            ? '<button type="button" class="sl-btn small" data-act="reopen" data-i="' + i + '" data-testid="rnk-reopen" title="Put it back on the open list">Reopen</button>'
+            : '<button type="button" class="sl-btn small rnk-resolve" data-act="resolve" data-i="' + i + '" data-testid="rnk-resolve" title="Read and handled: it stays in this nook but leaves the open list">Resolve</button>';
+        return res + '<button type="button" class="sl-btn small" data-act="open" data-i="' + i + '" data-testid="rnk-view">View</button>' +
             '<button type="button" class="sl-btn small" data-act="move" data-i="' + i + '" data-testid="rnk-move">Move</button>' +
             '<button type="button" class="sl-btn small" data-act="copy" data-i="' + i + '" data-testid="rnk-copy">Copy</button>' +
             '<button type="button" class="sl-btn small" data-act="rename" data-i="' + i + '" data-testid="rnk-rename">Rename</button>' +
@@ -117,7 +163,8 @@
         $('rnkBulk').hidden = !mSelecting || searching();
         $('btnSelect').textContent = mSelecting ? 'Done choosing' : 'Select';
         if (!mFiles.length) {
-            $('rnkList').innerHTML = '<div class="rnk-empty" data-testid="rnk-empty">' + (searching() ? 'Nothing in any nook matches "' + esc(mQuery) + '".' : 'Nothing in ' + esc(label(mView)) + '.') + '</div>';
+            $('rnkList').innerHTML = '<div class="rnk-empty" data-testid="rnk-empty">' + (searching() ? 'Nothing in any nook matches "' + esc(mQuery) + '".' :
+                (mResolvedHidden ? 'Nothing open in ' + esc(label(mView)) + '. ' + mResolvedHidden + ' resolved: tap Open only to show all.' : 'Nothing in ' + esc(label(mView)) + '.')) + '</div>';
             SL.status('Echo | Reading Nook | ' + (searching() ? 'search' : label(mView)) + ' | empty');
             paintBulk();
             return;
@@ -125,9 +172,10 @@
         $('rnkList').innerHTML = mFiles.map(function (f, i) {
             var v = fileView(f);
             var pick = mSelecting && !searching() ? '<input type="checkbox" class="rnk-pick" data-pick="' + i + '"' + (mPicked[f.name] ? ' checked' : '') + ' aria-label="Choose ' + esc(f.title || f.name) + '" data-testid="rnk-pick">' : '';
-            return '<div class="rnk-row' + (v === 'notifications' ? ' unread' : '') + '" draggable="' + (searching() ? 'false' : 'true') + '" data-i="' + i + '" data-testid="rnk-row">' +
+            return '<div class="rnk-row' + (v === 'notifications' && !f.resolved ? ' unread' : '') + (f.resolved ? ' resolved' : '') + '" draggable="' + (searching() ? 'false' : 'true') + '" data-i="' + i + '" data-testid="rnk-row">' +
                 pick +
                 '<div class="rnk-main">' +
+                    (f.resolved ? '<span class="rnk-done" title="Resolved" data-testid="rnk-resolved-mark">&#10003; Resolved</span>' : '') +
                     '<button type="button" class="rnk-title" data-act="open" data-i="' + i + '" data-testid="rnk-row-title">' + esc(f.title || f.name) + '</button>' +
                     '<div class="rnk-meta">' + (searching() ? '<span class="rnk-in">' + esc(label(v)) + '</span> &middot; ' : '') +
                         esc(when(f.modified)) + ' &middot; ' + esc(size(f.sizeBytes)) + (f.text ? '' : ' &middot; ' + esc(f.name)) + '</div>' +
@@ -135,7 +183,8 @@
                 '</div>' +
                 '<div class="rnk-acts">' + rowActs(f, i) + '</div></div>';
         }).join('');
-        SL.status('Echo | Reading Nook | ' + (searching() ? 'search' : label(mView)) + ' | ' + mFiles.length + (mFiles.length === 1 ? ' file' : ' files'));
+        SL.status('Echo | Reading Nook | ' + (searching() ? 'search' : label(mView)) + ' | ' + mFiles.length + (mFiles.length === 1 ? ' file' : ' files') +
+            (mResolvedHidden ? ' open, ' + mResolvedHidden + ' resolved hidden' : ''));
         paintBulk();
     }
 
@@ -153,6 +202,8 @@
         $('viewDone').hidden = searching() && v !== mView;
         $('viewDone').textContent = v === 'archive' ? 'Back to Inbox' : (v === 'trash' ? 'Restore to Inbox' : 'Done, to Archive');
         $('viewEdit').hidden = v === 'trash';
+        $('viewResolve').hidden = v === 'trash';
+        $('viewResolve').textContent = f.resolved ? 'Reopen' : 'Resolve';
         $('viewScroll').scrollTop = 0;
         SL.open('viewOverlay');
     }
@@ -188,11 +239,12 @@
     function printList() {
         var rows = mFiles.map(function (f) {
             return '<tr>' + (searching() ? '<td>' + esc(label(fileView(f))) + '</td>' : '') + '<td>' + esc(f.title || f.name) + '</td><td>' +
-                esc(when(f.modified)) + '</td><td>' + esc(size(f.sizeBytes)) + '</td></tr>';
+                esc(when(f.modified)) + '</td><td>' + (f.resolved ? 'Resolved' : 'Open') + '</td><td>' + esc(size(f.sizeBytes)) + '</td></tr>';
         }).join('');
         var head = searching() ? 'Reading Nook: search for "' + esc(mQuery) + '"' : 'Reading Nook: ' + esc(label(mView));
-        $('rnkReport').innerHTML = '<h1>' + head + '</h1><p>' + mFiles.length + (mFiles.length === 1 ? ' file' : ' files') + '</p>' +
-            '<table><thead><tr>' + (searching() ? '<th>Nook</th>' : '') + '<th>Title</th><th>When</th><th>Size</th></tr></thead><tbody>' + rows + '</tbody></table>';
+        $('rnkReport').innerHTML = '<h1>' + head + '</h1><p>' + mFiles.length + (mFiles.length === 1 ? ' file' : ' files') +
+            (searching() ? '' : (mOpenOnly ? ', open only' + (mResolvedHidden ? ' (' + mResolvedHidden + ' resolved not shown)' : '') : ', open and resolved')) + '</p>' +
+            '<table><thead><tr>' + (searching() ? '<th>Nook</th>' : '') + '<th>Title</th><th>When</th><th>Status</th><th>Size</th></tr></thead><tbody>' + rows + '</tbody></table>';
         window.Picasso.printThisPage({ selector: '#rnkReport', title: searching() ? 'Reading Nook - search' : 'Reading Nook - ' + label(mView) });
     }
 
@@ -507,6 +559,7 @@
             else if (act === 'rename') askRename(f);
             else if (act === 'delete') SL.guard(b, function () { return remove(f); });
             else if (act === 'restore') SL.guard(b, async function () { if (await moveTo(f, 'inbox')) await load(); });
+            else if (act === 'resolve' || act === 'reopen') SL.guard(b, async function () { if (await setResolved(f, act === 'resolve')) await load(); });
         });
         var t;
         $('rnkSearch').addEventListener('input', function () {
@@ -517,6 +570,15 @@
         $('btnAdd').addEventListener('click', function () { $('fileInput').click(); });
         $('fileInput').addEventListener('change', function () { upload($('fileInput').files, mView); });
         $('btnSelect').addEventListener('click', function () { mSelecting = !mSelecting; mPicked = {}; draw(); });
+        $('btnOpenOnly').addEventListener('click', function () { SL.guard($('btnOpenOnly'), toggleOpenOnly); });
+        $('viewResolve').addEventListener('click', function () {
+            var o = mOpen; if (!o) return;
+            SL.guard($('viewResolve'), async function () {
+                if (!(await setResolved(o.file, !o.file.resolved))) return;
+                closeView();
+                await load();
+            });
+        });
         $('bulkAll').addEventListener('change', function () { mPicked = {}; if ($('bulkAll').checked) mFiles.forEach(function (f) { mPicked[f.name] = true; }); draw(); });
         $('bulkMove').addEventListener('click', function () { var fs = picked(); if (fs.length) askMove(fs, false); });
         $('bulkZip').addEventListener('click', function () { SL.guard($('bulkZip'), bulkZip); });
@@ -571,6 +633,7 @@
         if (VS && VS.sync) { try { await VS.sync('echo.nook.'); } catch (e) { /* drawn from the cache */ } }
         var m = /[?&]view=([a-z0-9-]+)/.exec(window.location.search);
         mView = m ? m[1] : (vsGet(K_VIEW) || 'inbox');
+        mOpenOnly = vsGet(K_OPEN) !== '0';
         await loadNooks();
         paintTabs();
         await load();

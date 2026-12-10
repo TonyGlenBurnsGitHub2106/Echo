@@ -24,11 +24,14 @@ Echo's Reading Nook is files in folders, like Leonardo's. Each **nook** is a fol
 
 ## Every session, and after every Echo update: read your Rex Inbox
 
-1. `GET $E/api/reading-nook?view=rex-inbox` lists your notes, newest first (`files[].name`, `title`, `modified`).
+1. `GET $E/api/reading-nook?view=rex-inbox` lists your notes, newest first (`files[].name`, `title`, `modified`,
+   `resolved`). Work only the ones with `"resolved": false`: a resolved note is already handled.
 2. `GET $E/api/reading-nook/file?view=rex-inbox&name=<name>` returns `{file, text}` (Markdown).
 3. Do what each note says: it names the skills to re-read, re-install (`install-agent-skills.cmd` in the Echo
    folder) or start using.
-4. When done, move it to Archive: `POST $E/api/reading-nook/move` with `{"view":"rex-inbox","name":"<name>","to":"archive"}`.
+4. When done, RESOLVE it (Story 7052; Tony: "messages once read and handled, need to be resolved"):
+   `POST $E/api/reading-nook/resolve` with `{"view":"rex-inbox","name":"<name>","resolved":true}`. It stays in the
+   Rex Inbox, out of the open list and the count. `"resolved": false` opens it again. Do not move it to Archive.
 5. Tell Tony in one line what changed for you.
 
 No API access yet (403)? The files are plain Markdown on disk: read
@@ -56,6 +59,7 @@ Invoke-RestMethod -Method Post -Uri "$E/api/notifications" -Headers $h -ContentT
 |---|---|
 | Every nook with counts | `GET $E/api/reading-nook/nooks` |
 | Put a note in a nook | `POST $E/api/reading-nook/note` `{view, title, body}` |
+| Resolve a note (handled) or reopen it | `POST $E/api/reading-nook/resolve` `{view, name, resolved}` |
 | Search every nook | `GET $E/api/reading-nook/search?q=words` |
 | Download a file | `GET $E/api/reading-nook/download?view=&name=` |
 

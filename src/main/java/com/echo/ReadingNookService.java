@@ -15,10 +15,13 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Pattern;
 
 /**
@@ -159,7 +162,17 @@ public class ReadingNookService {
     }
 
     /** One file of a nook, as the page lists it. */
-    public record NookFile(String view, String name, String title, long sizeBytes, LocalDateTime modified, boolean text) {}
+    public record NookFile(String view, String name, String title, long sizeBytes, LocalDateTime modified, boolean text,
+                           boolean resolved) {}
+
+    /**
+     * Story 7052 (Echo, Story 5653): Resolve. Tony (2026-12-10): "In echo, messages once read and handled, need to
+     * be resolved." A resolved file stays in its nook; the page shows open ones only until you ask for All. Which
+     * files are resolved is kept beside them, in a ".resolved" list (one name a line) in the nook's own folder, so
+     * the state travels with the files the way the nook does (the database backup never held them). A name that
+     * starts with a dot is never listed, counted, opened or moved, so the list itself stays out of sight.
+     */
+    static final String RESOLVED_LIST = ".resolved";
 
     public Path root() { return root; }
 
@@ -170,12 +183,11 @@ public class ReadingNookService {
         Path dir = folder(view);
         List<NookFile> out = new ArrayList<>();
         if (!Files.isDirectory(dir)) return out;
+        Set<String> done = resolvedIn(dir);
         try (DirectoryStream<Path> ds = Files.newDirectoryStream(dir)) {
             for (Path p : ds) {
-                if (!Files.isRegularFile(p)) continue;
-                String name = p.getFileName().toString();
-                if (!SAFE_NAME.matcher(name).matches()) continue;
-                out.add(describe(view, p));
+                if (!listed(p)) continue;
+                out.add(describe(view, p, done));
             }
         } catch (IOException ex) {
             throw new IllegalStateException("The " + view + " nook could not be read: " + ex.getMessage());
@@ -184,7 +196,7 @@ public class ReadingNookService {
         return out;
     }
 
-    /** How many files each nook holds (the trash not counted). */
+    /** How many OPEN files each nook holds (Story 7052: a resolved file is not counted). */
     public Map<String, Integer> counts() {
         Map<String, Integer> m = new LinkedHashMap<>();
         for (Nook n : nooks()) m.put(n.key(), n.count());
@@ -195,8 +207,9 @@ public class ReadingNookService {
         Path dir = folder(view);
         if (!Files.isDirectory(dir)) return 0;
         int n = 0;
+        Set<String> done = resolvedIn(dir);
         try (DirectoryStream<Path> ds = Files.newDirectoryStream(dir)) {
-            for (Path p : ds) if (Files.isRegularFile(p) && SAFE_NAME.matcher(p.getFileName().toString()).matches()) n++;
+            for (Path p : ds) if (listed(p) && !done.contains(p.getFileName().toString())) n++;
         } catch (IOException ex) {
             return 0;
         }
@@ -227,6 +240,7 @@ public class ReadingNookService {
         Path from = existing(view, name);
         if (normalView(view).equals(normalView(toView))) return describe(view, from);
         Path to = free(folder(toView), name);
+        boolean wasResolved = isResolved(from);
         try {
             Files.createDirectories(to.getParent());
             Files.move(from, to, StandardCopyOption.ATOMIC_MOVE);
@@ -235,6 +249,9 @@ public class ReadingNookService {
                 throw new IllegalStateException("That file could not be moved: " + ex2.getMessage());
             }
         }
+        // Story 7052: a resolved file stays resolved where it goes, except the Trash (Restore brings it back open).
+        markResolved(from, false);
+        if (wasResolved && !TRASH.equals(normalView(toView))) markResolved(to, true);
         return describe(normalView(toView), to);
     }
 
@@ -249,6 +266,15 @@ public class ReadingNookService {
         } catch (IOException ex) {
             throw new IllegalStateException("That file could not be moved to the trash: " + ex.getMessage());
         }
+        markResolved(from, false);
+    }
+
+    /** Story 7052: marks a file resolved (handled) or open again. Never in the Trash. Answers it. */
+    public NookFile resolve(String view, String name, boolean resolved) {
+        if (TRASH.equals(normalView(view))) throw new IllegalArgumentException("A file in the Trash cannot be resolved. Restore it first.");
+        Path p = existing(view, name);
+        markResolved(p, resolved);
+        return describe(normalView(view), p);
     }
 
     // ---- Story 7047: the rest of Leonardo's nook, where it makes sense ----------------------------
@@ -263,7 +289,9 @@ public class ReadingNookService {
         if (n.equals(name)) return describe(normalView(view), from);
         Path to = from.getParent().resolve(n);
         if (Files.exists(to)) throw new IllegalArgumentException("Another file in this nook already has that name.");
+        boolean wasResolved = isResolved(from);
         try { Files.move(from, to); } catch (IOException ex) { throw new IllegalStateException("That file could not be renamed: " + ex.getMessage()); }
+        if (wasResolved) { markResolved(from, false); markResolved(to, true); }
         return describe(normalView(view), to);
     }
 
@@ -447,7 +475,9 @@ public class ReadingNookService {
         return n.endsWith(".md") || n.endsWith(".txt") || n.endsWith(".log");
     }
 
-    private NookFile describe(String view, Path p) {
+    private NookFile describe(String view, Path p) { return describe(view, p, resolvedIn(p.getParent())); }
+
+    private NookFile describe(String view, Path p, Set<String> resolved) {
         String name = p.getFileName().toString();
         long size = 0;
         LocalDateTime when = LocalDateTime.now();
@@ -455,7 +485,48 @@ public class ReadingNookService {
             size = Files.size(p);
             when = LocalDateTime.ofInstant(Files.getLastModifiedTime(p).toInstant(), ZoneId.systemDefault());
         } catch (IOException ignored) { /* listed with what is known */ }
-        return new NookFile(view, name, titleOf(p, name), size, when, isText(name));
+        return new NookFile(view, name, titleOf(p, name), size, when, isText(name), resolved.contains(name));
+    }
+
+    // ---- Story 7052: the resolved list beside the files ------------------------------------------
+
+    /** A file the nook shows: a plain file with a safe name that does not start with a dot. */
+    private static boolean listed(Path p) {
+        String n = p.getFileName().toString();
+        return Files.isRegularFile(p) && !n.startsWith(".") && SAFE_NAME.matcher(n).matches();
+    }
+
+    private boolean isResolved(Path file) { return resolvedIn(file.getParent()).contains(file.getFileName().toString()); }
+
+    /** The names resolved in one nook folder. A missing or unreadable list = nothing resolved. */
+    synchronized Set<String> resolvedIn(Path dir) {
+        Path list = dir == null ? null : dir.resolve(RESOLVED_LIST);
+        if (list == null || !Files.isRegularFile(list)) return new HashSet<>();
+        try {
+            Set<String> out = new HashSet<>();
+            for (String l : Files.readAllLines(list, StandardCharsets.UTF_8)) if (!l.isBlank()) out.add(l.strip());
+            return out;
+        } catch (IOException ex) {
+            return new HashSet<>();
+        }
+    }
+
+    /** Adds or takes one name off its folder's list, dropping names whose files are gone. */
+    private synchronized void markResolved(Path file, boolean resolved) {
+        Path dir = file.getParent();
+        String name = file.getFileName().toString();
+        Set<String> names = resolvedIn(dir);
+        boolean changed = resolved ? names.add(name) : names.remove(name);
+        int before = names.size();
+        names.removeIf(n -> !Files.isRegularFile(dir.resolve(n)));
+        if (!changed && names.size() == before) return;
+        try {
+            Files.createDirectories(dir);
+            Files.writeString(dir.resolve(RESOLVED_LIST), String.join("\n", new TreeSet<>(names)) + (names.isEmpty() ? "" : "\n"),
+                StandardCharsets.UTF_8);
+        } catch (IOException ex) {
+            throw new IllegalStateException("That could not be saved as resolved: " + ex.getMessage());
+        }
     }
 
     /** A Markdown file's first "# " heading, else its name without the date stamp and extension. */
