@@ -6,6 +6,12 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.51.0 (2026-12-10)
+
+- Reading Nook: **Resolve.** A message you have read and handled gets Resolve (on its row, or in its View sheet). It stays in its nook but leaves the open list and the count, with a green Resolved tick. Reopen brings it back.
+- Reading Nook: a button beside Search shows **Open only** or **Showing all**. Tap it to switch. Echo remembers your choice.
+- Reading Nook: the counts on the tabs and the main menu count open files only, so a resolved notification no longer counts as unread.
+
 ## 1.50.1 (2026-12-10)
 
 - The Resequence button (not done first, done last) on Solutions items and Daily Work action items: its check mark no longer hangs below the bottom of the button.

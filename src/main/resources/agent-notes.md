@@ -8,6 +8,10 @@
      When Echo starts on a new version it leaves each new version's section in the Rex Inbox nook (AgentNotes.java).
      tools\Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.51.0
+
+**Your echo-reading-nook skill changed: re-run `install-agent-skills.cmd`.** Notes in your Rex Inbox are now RESOLVED when you have handled them, not moved to Archive: `POST /api/reading-nook/resolve` with `{"view":"rex-inbox","name":"<name>","resolved":true}`. The list gives each file a `resolved` flag: work only the ones that are `false`. Resolve this note when you have re-installed.
+
 ## 1.50.1
 
 None. A fix to how the Resequence button looks; nothing changed for agents.
