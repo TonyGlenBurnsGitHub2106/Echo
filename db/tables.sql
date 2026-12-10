@@ -5524,3 +5524,63 @@ BEGIN
     );
 END;
 GO
+
+-- ==== READING NOOK SHELVES (Story 7047, Echo Story 5653) ====================================================
+-- Leonardo's ReadingNookShelf (Story 2304), copied under its own name: a nook you add yourself. The key names the
+-- folder under EchoFiles\reading-nook. Echo uses the key, label, description, order and IsActive; the other switches
+-- keep Leonardo's columns so the two stay comparable.
+IF OBJECT_ID('dbo.ReadingNookShelf') IS NULL
+CREATE TABLE dbo.ReadingNookShelf (
+    ReadingNookShelfID INT           IDENTITY(1,1) NOT NULL
+        CONSTRAINT PK_ReadingNookShelf PRIMARY KEY CLUSTERED,
+    ShelfKey           VARCHAR(40)   NOT NULL,          -- folder name AND api view name (lowercase, a-z 0-9 -)
+    ShelfLabel         NVARCHAR(60)  NOT NULL,          -- tab label the user sees
+    Description        NVARCHAR(400) NULL,              -- empty-state text for the tab
+    SortOrder          INT           NOT NULL CONSTRAINT DF_ReadingNookShelf_SortOrder    DEFAULT 0,
+    IsActive           BIT           NOT NULL CONSTRAINT DF_ReadingNookShelf_IsActive     DEFAULT 1,
+    -- Feature switches. Each one turns a Reading Nook capability on or off for
+    -- files in this shelf; the page hides the matching control and the server
+    -- refuses the matching endpoint.
+    AllowUpload        BIT           NOT NULL CONSTRAINT DF_ReadingNookShelf_Upload       DEFAULT 1,
+    AllowMoveIn        BIT           NOT NULL CONSTRAINT DF_ReadingNookShelf_MoveIn       DEFAULT 1,
+    AllowMoveOut       BIT           NOT NULL CONSTRAINT DF_ReadingNookShelf_MoveOut      DEFAULT 1,
+    AllowRename        BIT           NOT NULL CONSTRAINT DF_ReadingNookShelf_Rename       DEFAULT 1,
+    AllowEdit          BIT           NOT NULL CONSTRAINT DF_ReadingNookShelf_Edit         DEFAULT 1,
+    AllowDelete        BIT           NOT NULL CONSTRAINT DF_ReadingNookShelf_Delete       DEFAULT 1,
+    AllowPrint         BIT           NOT NULL CONSTRAINT DF_ReadingNookShelf_Print        DEFAULT 1,
+    AllowEmail         BIT           NOT NULL CONSTRAINT DF_ReadingNookShelf_Email        DEFAULT 1,
+    IsWebVisible       BIT           NOT NULL CONSTRAINT DF_ReadingNookShelf_WebVisible   DEFAULT 1,
+    IncludeInSearch    BIT           NOT NULL CONSTRAINT DF_ReadingNookShelf_Search       DEFAULT 1,
+    AutoPurgeDays      INT           NOT NULL CONSTRAINT DF_ReadingNookShelf_PurgeDays    DEFAULT 0,  -- 0 = never
+    CreatedDate        DATETIME      NOT NULL CONSTRAINT DF_ReadingNookShelf_CreatedDate  DEFAULT GETDATE(),
+    ModifiedDate       DATETIME      NULL,
+    ModifiedBy         VARCHAR(100)  NULL
+)
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_ReadingNookShelf_Key' AND object_id = OBJECT_ID('dbo.ReadingNookShelf'))
+    CREATE UNIQUE INDEX UX_ReadingNookShelf_Key ON dbo.ReadingNookShelf (ShelfKey)
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_ReadingNookShelf_Sort' AND object_id = OBJECT_ID('dbo.ReadingNookShelf'))
+    CREATE INDEX IX_ReadingNookShelf_Sort ON dbo.ReadingNookShelf (SortOrder, ShelfLabel)
+GO
+
+-- ============ audit table ============
+IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = 'ReadingNookShelf_LOG')
+BEGIN
+    CREATE TABLE dbo.ReadingNookShelf_LOG (
+        ReadingNookShelf_LOGID INT      IDENTITY(1,1) NOT NULL CONSTRAINT PK_ReadingNookShelf_LOG PRIMARY KEY CLUSTERED,
+        LogCreatedDate         DATETIME NOT NULL CONSTRAINT DF_ReadingNookShelf_LOG_LCD DEFAULT (GETDATE()),
+        IsInsertion            BIT      NOT NULL CONSTRAINT DF_ReadingNookShelf_LOG_INS DEFAULT (0),
+        DeletedDate            DATETIME NULL,
+        ReadingNookShelfID INT NULL, ShelfKey VARCHAR(40) NULL, ShelfLabel NVARCHAR(60) NULL,
+        Description NVARCHAR(400) NULL, SortOrder INT NULL, IsActive BIT NULL,
+        AllowUpload BIT NULL, AllowMoveIn BIT NULL, AllowMoveOut BIT NULL, AllowRename BIT NULL,
+        AllowEdit BIT NULL, AllowDelete BIT NULL, AllowPrint BIT NULL, AllowEmail BIT NULL,
+        IsWebVisible BIT NULL, IncludeInSearch BIT NULL, AutoPurgeDays INT NULL,
+        CreatedDate DATETIME NULL, ModifiedDate DATETIME NULL, ModifiedBy VARCHAR(100) NULL
+    );
+END;
+GO
+

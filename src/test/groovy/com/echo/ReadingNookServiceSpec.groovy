@@ -31,7 +31,7 @@ class ReadingNookServiceSpec extends EchoSpockBaseSpec {
         md.startsWith('# Update Echo set changes aside\n*From Update Echo - ')
         md.contains('Two files.')
         nook.list('notifications')*.name() == [f.name()]
-        nook.counts() == [inbox: 0, notifications: 1, archive: 0]
+        nook.counts() == [inbox: 0, notifications: 1, archive: 0, trash: 0]
     }
 
     def "a nook that has no folder yet should list nothing and count zero"() {
@@ -113,17 +113,17 @@ class ReadingNookServiceSpec extends EchoSpockBaseSpec {
     }
 
     @Unroll
-    def "a nook named #view should be refused (the nooks are Inbox, Notifications and Archive)"() {
+    def "a nook named #view should be refused (no such nook, and no folder climbing)"() {
 
         when:
         nook.list(view)
 
         then:
         IllegalArgumentException ex = thrown()
-        ex.message.contains('Inbox, Notifications and Archive')
+        ex.message.contains('There is no nook named')
 
         where:
-        view << ['trash', '..', 'drafts', '', null]
+        view << ['..', 'drafts', 'reading-nook', '', null]
     }
 
     def "a file that is not there should be not found"() {
@@ -178,5 +178,114 @@ class ReadingNookServiceSpec extends EchoSpockBaseSpec {
 
         expect:
         nook.list('inbox').collect { it.title() }.toSet() == ['The real title', 'plain notes'] as Set
+    }
+
+    // ---- Story 7047 ----
+
+    def "the Trash should be a nook you can see, and Delete in the Trash should point to Empty Trash"() {
+
+        given:
+        nook.write('inbox', 'Old', 'x', null)
+        String name = nook.list('inbox')[0].name()
+        nook.delete('inbox', name)
+
+        expect:
+        nook.nooks()*.key() == ['inbox', 'notifications', 'archive', 'trash']
+        nook.count('trash') == 1
+
+        when:
+        nook.delete('trash', name)
+
+        then:
+        IllegalArgumentException ex = thrown()
+        ex.message.contains('Empty Trash')
+    }
+
+    def "rename should keep the extension and refuse a name already in the nook"() {
+
+        given:
+        Path inbox = Files.createDirectories(tmp.resolve('reading-nook/inbox'))
+        Files.writeString(inbox.resolve('a.md'), '# A')
+        Files.writeString(inbox.resolve('b.md'), '# B')
+
+        when:
+        ReadingNookService.NookFile f = nook.rename('inbox', 'a.md', 'Better name')
+
+        then:
+        f.name() == 'Better name.md'
+        Files.exists(inbox.resolve('Better name.md'))
+
+        when:
+        nook.rename('inbox', 'Better name.md', 'b')
+
+        then:
+        thrown(IllegalArgumentException)
+    }
+
+    def "copy should leave the file where it was and add one to the other nook"() {
+
+        given:
+        Path inbox = Files.createDirectories(tmp.resolve('reading-nook/inbox'))
+        Files.writeString(inbox.resolve('c.txt'), 'words')
+
+        when:
+        nook.copy('inbox', 'c.txt', 'archive')
+
+        then:
+        Files.exists(inbox.resolve('c.txt'))
+        Files.readString(tmp.resolve('reading-nook/archive/c.txt')) == 'words'
+    }
+
+    def "saveText should rewrite a note and refuse a file that is not text"() {
+
+        given:
+        Path inbox = Files.createDirectories(tmp.resolve('reading-nook/inbox'))
+        Files.writeString(inbox.resolve('n.md'), '# N\n\nold')
+        Files.write(inbox.resolve('p.png'), [1] as byte[])
+
+        when:
+        nook.saveText('inbox', 'n.md', '# N\r\n\r\nnew words')
+
+        then:
+        Files.readString(inbox.resolve('n.md')) == '# N\n\nnew words'
+
+        when:
+        nook.saveText('inbox', 'p.png', 'x')
+
+        then:
+        thrown(IllegalArgumentException)
+    }
+
+    def "search should look through every nook, names and words, every word must match"() {
+
+        given:
+        nook.write('inbox', 'Budget plan', 'The quarterly numbers for the team.', null)
+        nook.write('archive', 'Old minutes', 'Quarterly review notes.', null)
+        nook.write('notifications', 'Unrelated', 'Nothing here.', null)
+
+        expect:
+        nook.search('quarterly')*.file()*.view().toSet() == ['inbox', 'archive'] as Set
+        nook.search('quarterly team')*.file()*.title() == ['Budget plan']
+        nook.search('budget')[0].file().title() == 'Budget plan'
+        nook.search('quarterly team')[0].snippet().toLowerCase().contains('quarterly')
+        nook.search('').isEmpty()
+    }
+
+    def "zip should hold every named file, each checked first"() {
+
+        given:
+        Path inbox = Files.createDirectories(tmp.resolve('reading-nook/inbox'))
+        Files.writeString(inbox.resolve('one.txt'), '1')
+        Files.writeString(inbox.resolve('two.txt'), '2')
+        ByteArrayOutputStream out = new ByteArrayOutputStream()
+
+        when:
+        nook.zip('inbox', ['one.txt', 'two.txt'], out)
+        java.util.zip.ZipInputStream z = new java.util.zip.ZipInputStream(new ByteArrayInputStream(out.toByteArray()))
+        List<String> names = []
+        for (java.util.zip.ZipEntry e = z.nextEntry; e != null; e = z.nextEntry) names << e.name
+
+        then:
+        names == ['one.txt', 'two.txt']
     }
 }

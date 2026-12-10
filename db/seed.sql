@@ -445,3 +445,22 @@ BEGIN
     END CATCH
 END
 GO
+
+-- ---- Story 7047 (2026-12-09): the Rex Inbox nook, ONCE ----
+-- Tony: "And for this, we need a Rex Inbox." A nook (Leonardo's ReadingNookShelf row) where every Echo update leaves
+-- Rex a note saying which agent skills he needs for what changed (Story 7048, AgentNotes). Added once (a database mark
+-- records it), so a nook Tony removes is never put back.
+IF NOT EXISTS (SELECT 1 FROM sys.extended_properties WHERE class = 0 AND name = N'Seed_ReadingNook_RexInbox')
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM dbo.ReadingNookShelf WHERE ShelfKey = 'rex-inbox')
+        EXEC dbo.stp_ReadingNookShelf_Save 0, 'rex-inbox', N'Rex Inbox',
+             N'Notes for Rex: what changed in Echo and which agent skills he needs for it. Rex reads them and moves them to Archive.',
+             10, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 'felix'
+    BEGIN TRY
+        EXEC sys.sp_addextendedproperty @name = N'Seed_ReadingNook_RexInbox', @value = N'Story 7047, 2026-12-09'
+    END TRY
+    BEGIN CATCH
+        PRINT 'Could not mark the Rex Inbox seed as done: ' + ERROR_MESSAGE()
+    END CATCH
+END
+GO

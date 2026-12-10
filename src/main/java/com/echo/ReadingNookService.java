@@ -41,9 +41,20 @@ import java.util.regex.Pattern;
 @Service
 public class ReadingNookService {
 
-    /** The nooks a person sees, in menu order. */
-    public static final List<String> VIEWS = List.of("inbox", "notifications", "archive");
+    /**
+     * The built-in nooks, in menu order. Story 7047: Trash is shown too (Tony: "create a trash nook ... I will
+     * manually clear it periodically"; "I guess we have one. expose it."). Nooks you add yourself (Leonardo's
+     * ReadingNookShelf rows, such as the Rex Inbox) come after Archive and before Trash.
+     */
+    public static final List<String> VIEWS = List.of("inbox", "notifications", "archive", "trash");
     public static final String TRASH = "trash";
+    private static final Pattern SHELF_KEY = Pattern.compile("^[a-z0-9-]{1,40}$");
+
+    /** One nook as the page and the menu list it. */
+    public record Nook(String key, String label, String description, boolean builtIn, Integer id, int count) {}
+
+    private static final Map<String, String> LABELS = Map.of("inbox", "Inbox", "notifications", "Notifications",
+        "archive", "Archive", "trash", "Trash");
     private static final Pattern SAFE_NAME = Pattern.compile("^[A-Za-z0-9 ._()\\-]{1,180}$");
     private static final long MAX_TEXT_BYTES = 4L * 1024 * 1024;
     private static final long MAX_UPLOAD_BYTES = 50L * 1024 * 1024;
@@ -51,9 +62,100 @@ public class ReadingNookService {
     private static final DateTimeFormatter SHOWN = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     private final Path root;
+    private final JdbcReadingNookShelfRepository shelves;     // null in specs that need only the built-ins
 
-    public ReadingNookService(@Value("${echo.files.path:EchoFiles}") String filesPath) {
+    @org.springframework.beans.factory.annotation.Autowired
+    public ReadingNookService(@Value("${echo.files.path:EchoFiles}") String filesPath, JdbcReadingNookShelfRepository shelves) {
         this.root = Path.of(filesPath).toAbsolutePath().normalize().resolve("reading-nook");
+        this.shelves = shelves;
+    }
+
+    public ReadingNookService(String filesPath) { this(filesPath, null); }
+
+    // ---- the nooks themselves (Story 7047) ---------------------------------------------------
+
+    private List<JdbcReadingNookShelfRepository.Shelf> added() {
+        if (shelves == null) return List.of();
+        try { return shelves.listActive(); } catch (RuntimeException ex) { return List.of(); }
+    }
+
+    /** Every nook in menu order: Inbox, Notifications, Archive, the ones you added, Trash. With their counts. */
+    public List<Nook> nooks() {
+        List<Nook> out = new ArrayList<>();
+        for (String v : List.of("inbox", "notifications", "archive")) out.add(new Nook(v, LABELS.get(v), null, true, null, count(v)));
+        for (JdbcReadingNookShelfRepository.Shelf s : added())
+            if (SHELF_KEY.matcher(s.key()).matches() && !VIEWS.contains(s.key()))
+                out.add(new Nook(s.key(), s.label(), s.description(), false, s.id(), count(s.key())));
+        out.add(new Nook(TRASH, LABELS.get(TRASH), null, true, null, count(TRASH)));
+        return out;
+    }
+
+    /** A new nook: its key (the folder name) comes from the name. Answers it. */
+    public Nook addNook(String label, String description, String by) {
+        if (shelves == null) throw new IllegalStateException("Nooks cannot be added here.");
+        String l = label == null ? "" : label.strip();
+        if (l.isEmpty()) throw new IllegalArgumentException("A nook needs a name.");
+        String key = slug(l);
+        if (key.length() > 40) key = key.substring(0, 40).replaceAll("-+$", "");
+        int next = 10;
+        for (JdbcReadingNookShelfRepository.Shelf s : added()) next = Math.max(next, s.sortOrder() + 10);
+        int id = shelves.save(0, key, l, blankToNull(description), next, by);
+        try { Files.createDirectories(root.resolve(key)); } catch (IOException ignored) { /* made on the first file */ }
+        return new Nook(key, l, blankToNull(description), false, id, count(key));
+    }
+
+    /** A new name or description for a nook you added. Its folder (key) never changes. */
+    public Nook renameNook(int id, String label, String description, String by) {
+        JdbcReadingNookShelfRepository.Shelf s = shelf(id);
+        String l = label == null || label.isBlank() ? s.label() : label.strip();
+        shelves.save(s.id(), s.key(), l, description == null ? s.description() : blankToNull(description), s.sortOrder(), by);
+        return new Nook(s.key(), l, description == null ? s.description() : blankToNull(description), false, s.id(), count(s.key()));
+    }
+
+    /** Takes away a nook you added, only when it is empty: its files are never lost with it. */
+    public void removeNook(int id) {
+        JdbcReadingNookShelfRepository.Shelf s = shelf(id);
+        int n = count(s.key());
+        if (n > 0) throw new IllegalArgumentException("\"" + s.label() + "\" still holds " + n + (n == 1 ? " file" : " files")
+            + ". Move them to another nook first.");
+        shelves.delete(s.id());
+    }
+
+    private JdbcReadingNookShelfRepository.Shelf shelf(int id) {
+        JdbcReadingNookShelfRepository.Shelf s = shelves == null ? null : shelves.find(id);
+        if (s == null) throw new SolutionNotFoundException("Nook");
+        return s;
+    }
+
+    private static String blankToNull(String s) { return s == null || s.isBlank() ? null : s.strip(); }
+
+    /**
+     * Empty Trash (Story 7047). Tony empties it himself, now and then. Every file goes to the Windows Recycle Bin,
+     * never straight off the disk, so a mistake can still be undone from there. Answers how many went.
+     */
+    public int emptyTrash() {
+        Path dir = root.resolve(TRASH);
+        int before = count(TRASH);
+        if (before == 0) return 0;
+        String lit = dir.toString().replace("'", "''");
+        String script = "Add-Type -AssemblyName Microsoft.VisualBasic; "
+            + "Get-ChildItem -LiteralPath '" + lit + "' -File | ForEach-Object { "
+            + "[Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($_.FullName, 'OnlyErrorDialogs', 'SendToRecycleBin') }";
+        try {
+            Process p = new ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script)
+                .redirectErrorStream(true).start();
+            p.getOutputStream().close();
+            byte[] out;
+            try (InputStream in = p.getInputStream()) { out = in.readAllBytes(); }
+            if (!p.waitFor(120, java.util.concurrent.TimeUnit.SECONDS)) { p.destroyForcibly(); throw new IllegalStateException("Emptying the trash took too long."); }
+            if (p.exitValue() != 0) throw new IllegalStateException("The trash could not be emptied: " + new String(out, StandardCharsets.UTF_8).strip());
+        } catch (IOException ex) {
+            throw new IllegalStateException("The trash could not be emptied: " + ex.getMessage());
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Emptying the trash was interrupted.");
+        }
+        return before - count(TRASH);
     }
 
     /** One file of a nook, as the page lists it. */
@@ -85,7 +187,7 @@ public class ReadingNookService {
     /** How many files each nook holds (the trash not counted). */
     public Map<String, Integer> counts() {
         Map<String, Integer> m = new LinkedHashMap<>();
-        for (String v : VIEWS) m.put(v, count(v));
+        for (Nook n : nooks()) m.put(n.key(), n.count());
         return m;
     }
 
@@ -138,6 +240,7 @@ public class ReadingNookService {
 
     /** Delete = into the trash, never off the disk. */
     public void delete(String view, String name) {
+        if (TRASH.equals(normalView(view))) throw new IllegalArgumentException("It is already in the Trash. Empty Trash clears it.");
         Path from = existing(view, name);
         Path to = free(root.resolve(TRASH), name);
         try {
@@ -146,6 +249,106 @@ public class ReadingNookService {
         } catch (IOException ex) {
             throw new IllegalStateException("That file could not be moved to the trash: " + ex.getMessage());
         }
+    }
+
+    // ---- Story 7047: the rest of Leonardo's nook, where it makes sense ----------------------------
+
+    /** A file's new name (its extension kept). Answers it where it now is. */
+    public NookFile rename(String view, String name, String newName) {
+        Path from = existing(view, name);
+        String n = safeName(newName);
+        int dot = name.lastIndexOf('.');
+        String ext = dot > 0 ? name.substring(dot) : "";
+        if (!ext.isEmpty() && !n.toLowerCase(Locale.ROOT).endsWith(ext.toLowerCase(Locale.ROOT))) n = n + ext;
+        if (n.equals(name)) return describe(normalView(view), from);
+        Path to = from.getParent().resolve(n);
+        if (Files.exists(to)) throw new IllegalArgumentException("Another file in this nook already has that name.");
+        try { Files.move(from, to); } catch (IOException ex) { throw new IllegalStateException("That file could not be renamed: " + ex.getMessage()); }
+        return describe(normalView(view), to);
+    }
+
+    /** A copy in another nook (or the same one, numbered). Answers the copy. */
+    public NookFile copy(String view, String name, String toView) {
+        Path from = existing(view, name);
+        Path to = free(folder(toView), name);
+        try {
+            Files.createDirectories(to.getParent());
+            Files.copy(from, to);
+        } catch (IOException ex) {
+            throw new IllegalStateException("That file could not be copied: " + ex.getMessage());
+        }
+        return describe(normalView(toView), to);
+    }
+
+    /** Saves new words into a text or Markdown file (Edit). Answers it. */
+    public NookFile saveText(String view, String name, String text) {
+        Path p = existing(view, name);
+        if (!isText(name)) throw new IllegalArgumentException("Only a text or Markdown file can be edited here.");
+        String t = text == null ? "" : text.replace("\r\n", "\n");
+        if (t.getBytes(StandardCharsets.UTF_8).length > MAX_TEXT_BYTES) throw new IllegalArgumentException("That is too long to save here.");
+        try { Files.writeString(p, t, StandardCharsets.UTF_8); } catch (IOException ex) {
+            throw new IllegalStateException("The file could not be saved: " + ex.getMessage());
+        }
+        return describe(normalView(view), p);
+    }
+
+    /** One hit of a search across every nook: the file, and a line of text around the first match. */
+    public record Hit(NookFile file, String snippet) {}
+
+    /**
+     * Search every nook (the Trash too) for words in a file's name, its title, or, for text and Markdown files,
+     * its words. Every word must match somewhere. Newest first, at most 200.
+     */
+    public List<Hit> search(String query) {
+        String q = query == null ? "" : query.strip().toLowerCase(Locale.ROOT);
+        if (q.isEmpty()) return List.of();
+        String[] words = q.split("\\s+");
+        List<Hit> out = new ArrayList<>();
+        for (Nook n : nooks()) {
+            for (NookFile f : list(n.key())) {
+                String text = "";
+                if (f.text() && f.sizeBytes() < 1024 * 1024) {
+                    try { text = Files.readString(folder(n.key()).resolve(f.name()), StandardCharsets.UTF_8); } catch (IOException ignored) { /* name only */ }
+                }
+                String hay = (f.name() + "\n" + f.title() + "\n" + text).toLowerCase(Locale.ROOT);
+                boolean all = true;
+                for (String w : words) if (!hay.contains(w)) { all = false; break; }
+                if (!all) continue;
+                out.add(new Hit(f, snippet(text, words[0])));
+            }
+        }
+        out.sort(Comparator.comparing((Hit h) -> h.file().modified()).reversed());
+        return out.size() > 200 ? out.subList(0, 200) : out;
+    }
+
+    private static String snippet(String text, String word) {
+        if (text == null || text.isEmpty()) return "";
+        int i = text.toLowerCase(Locale.ROOT).indexOf(word);
+        if (i < 0) return "";
+        int a = Math.max(0, i - 60), b = Math.min(text.length(), i + word.length() + 80);
+        return (a > 0 ? "..." : "") + text.substring(a, b).replaceAll("\\s+", " ").strip() + (b < text.length() ? "..." : "");
+    }
+
+    /** Several files of one nook as one zip, for Download. */
+    public void zip(String view, List<String> names, java.io.OutputStream out) throws IOException {
+        try (java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(out)) {
+            java.util.Set<String> used = new java.util.HashSet<>();
+            for (String name : names) {
+                Path p = existing(view, name);
+                String entry = name;
+                for (int i = 2; !used.add(entry.toLowerCase(Locale.ROOT)); i++) entry = i + "-" + name;
+                z.putNextEntry(new java.util.zip.ZipEntry(entry));
+                Files.copy(p, z);
+                z.closeEntry();
+            }
+        }
+    }
+
+    /** Where a nook lives on disk (for Open folder). Made if it is not there yet. */
+    public Path folderOf(String view) {
+        Path p = folder(view);
+        try { Files.createDirectories(p); } catch (IOException ignored) { /* Explorer will say */ }
+        return p;
     }
 
     /** Every notification to Archive (Mark all read). Answers how many moved. */
@@ -193,10 +396,13 @@ public class ReadingNookService {
 
     // ---- helpers -----------------------------------------------------------------------------
 
-    static String normalView(String view) {
+    /** A built-in nook, or one you added that is still there. Anything else is refused. */
+    String normalView(String view) {
         String v = view == null ? "" : view.strip().toLowerCase(Locale.ROOT);
-        if (!VIEWS.contains(v)) throw new IllegalArgumentException("There is no nook named \"" + view + "\". The nooks are Inbox, Notifications and Archive.");
-        return v;
+        if (VIEWS.contains(v)) return v;
+        if (SHELF_KEY.matcher(v).matches())
+            for (JdbcReadingNookShelfRepository.Shelf s : added()) if (s.key().equals(v)) return v;
+        throw new IllegalArgumentException("There is no nook named \"" + view + "\". The nooks are Inbox, Notifications, Archive, Trash and the ones you added.");
     }
 
     private Path folder(String view) { return root.resolve(normalView(view)); }

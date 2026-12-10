@@ -9,6 +9,7 @@
 | Solutions, the tracker, a project or item, the runbook | `echo-solutions` |
 | "go to the Leonardo chat named X", "join the room", "wait in the chat" | `leonardo-chat` |
 | "check your Leonardo inbox (and respond)", "anything from Felix?", "leave Felix a message", "ask Felix" | `leonardo-inbox` |
+| "check your Rex Inbox", "what changed in Echo", after an Echo update, "notify me", "send me a notification" | `echo-reading-nook` |
 
 Echo runs on this machine: its API at the address in `echo-check`, its database local and readable. Change
 things through the API only. In a chat room: say you are thinking before every answer, and go straight back

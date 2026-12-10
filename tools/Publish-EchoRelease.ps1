@@ -84,6 +84,17 @@ if ($notesText -notmatch "(?m)^##\s+$([regex]::Escape($version))(\s|$)") {
 }
 Write-Host "== release notes for $version"
 
+# ---- 1d. Story 7048: the note for Rex (what changed for agents, which skills he needs) -----------------------------
+# Tony's policy (2026-12-09): every Echo change drops Rex a note saying what skills he needs to use it. The notes ride
+# in src\main\resources\agent-notes.md; Echo leaves each new version's note in the Rex Inbox nook when it starts.
+# A section that says just "None." is fine (nothing changed for agents). No section = no publish.
+$agentPath = Join-Path $root 'src\main\resources\agent-notes.md'
+$agentText = if (Test-Path $agentPath) { [IO.File]::ReadAllText($agentPath) } else { '' }
+if ($agentText -notmatch "(?m)^##\s+$([regex]::Escape($version))(\s|$)") {
+    throw "src\main\resources\agent-notes.md has no section for $version. Add '## $version' with what changed for Rex and which agent skills he needs (or 'None.'), commit and push, then publish again."
+}
+Write-Host "== note for Rex for $version"
+
 # ---- 2. build that commit in a folder of its own ---------------------------------------------------
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $work = Join-Path 'C:\temp\claude\echo-release' $stamp

@@ -1,0 +1,36 @@
+# Notes for Rex, one per Echo version
+
+<!-- Story 7048 (Echo, 2026-12-09): Tony's policy -- every Echo change drops Rex a note saying what skills he needs to
+     use it. One section per version, newest first:
+         ## <version>
+         Markdown for Rex: what changed for agents, which agent skills to (re)install, re-read or start using,
+         and any one-time step. Write "None." when nothing changed for agents.
+     When Echo starts on a new version it leaves each new version's section in the Rex Inbox nook (AgentNotes.java).
+     tools\Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
+
+## 1.49.0
+
+**Your Rex Inbox is new.** Echo now has a Reading Nook (Inbox, Notifications, Archive, nooks Tony adds, Trash), and one
+nook is yours: the **Rex Inbox**. Every Echo update from now on leaves you a note like this one, saying what changed for
+you and which skills to use.
+
+**Do now:**
+1. Run `install-agent-skills.cmd` in the Echo folder. It adds a new skill, **`echo-reading-nook`**: how to read your Rex
+   Inbox and how to send Tony a notification.
+2. Ask Tony to add `/api/reading-nook/;/api/notifications/` to your Echo API client's allowed paths (Echo -> Admin ->
+   API Clients), so you can read your notes and notify him through the API. Until then, read the notes as files in
+   `EchoFiles\reading-nook\rex-inbox\`, and do not move or edit them on disk.
+3. Read this Rex Inbox at the start of every session and after every Echo update (the skill says how), then move each
+   note to Archive once done.
+
+**Catching up on today's changes that touch you (Echo 1.44.0 to 1.48.0), all in the agent spec: fetch
+`/api/solutions/spec` again and read the Added notes.**
+- Solutions **Resequence**: `POST /api/solutions/items/{itemId}/resequence` and
+  `POST /api/solutions/projects/{projectId}/items/resequence` put not-done items first, done last.
+- A new item can go **first** among its siblings: `"atTop": true` on `POST /api/solutions/projects/{projectId}/items`.
+- **Files on an item**: a solution file can be on one item (`itemId` on upload, or `PUT /api/solutions/files/{id}`
+  with `{"itemId": n}`, `0` takes it off). The Items tab shows a paperclip.
+- An item's Detail is Markdown with a formatting toolbar in the page; nothing changed in the API.
+
+**And a rule that stands (Tony, 2026-12-09):** never edit tracked files in the Echo folder. Suggest changes to Felix
+through the Leonardo inbox. If you ever must, Update Echo now sets your changes aside and tells Tony in a notification.

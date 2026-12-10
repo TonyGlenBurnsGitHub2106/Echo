@@ -1188,9 +1188,15 @@
         var btn = $('btnFoldAll');
         btn.hidden = !document.querySelector('.dw-entry');
         var s = nextFoldStep();
-        btn.textContent = s === 'days' ? 'Open days' : (s === 'all' ? 'Open all' : 'Fold all');
-        btn.title = s === 'days' ? 'Open every day, stories rolled up to their titles'
-            : (s === 'all' ? 'Open every story' : 'Fold everything');
+        // Story 7049 (Tony: "stories tab in Daily Work needs a rollup icon on header that is just like the one on to
+        // ToDo tab"): the To Do tab's double wedge (daily-work-items.js foldToggleHtml), saying what the next tap does.
+        var look = s === 'days' ? { sym: '&#9662;', tip: 'Open the days (their stories stay folded)' }
+                 : s === 'all' ? { sym: '&#9662;&#9662;', tip: 'Open everything' }
+                 : { sym: '&#9656;&#9656;', tip: 'Fold everything to one line' };
+        btn.innerHTML = look.sym;
+        btn.classList.add('dwi-foldall');
+        btn.title = look.tip;
+        btn.setAttribute('aria-label', look.tip);
     }
 
     function foldAll() {

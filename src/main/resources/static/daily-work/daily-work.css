@@ -394,3 +394,6 @@ a.dw-act { text-decoration: none; }
 .dw-lw-new-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 @media (max-width: 620px) { .dw-lw-new-row { grid-template-columns: 1fr; } }
 .dw-linkbtn { border: none; background: none; padding: 2px 0; color: #2563EB; font: inherit; font-size: 12.5px; cursor: pointer; text-decoration: underline; }
+
+/* Story 7049: the Stories header's fold control is the To Do tab's double wedge (.dwi-foldall in daily-work-items.css) */
+#btnFoldAll.dwi-foldall { padding: 6px 10px; min-width: 44px; font-size: 17px; line-height: 1; letter-spacing: -1px; }
