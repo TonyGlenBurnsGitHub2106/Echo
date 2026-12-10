@@ -1145,3 +1145,181 @@ BEGIN
     );
 END;
 GO
+-- =====================================================================================================================
+-- REVIEWS (Story 7051, Echo / Story 5653, 2026-12-09). Born of SPIKE 7042. Tony (2026-12-09): "Just make it all so if
+-- you think it is valuable. I rely on you for first drafts and prototypes." A review (R-12) of someone's work, its
+-- rounds (cycle 1, 2, 3, 4) and the findings of each round. Every finding keeps WHY it was asked for in a field of its
+-- own, so "Old Tony" always explains himself. A new round carries the last round's open findings in
+-- (CarriedFromFindingID points back, OriginFindingID names the first of the chain, PriorStatusCode keeps what the old
+-- row said before it was marked carried, so deleting the new round can put it back). Its own tables: a review is not
+-- a Daily Work story (Story 6949: different things do not share a schema). People and teams are Daily Work's Contact
+-- and Team rows; a review may link to one Daily Work story, and each round with a verdict leaves a note there.
+-- =====================================================================================================================
+IF OBJECT_ID('dbo.ReviewKind') IS NULL
+BEGIN
+    CREATE TABLE dbo.ReviewKind (
+        ReviewKindID  INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_ReviewKind PRIMARY KEY CLUSTERED,
+        KindCode      VARCHAR(20)    NOT NULL,
+        KindName      NVARCHAR(100)  NOT NULL,
+        RoundTemplate NVARCHAR(MAX)  NULL,
+        SortOrder     INT            NOT NULL CONSTRAINT DF_ReviewKind_SortOrder DEFAULT (0),
+        IsActive      BIT            NOT NULL CONSTRAINT DF_ReviewKind_IsActive DEFAULT (1),
+        CreatedBy     NVARCHAR(100)  NULL,
+        CreatedDate   DATETIME       NOT NULL CONSTRAINT DF_ReviewKind_CreatedDate DEFAULT (GETDATE()),
+        ModifiedBy    NVARCHAR(100)  NULL,
+        ModifiedDate  DATETIME       NULL
+    );
+    CREATE UNIQUE INDEX UX_ReviewKind_Code ON dbo.ReviewKind (KindCode);
+END;
+GO
+IF OBJECT_ID('dbo.ReviewKind_LOG') IS NULL
+BEGIN
+    CREATE TABLE dbo.ReviewKind_LOG (
+        ReviewKind_LOGID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_ReviewKind_LOG PRIMARY KEY CLUSTERED,
+        LogCreatedDate DATETIME NOT NULL CONSTRAINT DF_ReviewKind_LOG_LCD DEFAULT (GETDATE()),
+        IsInsertion    BIT      NOT NULL CONSTRAINT DF_ReviewKind_LOG_INS DEFAULT (0),
+        DeletedDate    DATETIME NULL,
+        ReviewKindID INT NULL, KindCode VARCHAR(20) NULL, KindName NVARCHAR(100) NULL, RoundTemplate NVARCHAR(MAX) NULL,
+        SortOrder INT NULL, IsActive BIT NULL, CreatedBy NVARCHAR(100) NULL, CreatedDate DATETIME NULL,
+        ModifiedBy NVARCHAR(100) NULL, ModifiedDate DATETIME NULL
+    );
+END;
+GO
+IF OBJECT_ID('dbo.Review') IS NULL
+BEGIN
+    CREATE TABLE dbo.Review (
+        ReviewID                INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Review PRIMARY KEY CLUSTERED,
+        Title                   NVARCHAR(200)  NOT NULL,
+        SubjectKey              NVARCHAR(100)  NULL,
+        SubjectUrl              NVARCHAR(1000) NULL,
+        ReviewKindID            INT            NOT NULL CONSTRAINT FK_Review_Kind REFERENCES dbo.ReviewKind (ReviewKindID),
+        AuthorContactID         INT            NULL CONSTRAINT FK_Review_Author REFERENCES dbo.Contact (ContactID),
+        SecondReviewerContactID INT            NULL CONSTRAINT FK_Review_Second REFERENCES dbo.Contact (ContactID),
+        TeamID                  INT            NULL CONSTRAINT FK_Review_Team REFERENCES dbo.Team (TeamID),
+        StatusCode              VARCHAR(20)    NOT NULL CONSTRAINT DF_Review_Status DEFAULT ('open')
+                                CONSTRAINT CK_Review_Status CHECK (StatusCode IN ('open', 'changes', 'approved', 'closed')),
+        Description             NVARCHAR(MAX)  NULL,
+        DailyWorkEntryID        INT            NULL CONSTRAINT FK_Review_Story REFERENCES dbo.DailyWorkEntry (DailyWorkEntryID) ON DELETE SET NULL,
+        ClosedDate              DATETIME       NULL,
+        CreatedBy               NVARCHAR(100)  NULL,
+        CreatedDate             DATETIME       NOT NULL CONSTRAINT DF_Review_CreatedDate DEFAULT (GETDATE()),
+        ModifiedBy              NVARCHAR(100)  NULL,
+        ModifiedDate            DATETIME       NULL
+    );
+    CREATE INDEX IX_Review_Subject ON dbo.Review (SubjectKey);
+    CREATE INDEX IX_Review_Author ON dbo.Review (AuthorContactID);
+END;
+GO
+IF OBJECT_ID('dbo.Review_LOG') IS NULL
+BEGIN
+    CREATE TABLE dbo.Review_LOG (
+        Review_LOGID   INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Review_LOG PRIMARY KEY CLUSTERED,
+        LogCreatedDate DATETIME NOT NULL CONSTRAINT DF_Review_LOG_LCD DEFAULT (GETDATE()),
+        IsInsertion    BIT      NOT NULL CONSTRAINT DF_Review_LOG_INS DEFAULT (0),
+        DeletedDate    DATETIME NULL,
+        ReviewID INT NULL, Title NVARCHAR(200) NULL, SubjectKey NVARCHAR(100) NULL, SubjectUrl NVARCHAR(1000) NULL,
+        ReviewKindID INT NULL, AuthorContactID INT NULL, SecondReviewerContactID INT NULL, TeamID INT NULL,
+        StatusCode VARCHAR(20) NULL, Description NVARCHAR(MAX) NULL, DailyWorkEntryID INT NULL, ClosedDate DATETIME NULL,
+        CreatedBy NVARCHAR(100) NULL, CreatedDate DATETIME NULL, ModifiedBy NVARCHAR(100) NULL, ModifiedDate DATETIME NULL
+    );
+END;
+GO
+IF OBJECT_ID('dbo.ReviewRound') IS NULL
+BEGIN
+    CREATE TABLE dbo.ReviewRound (
+        ReviewRoundID   INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_ReviewRound PRIMARY KEY CLUSTERED,
+        ReviewID        INT           NOT NULL CONSTRAINT FK_ReviewRound_Review REFERENCES dbo.Review (ReviewID),
+        RoundNumber     INT           NOT NULL,
+        RoundDate       DATE          NOT NULL,
+        VerdictCode     VARCHAR(20)   NULL
+                        CONSTRAINT CK_ReviewRound_Verdict CHECK (VerdictCode IS NULL OR VerdictCode IN ('changes', 'approved-comments', 'approved')),
+        Summary         NVARCHAR(MAX) NULL,
+        DailyWorkNoteID INT           NULL,
+        CreatedBy       NVARCHAR(100) NULL,
+        CreatedDate     DATETIME      NOT NULL CONSTRAINT DF_ReviewRound_CreatedDate DEFAULT (GETDATE()),
+        ModifiedBy      NVARCHAR(100) NULL,
+        ModifiedDate    DATETIME      NULL
+    );
+    CREATE UNIQUE INDEX UX_ReviewRound_Number ON dbo.ReviewRound (ReviewID, RoundNumber);
+END;
+GO
+IF OBJECT_ID('dbo.ReviewRound_LOG') IS NULL
+BEGIN
+    CREATE TABLE dbo.ReviewRound_LOG (
+        ReviewRound_LOGID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_ReviewRound_LOG PRIMARY KEY CLUSTERED,
+        LogCreatedDate DATETIME NOT NULL CONSTRAINT DF_ReviewRound_LOG_LCD DEFAULT (GETDATE()),
+        IsInsertion    BIT      NOT NULL CONSTRAINT DF_ReviewRound_LOG_INS DEFAULT (0),
+        DeletedDate    DATETIME NULL,
+        ReviewRoundID INT NULL, ReviewID INT NULL, RoundNumber INT NULL, RoundDate DATE NULL, VerdictCode VARCHAR(20) NULL,
+        Summary NVARCHAR(MAX) NULL, DailyWorkNoteID INT NULL, CreatedBy NVARCHAR(100) NULL, CreatedDate DATETIME NULL,
+        ModifiedBy NVARCHAR(100) NULL, ModifiedDate DATETIME NULL
+    );
+END;
+GO
+IF OBJECT_ID('dbo.ReviewFinding') IS NULL
+BEGIN
+    CREATE TABLE dbo.ReviewFinding (
+        ReviewFindingID      INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_ReviewFinding PRIMARY KEY CLUSTERED,
+        ReviewID             INT            NOT NULL CONSTRAINT FK_ReviewFinding_Review REFERENCES dbo.Review (ReviewID),
+        ReviewRoundID        INT            NOT NULL CONSTRAINT FK_ReviewFinding_Round REFERENCES dbo.ReviewRound (ReviewRoundID),
+        CarriedFromFindingID INT            NULL,
+        OriginFindingID      INT            NULL,
+        SeverityCode         VARCHAR(20)    NOT NULL
+                             CONSTRAINT CK_ReviewFinding_Severity CHECK (SeverityCode IN ('must', 'should', 'nit', 'question', 'praise')),
+        Location             NVARCHAR(400)  NULL,
+        WhatText             NVARCHAR(MAX)  NOT NULL,
+        WhyText              NVARCHAR(MAX)  NULL,
+        AnswerText           NVARCHAR(MAX)  NULL,
+        StatusCode           VARCHAR(20)    NOT NULL CONSTRAINT DF_ReviewFinding_Status DEFAULT ('open')
+                             CONSTRAINT CK_ReviewFinding_Status CHECK (StatusCode IN ('open', 'fixed', 'wontfix', 'disputed', 'carried')),
+        PriorStatusCode      VARCHAR(20)    NULL,
+        SortOrder            INT            NOT NULL CONSTRAINT DF_ReviewFinding_SortOrder DEFAULT (0),
+        CreatedBy            NVARCHAR(100)  NULL,
+        CreatedDate          DATETIME       NOT NULL CONSTRAINT DF_ReviewFinding_CreatedDate DEFAULT (GETDATE()),
+        ModifiedBy           NVARCHAR(100)  NULL,
+        ModifiedDate         DATETIME       NULL
+    );
+    CREATE INDEX IX_ReviewFinding_Review ON dbo.ReviewFinding (ReviewID, ReviewRoundID);
+    CREATE INDEX IX_ReviewFinding_Origin ON dbo.ReviewFinding (OriginFindingID);
+END;
+GO
+IF OBJECT_ID('dbo.ReviewFinding_LOG') IS NULL
+BEGIN
+    CREATE TABLE dbo.ReviewFinding_LOG (
+        ReviewFinding_LOGID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_ReviewFinding_LOG PRIMARY KEY CLUSTERED,
+        LogCreatedDate DATETIME NOT NULL CONSTRAINT DF_ReviewFinding_LOG_LCD DEFAULT (GETDATE()),
+        IsInsertion    BIT      NOT NULL CONSTRAINT DF_ReviewFinding_LOG_INS DEFAULT (0),
+        DeletedDate    DATETIME NULL,
+        ReviewFindingID INT NULL, ReviewID INT NULL, ReviewRoundID INT NULL, CarriedFromFindingID INT NULL,
+        OriginFindingID INT NULL, SeverityCode VARCHAR(20) NULL, Location NVARCHAR(400) NULL, WhatText NVARCHAR(MAX) NULL,
+        WhyText NVARCHAR(MAX) NULL, AnswerText NVARCHAR(MAX) NULL, StatusCode VARCHAR(20) NULL, PriorStatusCode VARCHAR(20) NULL,
+        SortOrder INT NULL, CreatedBy NVARCHAR(100) NULL, CreatedDate DATETIME NULL, ModifiedBy NVARCHAR(100) NULL,
+        ModifiedDate DATETIME NULL
+    );
+END;
+GO
+IF OBJECT_ID('dbo.ReviewLink') IS NULL
+BEGIN
+    CREATE TABLE dbo.ReviewLink (
+        ReviewLinkID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_ReviewLink PRIMARY KEY CLUSTERED,
+        ReviewID     INT            NOT NULL CONSTRAINT FK_ReviewLink_Review REFERENCES dbo.Review (ReviewID),
+        Url          NVARCHAR(1000) NOT NULL,
+        LinkName     NVARCHAR(200)  NULL,
+        CreatedBy    NVARCHAR(100)  NULL,
+        CreatedDate  DATETIME       NOT NULL CONSTRAINT DF_ReviewLink_CreatedDate DEFAULT (GETDATE())
+    );
+    CREATE INDEX IX_ReviewLink_Review ON dbo.ReviewLink (ReviewID);
+END;
+GO
+IF OBJECT_ID('dbo.ReviewLink_LOG') IS NULL
+BEGIN
+    CREATE TABLE dbo.ReviewLink_LOG (
+        ReviewLink_LOGID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_ReviewLink_LOG PRIMARY KEY CLUSTERED,
+        LogCreatedDate DATETIME NOT NULL CONSTRAINT DF_ReviewLink_LOG_LCD DEFAULT (GETDATE()),
+        IsInsertion    BIT      NOT NULL CONSTRAINT DF_ReviewLink_LOG_INS DEFAULT (0),
+        DeletedDate    DATETIME NULL,
+        ReviewLinkID INT NULL, ReviewID INT NULL, Url NVARCHAR(1000) NULL, LinkName NVARCHAR(200) NULL,
+        CreatedBy NVARCHAR(100) NULL, CreatedDate DATETIME NULL
+    );
+END;
+GO

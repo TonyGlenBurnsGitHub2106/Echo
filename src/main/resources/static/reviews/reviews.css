@@ -1,0 +1,104 @@
+/* Story 7051 (Echo, Story 5653): Reviews. Builds on Daily Work's page parts (daily-work.css, story.css) and its sepia
+   sheet; only what Reviews has of its own is here. */
+
+/* Content fills the page (house rule): no centered column. */
+.rv-page .dw-wrap { max-width: none; margin: 0; }
+
+.rv-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; background: #F8FAFC; border-bottom: 1px solid #E5E7EB; }
+.rv-tools .ps-select { min-width: 150px; }
+.rv-search { flex: 1 1 260px; min-width: 180px; padding: 7px 10px; font: inherit; font-size: 14px; border: 1px solid #C9CDD6; border-radius: 4px; }
+.rv-pane-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }
+.rv-count { font-weight: 650; font-size: 14px; }
+.rv-hint { color: #6B7280; font-size: 13px; margin: 0 0 8px; }
+.dw-btn.on { background: #EEF2FF; border-color: #6366F1; color: #312E81; }
+.dw-btn.rv-small { padding: 3px 10px; font-size: 12.5px; margin-left: 8px; }
+
+/* A review on the list: a card that folds; its actions sit on the rolled-up line. */
+.rv-card { background: #fff; border: 1px solid #D9DCE3; border-radius: 6px; margin-bottom: 8px; }
+.rv-card-head, .rv-round-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 10px; }
+.rv-card-body { padding: 0 14px 12px 40px; }
+.rv-fold { border: 0; background: transparent; cursor: pointer; font-size: 15px; width: 24px; color: #4B5563; }
+.rv-num { font-weight: 700; color: #1F4E8C; font-variant-numeric: tabular-nums; }
+.rv-title { font-weight: 650; color: #111827; text-decoration: none; min-width: 0; overflow-wrap: anywhere; }
+.rv-title:hover { text-decoration: underline; }
+.rv-counts { font-size: 13px; color: #4B5563; }
+.rv-head-acts, .rv-f-acts { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.rv-head-acts a.dw-act { text-decoration: none; color: inherit; }
+.rv-subject { font-weight: 600; }
+
+/* Status, severity and finding-status chips: color and a word, never a strike-through. */
+.rv-st, .rv-sev, .rv-fst, .rv-verdict { display: inline-block; border-radius: 10px; padding: 1px 9px; font-size: 12px; font-weight: 600; border: 1px solid transparent; white-space: nowrap; }
+.rv-st-open { background: #EFF6FF; color: #1D4ED8; border-color: #BFDBFE; }
+.rv-st-changes { background: #FFF7ED; color: #9A3412; border-color: #FED7AA; }
+.rv-st-approved { background: #ECFDF5; color: #065F46; border-color: #A7F3D0; }
+.rv-st-closed { background: #F3F4F6; color: #4B5563; border-color: #E5E7EB; }
+.rv-sev-must { background: #FEF2F2; color: #B91C1C; border-color: #FECACA; }
+.rv-sev-should { background: #FFFBEB; color: #92400E; border-color: #FDE68A; }
+.rv-sev-question { background: #EEF2FF; color: #3730A3; border-color: #C7D2FE; }
+.rv-sev-nit { background: #F3F4F6; color: #374151; border-color: #E5E7EB; }
+.rv-sev-praise { background: #ECFDF5; color: #065F46; border-color: #A7F3D0; }
+.rv-fst-open { background: #fff; color: #1D4ED8; border-color: #BFDBFE; }
+.rv-fst-fixed { background: #ECFDF5; color: #065F46; border-color: #A7F3D0; }
+.rv-fst-fixed::before { content: "\2713  "; }
+.rv-fst-wontfix { background: #F3F4F6; color: #4B5563; border-color: #E5E7EB; }
+.rv-fst-disputed { background: #FDF4FF; color: #86198F; border-color: #F5D0FE; }
+.rv-fst-carried { background: #fff; color: #6B7280; border-color: #E5E7EB; font-weight: 500; }
+.rv-verdict { background: #F3F4F6; color: #374151; }
+.rv-v-changes { background: #FFF7ED; color: #9A3412; border-color: #FED7AA; }
+.rv-v-approved-comments, .rv-v-approved { background: #ECFDF5; color: #065F46; border-color: #A7F3D0; }
+
+/* Rounds and their findings. */
+.rv-round { border: 1px solid #E5E7EB; border-radius: 6px; margin-bottom: 10px; background: #fff; }
+.rv-round.open { border-color: #C7D2FE; }
+.rv-round-name { font-weight: 700; }
+.rv-round-body { padding: 0 14px 12px 40px; }
+.rv-sev-head { margin: 12px 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .4px; color: #374151; }
+.rv-f { border-left: 3px solid #BFDBFE; padding: 6px 10px; margin: 0 0 8px; background: #FAFBFD; border-radius: 0 4px 4px 0; }
+.rv-f.rv-f-fixed { border-left-color: #34D399; }
+.rv-f.rv-f-wontfix { border-left-color: #D1D5DB; }
+.rv-f.rv-f-disputed { border-left-color: #E879F9; }
+.rv-f.carried { opacity: .7; border-left-color: #E5E7EB; }
+.rv-f-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 4px; }
+.rv-where { font-family: Consolas, "Courier New", monospace; font-size: 12.5px; color: #374151; }
+.rv-what { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; }
+.rv-why { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13.5px; color: #1F2937; margin-top: 3px; padding: 3px 8px; background: #FFFBEB; border-radius: 3px; }
+.rv-why.none { background: transparent; color: #9CA3AF; font-style: italic; }
+.rv-why-show { margin: 0 0 10px; padding: 6px 10px; background: #FFFBEB; border-radius: 4px; white-space: pre-wrap; }
+.rv-answer { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13.5px; color: #065F46; margin-top: 3px; }
+
+/* Findings across reviews (why did I ask). */
+.rv-hit { background: #fff; border: 1px solid #E5E7EB; border-radius: 6px; padding: 8px 12px; margin-bottom: 8px; }
+.rv-hit-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 4px; }
+.rv-hit-review { font-weight: 650; }
+
+/* The cycle, reports and print. */
+.rv-scroll { overflow-x: auto; }
+.rv-table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+.rv-table th, .rv-table td { border: 1px solid #E5E7EB; padding: 5px 8px; text-align: left; vertical-align: top; }
+.rv-table th { background: #F3F4F6; font-weight: 650; }
+.rv-cyc-r { text-align: center !important; white-space: nowrap; }
+.rv-cyc-row { cursor: pointer; }
+.rv-cyc-row:hover { background: #F8FAFC; }
+.rv-cyc-row.flash { background: #FEF9C3; }
+.rv-rep-title { margin: 4px 0 2px; font-size: 16px; }
+.rv-rep-group { margin: 14px 0 6px; font-size: 14px; }
+.rv-related-head { margin-top: 18px; }
+.rv-link, .rv-rel { padding: 4px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.rv-pre { white-space: pre-wrap; }
+
+/* The forms (Daily Work's sepia sheet). */
+.rv-form-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 12px; }
+.rv-form-row .rv-wide { grid-column: span 2; }
+.rv-form-row .ps-select, .rv-form-row select { width: 100%; margin-bottom: 12px; }
+.rv-text { display: block; width: 100%; box-sizing: border-box; min-height: 80px; padding: 8px 10px; margin: 0 0 12px; resize: vertical;
+           font: inherit; font-size: 15px; border: 1px solid #d8c9a6; border-radius: 4px; background: #fffaf0; color: #3b3323; }
+.rv-text.small { min-height: 56px; }
+.rv-text.tall { min-height: 200px; font-family: Consolas, "Courier New", monospace; font-size: 13.5px; }
+.dw-req[hidden] { display: none; }
+
+@media (max-width: 620px) {
+    .rv-form-row { grid-template-columns: 1fr; }
+    .rv-form-row .rv-wide { grid-column: auto; }
+    .rv-card-body, .rv-round-body { padding-left: 12px; }
+    .rv-head-acts { width: 100%; }
+}

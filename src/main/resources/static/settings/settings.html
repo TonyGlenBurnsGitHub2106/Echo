@@ -49,6 +49,14 @@
         .st-log { display: none; margin: 6px 0 0; padding: 8px 10px; background: #F6F6F8; border: 1px solid #E4E4E8; border-radius: 4px;
                   font: 9pt Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 260px; overflow: auto; }
         .st-log.show { display: block; }
+        /* Story 7050: Backups */
+        .bk-where { margin: 0 0 8px; font-size: 10.5pt; color: #444; overflow-wrap: anywhere; }
+        .bk-list { margin: 0 0 10px; font-size: 10pt; }
+        .bk-list td:last-child { color: #888; overflow-wrap: anywhere; }
+        .bk-overlay .fld { margin-bottom: 12px; }
+        .bk-overlay .fld label { display: block; font-size: 10pt; color: #6B5B45; margin-bottom: 3px; }
+        .bk-overlay .fld input { width: 100%; box-sizing: border-box; padding: 7px 9px; font-size: 11pt; border: 1px solid #D9CBB0; border-radius: 5px; background: #FFFDF8; }
+        .bk-hint { font-size: 9.5pt; color: #7A6A55; margin-top: 3px; overflow-wrap: anywhere; }
     </style>
     <!-- Story 6946: Page Themes, worn from the icon band's palette (after this page's stylesheets). -->
     <script src="/theme-concepts/theme-concepts-data.js?v=1"></script>
@@ -120,6 +128,22 @@
                 </div>
             </div>
 
+            <!-- Story 7050: Echo backs itself up (database, files, keys) once a week, encrypted, to a folder in OneDrive. -->
+            <div class="st-card" data-card="backups" data-testid="settings-backups-card">
+                <h2>Backups <span class="chev">&#9662;</span></h2>
+                <div class="st-body">
+                    <p style="margin:0 0 10px">Echo backs itself up once a week while it runs: the database, Echo's files and its keys,
+                        in one encrypted file, in a folder in your OneDrive. It keeps the newest four. Each backup is read back before
+                        it is kept, and you get a notification every time (a louder one if it fails).
+                        To put one back: restore-echo.cmd in the Echo folder.</p>
+                    <div class="st-last" id="bkState" data-testid="settings-backup-state">Loading&hellip;</div>
+                    <div id="bkWhere" class="bk-where" data-testid="settings-backup-where"></div>
+                    <div id="bkList" class="bk-list"></div>
+                    <button type="button" class="sl-btn primary" id="btnBackupNow" data-testid="settings-backup-now">Back up now</button>
+                    <button type="button" class="sl-btn" id="btnBackupSettings" data-testid="settings-backup-settings">Backup settings</button>
+                </div>
+            </div>
+
             <!-- Story 6946: Page Themes, the same chooser the icon band's palette opens. -->
             <div class="st-card" data-card="themes" data-testid="settings-themes-card">
                 <h2>Page themes <span class="chev">&#9662;</span></h2>
@@ -161,6 +185,7 @@
 <script src="/auth.js?v=38"></script>
 <script src="/picasso-view-state.js?v=4"></script>
 <script src="/settings/update-echo.js?v=3"></script>
+<script src="/settings/backups.js?v=2"></script>
 <script>
 (function () {
     'use strict';
@@ -356,6 +381,7 @@
         loadLocalChanges();                                         // Story 7044
         loadDwFolder();   // Story 6949
         loadAutostart();  // Story 7012
+        window.EchoBackups.start();   // Story 7050
         window.EchoUpdate.loadStatus();
     })();
 })();

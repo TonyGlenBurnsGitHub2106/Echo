@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
+    <title>Reviews &mdash; Echo</title>
+    <link rel="icon" href="data:,">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#1F2937">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Echo">
+    <link rel="apple-touch-icon" href="/icons/icon-192.png">
+    <!-- Story 7051 (Echo, Story 5653): Reviews. Tony (2026-12-09): "Just make it all so if you think it is valuable.
+         I rely on you for first drafts and prototypes." Reviews of someone's work, their rounds and findings, each
+         finding with why. Tabs: Reviews, Findings (why did I ask for X), Reports. -->
+    <link rel="stylesheet" href="/picasso-base.css?v=6">
+    <link rel="stylesheet" href="/solutions/solutions.css?v=59">
+    <link rel="stylesheet" href="/picasso-select.css?v=5">
+    <link rel="stylesheet" href="/picasso-crumbs.css?v=2">
+    <link rel="stylesheet" href="/daily-work/daily-work.css?v=20">
+    <link rel="stylesheet" href="reviews.css?v=1">
+</head>
+<body class="rv-page">
+<div class="dw-shell" data-testid="reviews-page">
+
+    <div class="ct-header" data-testid="reviews-header">
+        <div class="dw-titles">
+            <nav class="pcr" id="rvCrumbs" data-testid="reviews-crumbs"></nav>
+            <h1 id="rvTitle" data-testid="page-title">Reviews</h1>
+        </div>
+        <button type="button" class="dw-tools-toggle" id="btnTools" data-testid="reviews-tools-toggle" aria-expanded="true">
+            <span class="ef-caret" aria-hidden="true">&#9662;</span> Filters
+        </button>
+        <button type="button" id="btnPrint" data-testid="reviews-print">Print</button>
+    </div>
+
+    <!-- The filters and tools, under the header's roll-up (remembered). -->
+    <div class="dw-headtools rv-tools" id="rvHeadTools" data-testid="reviews-head-tools">
+        <input type="search" id="rvSearch" class="rv-search" placeholder="Search titles, subjects, what, why, answers, or R-12" autocomplete="off" data-testid="reviews-search">
+        <select id="rvStatus" data-testid="reviews-status">
+            <option value="active">Active</option>
+            <option value="open">Open</option>
+            <option value="changes">Changes requested</option>
+            <option value="approved">Approved</option>
+            <option value="closed">Closed</option>
+            <option value="all">All</option>
+        </select>
+        <select id="rvPerson" data-testid="reviews-person" data-ps-placeholder="Anyone"></select>
+        <select id="rvKindF" data-testid="reviews-kind" data-ps-placeholder="Any kind"></select>
+        <select id="rvSev" data-testid="reviews-severity" data-ps-placeholder="Any severity">
+            <option value="any">Any severity</option>
+            <option value="must">Must fix</option>
+            <option value="should">Should</option>
+            <option value="question">Question</option>
+            <option value="nit">Nit</option>
+            <option value="praise">Praise</option>
+        </select>
+        <span class="dw-spacer"></span>
+        <button type="button" class="dw-btn" id="btnTemplates" data-testid="reviews-templates" title="The kinds of review and the template each starts a round with">Templates</button>
+        <button type="button" class="dw-btn primary" id="btnNew" data-testid="reviews-new">+ New review</button>
+    </div>
+
+    <div class="dw-tabs" role="tablist" aria-label="Reviews" data-testid="reviews-tabs">
+        <button type="button" role="tab" data-tab="reviews" data-testid="reviews-tab-reviews">Reviews</button>
+        <button type="button" role="tab" data-tab="findings" data-testid="reviews-tab-findings">Findings</button>
+        <button type="button" role="tab" data-tab="reports" data-testid="reviews-tab-reports">Reports</button>
+    </div>
+
+    <div class="dw-body" id="rvBody" data-testid="reviews-body">
+        <div class="dw-wrap">
+            <section data-pane="reviews" data-testid="reviews-pane-reviews">
+                <div class="rv-pane-head">
+                    <span class="rv-count" id="rvCount" data-testid="reviews-count"></span>
+                    <span class="dw-spacer"></span>
+                    <button type="button" class="dw-btn" id="btnFoldAll" data-testid="reviews-fold-all" hidden>Open all</button>
+                </div>
+                <div id="rvList" data-testid="reviews-list"></div>
+            </section>
+            <section data-pane="findings" data-testid="reviews-pane-findings" hidden>
+                <div class="rv-pane-head">
+                    <span class="rv-count" id="rvFCount" data-testid="findings-count"></span>
+                    <span class="rv-hint">Why did I ask for that? Search by any word of the what, the why or their answer.</span>
+                </div>
+                <div id="rvFindings" data-testid="findings-list"></div>
+            </section>
+            <section data-pane="reports" data-testid="reviews-pane-reports" hidden>
+                <div class="rv-pane-head">
+                    <button type="button" class="dw-btn on" data-report="person" data-testid="report-person">Reviews by person</button>
+                    <button type="button" class="dw-btn" data-report="open" data-testid="report-open">Open findings</button>
+                    <button type="button" class="dw-btn" data-report="why" data-testid="report-why">Why I asked, by area</button>
+                </div>
+                <div id="rvReport" class="rv-report" data-testid="reviews-report"></div>
+            </section>
+        </div>
+    </div>
+    <div class="dw-status" id="statusBar" data-testid="reviews-statusbar">Echo | Reviews</div>
+</div>
+
+<div id="rvPrint" hidden data-testid="reviews-print-area"></div>
+
+<script src="/picasso-utils.js?v=65"></script>
+<script src="/auth.js?v=38"></script>
+<script src="/picasso-view-state.js?v=4"></script>
+<script src="/picasso-select.js?v=5"></script>
+<script src="/picasso-crumbs.js?v=1"></script>
+<script src="/marked.min.js?v=1"></script>
+<script src="/solutions/solutions-common.js?v=13"></script>
+<script src="/daily-work/daily-work-sheet.js?v=4"></script>
+<script src="/daily-work/daily-work-format.js?v=3"></script>
+<script src="reviews-common.js?v=1"></script>
+<script src="reviews.js?v=1"></script>
+</body>
+</html>

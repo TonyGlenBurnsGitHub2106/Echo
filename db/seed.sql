@@ -8,6 +8,27 @@ so a solution copied over from Leonardo lines up. Idempotent: a row that exists 
 Generated from the Leonardo database on 2026-10-21.
 */
 
+-- Story 7050: Echo backs itself up (a COPY_ONLY database backup, then zipped and encrypted by Echo). Echo signs in
+-- as the account that runs its procedures, so that account may now also back up this database, nothing more.
+-- Every database user that holds EXECUTE on the database (echo_app, or the Windows sign-in) gets BACKUP DATABASE.
+DECLARE @strBackupUser SYSNAME, @strBackupSql NVARCHAR(400)
+DECLARE curBackupUsers CURSOR LOCAL FAST_FORWARD FOR
+    SELECT pr.name FROM sys.database_permissions pe JOIN sys.database_principals pr ON pr.principal_id = pe.grantee_principal_id
+    WHERE pe.class = 0 AND pe.permission_name = 'EXECUTE' AND pe.state IN ('G', 'W') AND pr.name NOT IN ('dbo', 'public', 'guest')
+      AND NOT EXISTS (SELECT 1 FROM sys.database_permissions b WHERE b.class = 0 AND b.grantee_principal_id = pr.principal_id
+                      AND b.permission_name = 'BACKUP DATABASE' AND b.state IN ('G', 'W'))
+OPEN curBackupUsers
+FETCH NEXT FROM curBackupUsers INTO @strBackupUser
+WHILE @@FETCH_STATUS = 0
+BEGIN
+    SET @strBackupSql = N'GRANT BACKUP DATABASE TO ' + QUOTENAME(@strBackupUser)
+    BEGIN TRY EXEC (@strBackupSql) END TRY BEGIN CATCH PRINT 'Story 7050: could not let ' + @strBackupUser + ' back up the database: ' + ERROR_MESSAGE() END CATCH
+    FETCH NEXT FROM curBackupUsers INTO @strBackupUser
+END
+CLOSE curBackupUsers
+DEALLOCATE curBackupUsers
+GO
+
 SET IDENTITY_INSERT dbo.SolutionStatus ON
 IF NOT EXISTS (SELECT 1 FROM dbo.SolutionStatus WHERE SolutionStatusID = 1) INSERT INTO dbo.SolutionStatus (SolutionStatusID, StatusCode, StatusName, IsClosed, ColorHex, SortOrder) VALUES (1, N'todo', N'Not started', 0, N'#6B7280', 1)
 IF NOT EXISTS (SELECT 1 FROM dbo.SolutionStatus WHERE SolutionStatusID = 2) INSERT INTO dbo.SolutionStatus (SolutionStatusID, StatusCode, StatusName, IsClosed, ColorHex, SortOrder) VALUES (2, N'inprogress', N'In progress', 0, N'#2563EB', 2)
@@ -461,6 +482,45 @@ BEGIN
     END TRY
     BEGIN CATCH
         PRINT 'Could not mark the Rex Inbox seed as done: ' + ERROR_MESSAGE()
+    END CATCH
+END
+GO
+
+-- ---- Story 7051 (2026-12-09): the kinds of review, each with the template a new round starts from ----
+-- Added when missing (by code), never overwritten: Tony edits the templates on the Reviews page (Templates).
+DECLARE @nl NCHAR(2) = NCHAR(13) + NCHAR(10)
+IF NOT EXISTS (SELECT 1 FROM dbo.ReviewKind WHERE KindCode = 'code')
+    INSERT INTO dbo.ReviewKind (KindCode, KindName, RoundTemplate, SortOrder, CreatedBy)
+    VALUES ('code', N'Code review (pull request)',
+            N'## What I looked at' + @nl + @nl + N'## Overall' + @nl + @nl + N'## Tests' + @nl + @nl + N'## Before it merges' + @nl, 10, 'felix')
+IF NOT EXISTS (SELECT 1 FROM dbo.ReviewKind WHERE KindCode = 'design')
+    INSERT INTO dbo.ReviewKind (KindCode, KindName, RoundTemplate, SortOrder, CreatedBy)
+    VALUES ('design', N'Design',
+            N'## The design in one line' + @nl + @nl + N'## What works' + @nl + @nl + N'## Concerns' + @nl + @nl + N'## Questions' + @nl, 20, 'felix')
+IF NOT EXISTS (SELECT 1 FROM dbo.ReviewKind WHERE KindCode = 'testplan')
+    INSERT INTO dbo.ReviewKind (KindCode, KindName, RoundTemplate, SortOrder, CreatedBy)
+    VALUES ('testplan', N'Test plan',
+            N'## What it covers' + @nl + @nl + N'## Gaps' + @nl + @nl + N'## Data and environments' + @nl + @nl + N'## Sign-off' + @nl, 30, 'felix')
+IF NOT EXISTS (SELECT 1 FROM dbo.ReviewKind WHERE KindCode = 'document')
+    INSERT INTO dbo.ReviewKind (KindCode, KindName, RoundTemplate, SortOrder, CreatedBy)
+    VALUES ('document', N'Document',
+            N'## Purpose' + @nl + @nl + N'## Clarity' + @nl + @nl + N'## Accuracy' + @nl + @nl + N'## Missing' + @nl, 40, 'felix')
+GO
+
+-- ---- Story 7051 (2026-12-09): a Quick Launch pin for Reviews, ONCE ----
+-- Every new Echo vertical gets one (echo skill). Placed once (a database mark records it): a pin Tony removes is
+-- never put back.
+IF NOT EXISTS (SELECT 1 FROM sys.extended_properties WHERE class = 0 AND name = N'Seed_QuickLaunch_Reviews')
+BEGIN
+    DECLARE @reviewIcon NVARCHAR(8) = NCHAR(0xD83D) + NCHAR(0xDD0D)   -- the magnifying glass emoji, as a surrogate pair
+    IF NOT EXISTS (SELECT 1 FROM dbo.QuickLaunch WHERE URL LIKE N'/reviews/reviews.html%')
+        EXEC dbo.stp_QuickLaunch_Save @prmQuickLaunchID = 0, @prmLabel = N'Reviews',
+             @prmURL = N'/reviews/reviews.html', @prmIconKey = @reviewIcon
+    BEGIN TRY
+        EXEC sys.sp_addextendedproperty @name = N'Seed_QuickLaunch_Reviews', @value = N'Story 7051, 2026-12-09'
+    END TRY
+    BEGIN CATCH
+        PRINT 'Could not mark the Reviews Quick Launch seed as done: ' + ERROR_MESSAGE()
     END CATCH
 END
 GO

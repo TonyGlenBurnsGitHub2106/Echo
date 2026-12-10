@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
+    <title>Review &mdash; Echo</title>
+    <link rel="icon" href="data:,">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#1F2937">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Echo">
+    <link rel="apple-touch-icon" href="/icons/icon-192.png">
+    <!-- Story 7051 (Echo, Story 5653): one review on its own page (reviews/review.html?id=N). A record with children
+         opens on its own page, one tab per kind of child: Rounds, Findings (the cycle, round by round), Details,
+         Links (and the reviews related to this one). -->
+    <link rel="stylesheet" href="/picasso-base.css?v=6">
+    <link rel="stylesheet" href="/solutions/solutions.css?v=59">
+    <link rel="stylesheet" href="/picasso-select.css?v=5">
+    <link rel="stylesheet" href="/picasso-crumbs.css?v=2">
+    <link rel="stylesheet" href="/daily-work/daily-work.css?v=20">
+    <link rel="stylesheet" href="/daily-work/story.css?v=4">
+    <link rel="stylesheet" href="reviews.css?v=1">
+</head>
+<body class="rv-page">
+<div class="dw-shell" data-testid="review-page">
+
+    <div class="ct-header" data-testid="review-header">
+        <div class="dw-titles">
+            <nav class="pcr" id="rvCrumbs" data-testid="review-crumbs"></nav>
+            <h1 id="rvTitle" data-testid="page-title">Review</h1>
+        </div>
+        <button type="button" id="btnPrint" data-testid="review-print">Print</button>
+    </div>
+
+    <!-- The review's own actions, then its tabs. -->
+    <div class="st-bar" data-testid="review-bar">
+        <div class="st-status" id="rvStatusLine" data-testid="review-status"></div>
+        <div class="st-actions">
+            <button type="button" class="dw-act" id="btnEdit" data-testid="review-edit"><span class="dw-act-ico">&#9998;</span>Edit</button>
+            <button type="button" class="dw-act" id="btnCopy" data-testid="review-copy-round" title="Copy the newest round, formatted, for Teams or an e-mail"><span class="dw-act-ico">&#128203;</span><span>Copy this round</span></button>
+            <button type="button" class="dw-act" id="btnSetStatus" data-testid="review-set-status"><span class="dw-act-ico">&#9881;</span>Status</button>
+            <button type="button" class="dw-act" id="btnDelete" data-testid="review-delete"><span class="dw-act-ico">&#128465;</span>Delete</button>
+        </div>
+    </div>
+    <div class="dw-tabs" role="tablist" aria-label="The review" data-testid="review-tabs">
+        <button type="button" role="tab" data-tab="rounds" data-testid="review-tab-rounds">Rounds</button>
+        <button type="button" role="tab" data-tab="findings" data-testid="review-tab-findings">Findings</button>
+        <button type="button" role="tab" data-tab="details" data-testid="review-tab-details">Details</button>
+        <button type="button" role="tab" data-tab="links" data-testid="review-tab-links">Links</button>
+    </div>
+
+    <div class="dw-body" id="rvBody" data-testid="review-body">
+        <div class="dw-wrap">
+            <section class="dw-card st-pane" data-pane="rounds" data-testid="review-pane-rounds">
+                <div class="st-pane-head">
+                    <span class="st-pane-name">Rounds</span><span class="dw-sub" id="rvRoundCount"></span>
+                    <span class="dw-spacer"></span>
+                    <button type="button" class="dw-btn" id="btnRoundsAll" data-testid="review-rounds-all" hidden>Open all</button>
+                    <button type="button" class="dw-btn primary" id="btnStartRound" data-testid="review-start-round">+ Start round</button>
+                </div>
+                <div id="rvRounds" class="st-pane-body"></div>
+            </section>
+            <section class="dw-card st-pane" data-pane="findings" data-testid="review-pane-findings" hidden>
+                <div class="st-pane-head">
+                    <span class="st-pane-name">The cycle</span><span class="dw-sub" id="rvCycleCount"></span>
+                </div>
+                <div class="rv-hint">Each finding once, with what it said in every round it lived through. Tap one to answer it or change it.</div>
+                <div id="rvCycle" class="st-pane-body"></div>
+            </section>
+            <section class="dw-card st-pane" data-pane="details" data-testid="review-pane-details" hidden>
+                <div class="st-pane-head">
+                    <span class="st-pane-name">Details</span>
+                    <span class="dw-spacer"></span>
+                    <button type="button" class="dw-btn" id="btnEdit2" data-testid="review-edit-details">Edit</button>
+                </div>
+                <dl id="rvDetails" class="st-details st-pane-body"></dl>
+            </section>
+            <section class="dw-card st-pane" data-pane="links" data-testid="review-pane-links" hidden>
+                <div class="st-pane-head">
+                    <span class="st-pane-name">Links</span><span class="dw-sub" id="rvLinkCount"></span>
+                    <span class="dw-spacer"></span>
+                    <button type="button" class="dw-btn primary" id="btnAddLink" data-testid="review-add-link">+ Add link</button>
+                </div>
+                <div id="rvLinks" class="st-pane-body"></div>
+                <div class="st-pane-head rv-related-head">
+                    <span class="st-pane-name">Related reviews</span><span class="dw-sub">same subject, same person's work, or the same area</span>
+                </div>
+                <div id="rvRelated" class="st-pane-body" data-testid="review-related"></div>
+            </section>
+        </div>
+    </div>
+    <div class="dw-status" id="statusBar" data-testid="review-statusbar">Echo | Reviews | Review</div>
+</div>
+
+<div id="rvPrint" hidden data-testid="review-print-area"></div>
+
+<script src="/picasso-utils.js?v=65"></script>
+<script src="/auth.js?v=38"></script>
+<script src="/picasso-view-state.js?v=4"></script>
+<script src="/picasso-select.js?v=5"></script>
+<script src="/picasso-crumbs.js?v=1"></script>
+<script src="/marked.min.js?v=1"></script>
+<script src="/solutions/solutions-common.js?v=13"></script>
+<script src="/daily-work/daily-work-sheet.js?v=4"></script>
+<script src="/daily-work/daily-work-format.js?v=3"></script>
+<script src="reviews-common.js?v=1"></script>
+<script src="review.js?v=1"></script>
+</body>
+</html>

@@ -1,9 +1,9 @@
 ---
 name: echo-db
-description: Read Echo's local SQL Server database directly, read only, at your own discretion. Use when Tony says "query Echo", "look in the Echo DB", "how many stories / notes ...", when you need note text the API search does not cover, or a count or report the API does not give. Has the instance, the database, the connection, the tables and ready queries. Never writes.
+description: Read and, when needed, change the DATA in Echo's local SQL Server database directly (Tony's policy, 2026-12-09). Never its code. Use when Tony says "query Echo", "look in the Echo DB", "how many stories / notes ...", when you need note text the API search does not cover, or a count or report the API does not give. Has the instance, the database, the connection, the tables, ready queries and the rules for a data change.
 ---
 
-# Echo's database -- read only
+# Echo's database -- read freely, change data with care
 
 | What | Value |
 |---|---|
@@ -11,18 +11,30 @@ description: Read Echo's local SQL Server database directly, read only, at your 
 | Database | `{{DATABASE}}` |
 | Sign-in | Windows (Integrated Security), as the user you run as |
 
-## The rule
+## The rule (Tony's policy, 2026-12-09)
 
-**SELECT only.** No INSERT, UPDATE, DELETE, MERGE, EXEC of a save / delete proc, DDL, or temp-table tricks
-that write. Every change goes through Echo's API (`echo-daily-work`, `echo-solutions`), so the save rules,
-the checks and the `_LOG` change history stay whole. If the database is the only way to fix something, stop
-and tell Tony what and why. Never read or show the `AppUser` password columns or `LoginSecret`.
+Tony, in his words: "He may change data without using the API because the DB is local to that machine and that
+is often needed. He may not change source code. To change source code, he has to send a request to [Felix] ...
+for Echo [Felix is] the programmer and he and I are the user."
+
+- **Reading:** at your own discretion, any time.
+- **Changing DATA:** allowed when it is needed, directly in the database or through the API, your choice.
+  Do it with care:
+  - A guarded, parameterized statement that touches exactly the rows you mean (a WHERE on the id, and a check
+    of the row count before and after). Never a loop that deletes what a SELECT returned.
+  - Know the table's `_LOG` trigger records the change. Read the row first so you can say what it was.
+  - Never the `AppUser` password columns, `LoginSecret`, keys, or anything secret.
+  - Verify the change, then tell Tony in one line what you changed and why.
+- **Changing CODE: never.** That means no ALTER or CREATE of a table, procedure, view or trigger, and no edits
+  to Echo's files (Java, pages, scripts, `db\`, skills). For a code change, send Felix a request in the
+  Leonardo inbox (`leonardo-inbox` skill): what you want, why, and what you saw. Felix reviews it, builds it if
+  he agrees, or answers why not. It reaches you through Update Echo.
 
 ## Connecting (no install needed)
 
 ```powershell
 function Invoke-EchoQuery([string]$sql) {
-    $cs = "Data Source={{SQL_SERVER}};Initial Catalog={{DATABASE}};Integrated Security=True;ApplicationIntent=ReadOnly;Connect Timeout=10"
+    $cs = "Data Source={{SQL_SERVER}};Initial Catalog={{DATABASE}};Integrated Security=True;Connect Timeout=10"
     $c = New-Object System.Data.SqlClient.SqlConnection($cs); $c.Open()
     try {
         $cmd = $c.CreateCommand(); $cmd.CommandText = $sql; $cmd.CommandTimeout = 60

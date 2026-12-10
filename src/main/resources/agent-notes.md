@@ -8,6 +8,25 @@
      When Echo starts on a new version it leaves each new version's section in the Rex Inbox nook (AgentNotes.java).
      tools\Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.50.0
+
+**Your echo-db skill changed: re-run `install-agent-skills.cmd`.** Tony's policy (2026-12-09): you may change Echo's
+DATA directly when needed (SQL or the API, your choice), with care: guarded and parameterized, exact rows, the `_LOG`
+trigger in mind, never keys or passwords, verify, then tell Tony in one line. You never change Echo's CODE (schema,
+procedures, files, skills). Send Felix a request in the Leonardo inbox for those. echo-check and the routing table say
+the same. The general rule behind it: you own source in the work repo, Felix owns source in the house repos, and data
+belongs to whoever is where its database lives.
+
+**Backups (new):** Echo backs itself up weekly to the work OneDrive. It is all under `/api/system/`, which your key
+cannot reach, and that is on purpose (the passphrase lives there). Nothing for you to do. If Tony asks, the backups are
+in OneDrive, Echo Backups, and `restore-echo.cmd` puts one back (administrator, Tony's call).
+
+**Reviews (new page)** is for Tony only: its API, `/api/reviews`, is not open to agents and is not in the agent
+contract. If a review is tied to a Daily Work story, you will see notes there labeled "Review R-n, round n". Echo
+writes them, so leave them as they are.
+
+No new agent paths in this release.
+
 ## 1.49.0
 
 **Your Rex Inbox is new.** Echo now has a Reading Nook (Inbox, Notifications, Archive, nooks Tony adds, Trash), and one

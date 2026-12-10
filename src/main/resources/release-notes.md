@@ -6,6 +6,16 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.50.0 (2026-12-09)
+- Backups: Echo now backs itself up once a week while it runs: the database, Echo's files and its keys, in one encrypted file in a folder in your OneDrive (Echo Backups). Each backup is read back in full before it is kept, Echo keeps the newest four (older ones go to the Recycle Bin), and a notification follows every backup, a louder one if it fails.
+- Settings, Backups: when the last backup was made, the backups in the folder, Back up now, and Backup settings (folder, on or off, encryption, the passphrase). Choose the passphrase once to start the backups.
+- restore-echo.cmd puts a backup back (run it as administrator). With -AsDatabase it restores beside Echo, to check a backup without touching anything.
+- Reviews, a new page under Work: keep a review of someone's work (R-12) as rounds, round 1, 2, 3, each with a verdict and a summary that starts from a template.
+- Each finding says how much it matters, where, what to change, why (required for must fix and should) and their answer. Starting the next round brings the open findings along.
+- The Findings tab finds why you asked for something, across every review. Reports: Reviews by person, Open findings, Why I asked by area.
+- Copy this round puts a round on the clipboard, formatted for Teams or an e-mail, with each finding's reason.
+- A review can be tied to a Daily Work story: each round with a verdict leaves a note there, so the Daily Work reports count it.
+
 ## 1.49.0 (2026-12-09)
 - Reading Nook: add nooks of your own (+ Nook), rename them, and remove an empty one. They show on the main menu with their counts.
 - A Rex Inbox nook, where every Echo update leaves Rex a note saying what changed for him and which of his skills to use.

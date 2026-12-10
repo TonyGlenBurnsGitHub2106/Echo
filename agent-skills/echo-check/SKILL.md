@@ -40,8 +40,8 @@ Invoke-RestMethod "{{ECHO_URL}}/api/daily-work/entries?status=open" -Headers $h
 
 ## Reading the database
 
-Allowed at your discretion, **read only**. See the `echo-db` skill. Every CHANGE goes through the API,
-never SQL, so Echo's save rules, its checks and its change history (the `_LOG` tables) stay whole.
+Reading is at your discretion. Changing DATA directly is allowed when needed, with the care the `echo-db` skill
+sets out (Tony's policy, 2026-12-09). Changing Echo's CODE never: send Felix a request in the Leonardo inbox.
 
 ## Which skill for which flow
 

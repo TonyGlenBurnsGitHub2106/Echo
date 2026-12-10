@@ -30,6 +30,7 @@ start at sign-in (on unless you switch it off, see *Starting with Windows*), whi
 | `stop-echo.cmd` | Stops it. |
 | `update-echo.cmd` | Gets the newest Echo, backs up the database, updates it and restarts -- the same as **Settings -> Update Echo**. Nothing is compiled: it downloads the finished program. If the new Echo does not start, the one you had is put back. |
 | `backup-echo.cmd` | Backs up the Echo database to a dated file. |
+| `restore-echo.cmd` | Puts one of Echo's own weekly backups back (see **Backups** below): the database, Echo's files and the login key. Run it as administrator. Add `-AsDatabase <new name>` to restore beside Echo instead, to look or to test, touching nothing that runs. |
 | `uninstall-echo.cmd` | Takes Echo off the computer again: backs up the database, removes it and Echo's SQL login (kept if another Echo database on that SQL Server still uses it), and moves Echo's settings, logs and files to the Recycle Bin. Run it as administrator. It asks twice before it changes anything: type YES, then type the database name (it tells you how many solutions go with it). Run `install.cmd` to put it back. |
 | `set-password.cmd` | Sets a new password (or creates another sign-in). Also how a forgotten password is reset. A password too short or typed differently twice is asked for again; Enter with nothing typed cancels. |
 | `export-solution.cmd` / `import-solution.cmd` | Copy a solution from Leonardo (or another Echo) into this Echo -- see below. |
@@ -976,6 +977,35 @@ holding the pointer over it says what the next tap does.
   whether it is resolved, its action items (a green tick on what is done) and all its notes.
   The top line names the view, the span with its dates, the search, and the count.
 
+### Reviews
+
+Since 12/09/2026 (Echo 1.50.0, Story 7051). Echo main menu -> Work -> Reviews (also on Quick Launch).
+
+Keep a review of someone's work: a pull request, a design, a test plan or a document. **+ New review** opens one
+form for a new review and for editing: the title, the kind, whose work it is, the team, a second reviewer, the
+ticket or PR number (Subject key), a link to the work, and a Daily Work story if you want the review counted there.
+
+A review opens on its own page with four tabs:
+
+- **Rounds**: each round of the review, round 1 first. **+ Start round** begins the next one and brings every open
+  finding along. Its summary starts from the kind's template. **Verdict** sets the day, the verdict (changes
+  requested, approved with comments, approved) and the summary. **+ Finding** adds what to change: how much it
+  matters, where, what, and **why**. A must fix or a should always says why, so later you know why you asked.
+  **Answer** records their answer and whether it was fixed, won't be fixed, or is disputed. **Copy** puts the round
+  on the clipboard, formatted, ready to paste into Teams or an e-mail.
+- **Findings**: the cycle. Each finding once, with its status in every round it lived through. Tap one to answer it.
+- **Details**: everything about the review. **Edit** opens the same form.
+- **Links**: links to the PR, the ticket or the build, and the reviews related to this one (same subject, same
+  person's work, or the same area).
+
+On the Reviews page, the **Findings** tab answers "why did I ask for that?": search any word of the what, the why or
+their answer, across every review. **Reports** has Reviews by person, Open findings, and Why I asked by area.
+**Templates** changes the kinds of review and the template each one starts a round with. **Status** on a review
+closes it when it is finished. **Delete** asks twice.
+
+When a review is tied to a Daily Work story, each round with a verdict leaves a note on that story, so Days and the
+Daily Work reports count the review.
+
 ### The Print menu
 
 Tap **Print** on any page. Echo's Print menu offers **Print on this device**, **Display** (opens the
@@ -1063,6 +1093,43 @@ Since 12/09/2026 (Echo 1.49.0, Stories 7047 to 7049), the nook does what Leonard
 - **Print** prints the list of the nook you are on, or of the search, through Echo's Print dialog.
 - **Open folder** shows the nook's folder in Explorer.
 - Not brought over from Leonardo, because Echo has no place for them: e-mailing a file, and Leonardo Files.
+
+### Backups
+
+Since 12/09/2026 (Echo 1.50.0, Story 7050), Echo backs itself up. Nobody has to remember to.
+
+- **What one backup holds:** the database, Echo's files (solution files, Daily Work files, the Reading Nook) and
+  Echo's config folder, which holds the keys. Without the keys a restored database's saved logins could not be read.
+- **When:** once a day Echo checks whether a backup from the last seven days is in the folder. If not, it makes one.
+  It also checks a few minutes after it starts, so a computer that was off for a week catches up the same morning.
+  **Back up now** makes one whenever you like (before a big change, say).
+- **Where:** a folder called **Echo Backups** in your work OneDrive, so the backups leave the computer. Echo finds
+  your OneDrive by itself. You can choose another folder.
+- **Encrypted:** each backup is one file, `Echo-backup-<date>.echobak`, locked with a **backup passphrase** you
+  choose. **Keep a copy of the passphrase where you keep your secrets, off this computer** (Tony's is in Leonardo:\n  Software Licenses -> Echo -> Backup passphrase). Without it a backup cannot be opened, and
+  Echo never shows it again. Encryption can be switched off (the backups are then plain `.zip` files), but it is
+  on unless you say otherwise.
+- **Checked:** every backup is read back in full before Echo keeps it.
+- **Four kept:** Echo keeps the newest four. When a fifth is made and checked, the oldest goes to the Windows
+  Recycle Bin. Echo only ever touches files it named itself. Anything else in the folder is left alone. It counts
+  backups, not days, so even after months away you still have four.
+- **You are told:** a notification in the Reading Nook after every backup (where, how big, what it held), and a
+  louder one, **ECHO BACKUP FAILED**, if one fails. A failed backup removes nothing.
+
+**Setting it up (once):** Main menu -> Echo -> Settings -> **Backups** -> **Backup settings**. Choose a passphrase
+(12 characters at least, typed twice), leave the folder blank for the OneDrive default, and **Save**. Until a
+passphrase is chosen, backups wait, and Echo says so once in a notification. The **Backups** card shows when the
+newest backup was made, warns in red when it is more than eight days old, lists the backups in the folder, and has
+**Back up now**.
+
+**Putting one back:** run `restore-echo.cmd` in the Echo folder as administrator. It asks which backup and the
+passphrase. A wrong passphrase or a damaged file is refused before anything is changed. It stops Echo, backs up
+today's database first, puts the backup's database back, renames today's files and config folders to
+`...-before-restore-<date>` (nothing is deleted), puts the backup's files back, and starts Echo again. This
+computer's database connection is kept. Only the backup's login key comes back, so saved logins open.
+
+To check a backup without touching Echo: `restore-echo.cmd -File "<backup>" -AsDatabase EchoRestoreCheck`. The
+database comes back under that name and the files go into a folder beside it.
 
 ### Starting with Windows
 
