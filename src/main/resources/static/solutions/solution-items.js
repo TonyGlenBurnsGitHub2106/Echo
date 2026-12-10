@@ -764,7 +764,10 @@
     // used and how it is implemented in daily work." Daily Work's Resequence (Story 7006): one level only (an item's
     // own sub-items, or a project's top-level items), not done first, closed (done, skipped) last, each group in its
     // own order, confirmed first. The icon is Daily Work's: an open circle over a green tick, never an arrow.
-    var RESEQ_ICON = '<span class="sl-reseq-ico" aria-hidden="true"><span>&#9675;</span><span>&#10003;</span></span>';
+    // Story 7033: an SVG, not two stacked font glyphs (their line boxes pushed the tick under the button's bottom edge)
+    var RESEQ_ICON = '<svg class="sl-reseq-ico" aria-hidden="true" viewBox="0 0 12 16" width="12" height="16">' +
+        '<circle cx="6" cy="4.5" r="3.2" fill="none" stroke="currentColor" stroke-width="1.4"/>' +
+        '<path d="M2.4 11.4 L5 14 L9.8 9" fill="none" stroke="#15803D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     function isTop(i) { return !i.parentItemId; }
     /** The siblings in their order, not done first, closed last (each group stable). */
     function resequenceOrder(kids) {

@@ -813,8 +813,7 @@ span.sl-kind { display: inline-block; flex: 0 0 auto; padding: 0 7px; border-rad
 .sl-status-report .warn { color: #B91C1C; font-weight: 600; }
 @media (max-width: 620px) { .sl-status-report { padding: 10px; } .sl-status-report .glance tr { display: flex; flex-wrap: wrap; } .sl-status-report .glance td { width: 33%; } }
 /* Story 7033: Resequence's icon, Daily Work's (Story 7006) -- an open circle over a green tick, never an arrow */
-.sl-reseq-ico { display: inline-flex; flex-direction: column; align-items: center; line-height: 1; font-size: 10px; gap: 0; }
-.sl-reseq-ico span:last-child { color: #15803D; font-weight: 700; }
+.sl-reseq-ico { display: inline-block; vertical-align: middle; }
 
 /* Story 7036: the item's Add / Edit on a sepia sheet (Leonardo's .ed-modal palette), its X stuck
    top right and Save / Cancel stuck at the bottom while a long Detail scrolls. Detail is a note:

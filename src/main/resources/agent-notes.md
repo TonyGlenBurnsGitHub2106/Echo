@@ -8,6 +8,10 @@
      When Echo starts on a new version it leaves each new version's section in the Rex Inbox nook (AgentNotes.java).
      tools\Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.50.1
+
+None. A fix to how the Resequence button looks; nothing changed for agents.
+
 ## 1.50.0
 
 **Your echo-db skill changed: re-run `install-agent-skills.cmd`.** Tony's policy (2026-12-09): you may change Echo's

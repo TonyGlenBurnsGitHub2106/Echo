@@ -668,7 +668,10 @@
     // item's own sub-items, or the story's top-level items); deeper levels keep their order. Saved through Arrange's door.
     // Story 7006 (2026-12-08): the icon is an open circle over a tick (not done on top, done below), never an arrow:
     // Tony, "on items that arrow means add to the top or add to the bottom".
-    var RESEQ_ICON = '<span class="dwi-reseq-ico" aria-hidden="true"><span>&#9675;</span><span>&#10003;</span></span>';
+    // Story 7006: an SVG, not two stacked font glyphs (the glyphs' line boxes pushed the tick under the button's bottom edge)
+    var RESEQ_ICON = '<svg class="dwi-reseq-ico" aria-hidden="true" viewBox="0 0 12 16" width="12" height="16">' +
+        '<circle cx="6" cy="4.5" r="3.2" fill="none" stroke="currentColor" stroke-width="1.4"/>' +
+        '<path d="M2.4 11.4 L5 14 L9.8 9" fill="none" stroke="#15803D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     function resequenceOrder(kids) {
         return kids.filter(function (k) { return !isClosed(k); }).concat(kids.filter(isClosed));
     }

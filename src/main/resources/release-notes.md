@@ -6,6 +6,10 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.50.1 (2026-12-10)
+
+- The Resequence button (not done first, done last) on Solutions items and Daily Work action items: its check mark no longer hangs below the bottom of the button.
+
 ## 1.50.0 (2026-12-09)
 - Backups: Echo now backs itself up once a week while it runs: the database, Echo's files and its keys, in one encrypted file in a folder in your OneDrive (Echo Backups). Each backup is read back in full before it is kept, Echo keeps the newest four (older ones go to the Recycle Bin), and a notification follows every backup, a louder one if it fails.
 - Settings, Backups: when the last backup was made, the backups in the folder, Back up now, and Backup settings (folder, on or off, encryption, the passphrase). Choose the passphrase once to start the backups.
