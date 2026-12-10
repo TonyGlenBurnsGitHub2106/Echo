@@ -510,7 +510,7 @@ class ApiClientAuthFilterSpec extends EchoSpockBaseSpec {
     // ---- which address -------------------------------------------------------------------
 
     @Unroll
-    def "#seq. doFilter should log and throttle the address #expected when #scenario"() {
+    def "#seq. doFilter should log and throttle the real remote address #expected, whatever proxy headers say, when #scenario"() {   // Story 7063
 
         given:
         Map<String, String> h = client('rex', 'k')
@@ -527,16 +527,16 @@ class ApiClientAuthFilterSpec extends EchoSpockBaseSpec {
         where:
         seq | scenario                                  | cf          | xff                  || expected
         1   | 'no proxy header is sent'                 | null        | null                 || '10.0.0.5'
-        2   | 'Cloudflare and a forward list are sent'  | '1.2.3.4'   | '5.6.7.8'            || '1.2.3.4'
-        3   | 'the Cloudflare header is padded'         | ' 1.2.3.4 ' | null                 || '1.2.3.4'
-        4   | 'the Cloudflare header is blank'          | '   '       | '5.6.7.8'            || '5.6.7.8'
-        5   | 'the forward list has two entries'        | ''          | '5.6.7.8, 9.9.9.9'   || '5.6.7.8'
-        6   | 'the forward list entry is padded'        | null        | ' 5.6.7.8 ,9.9.9.9'  || '5.6.7.8'
+        2   | 'Cloudflare and a forward list are sent'  | '1.2.3.4'   | '5.6.7.8'            || '10.0.0.5'
+        3   | 'the Cloudflare header is padded'         | ' 1.2.3.4 ' | null                 || '10.0.0.5'
+        4   | 'the Cloudflare header is blank'          | '   '       | '5.6.7.8'            || '10.0.0.5'
+        5   | 'the forward list has two entries'        | ''          | '5.6.7.8, 9.9.9.9'   || '10.0.0.5'
+        6   | 'the forward list entry is padded'        | null        | ' 5.6.7.8 ,9.9.9.9'  || '10.0.0.5'
         7   | 'the forward list is blank'               | null        | '   '                || '10.0.0.5'
-        8   | 'the forward list starts with a comma'    | null        | ',9.9.9.9'           || ',9.9.9.9'
+        8   | 'the forward list starts with a comma'    | null        | ',9.9.9.9'           || '10.0.0.5'
     }
 
-    @PendingFeature(reason = 'BUG: the throttle keys on CF-Connecting-IP / X-Forwarded-For, which any caller can set, so rotating the header escapes the 10-failure lockout')
+    // Story 7063 (security review 7062, L1): fixed -- the throttle keys on the real remote address.
     def "doFilter should answer 429 when a forged CF-Connecting-IP header is rotated"() {
 
         given:

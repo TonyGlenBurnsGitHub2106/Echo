@@ -12,7 +12,7 @@
 #      replacing {{ECHO_HOME}} {{ECHO_URL}} {{SQL_SERVER}} {{DATABASE}} in every .md;
 #   2. moves the retired skill "echo" (if there) to <AgentHome>\skills-retired\echo-<stamp> -- moved, never deleted;
 #   3. puts the keyword table into <AgentHome>\copilot-instructions.md between its markers (replaced if there);
-#   4. says whether the key variables ECHO_CLIENT(_KEY) and LEO_CLIENT(_KEY) are set (it never prints a key).
+#   4. says whether the key variables ECHO_CLIENT(_KEY), LEO_CLIENT(_KEY) and LEO_URL are set (it never prints a key).
 param(
     [string]$AgentHome = (Join-Path $env:USERPROFILE '.copilot'),
     [switch]$NoRetire,
@@ -105,7 +105,8 @@ if (-not $NoInstructions) {
 }
 
 # 4. the keys live in user environment variables (Rex, 2026-12-07: never copy a key to disk). Checked, never shown.
-foreach ($v in @('ECHO_CLIENT', 'ECHO_CLIENT_KEY', 'LEO_CLIENT', 'LEO_CLIENT_KEY')) {
+# Story 7063: LEO_URL (Leonardo's address) joins the keys: it is not written in the public repository.
+foreach ($v in @('ECHO_CLIENT', 'ECHO_CLIENT_KEY', 'LEO_CLIENT', 'LEO_CLIENT_KEY', 'LEO_URL')) {
     if ([Environment]::GetEnvironmentVariable($v, 'User')) { Write-Host "Set: $v" }
     else { Write-Host "MISSING user environment variable: $v" -ForegroundColor Yellow }
 }

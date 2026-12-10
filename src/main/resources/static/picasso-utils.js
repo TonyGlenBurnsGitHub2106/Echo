@@ -68,7 +68,7 @@
     })();
 
     // ---- LeoServerBrowser: "this browser is on the Renaissance server" ------
-    // A request to https://leonardo-web.com from a browser ON the server goes
+    // A request to the house's public address from a browser ON the server goes
     // out to Cloudflare and back through the tunnel, so it looks exactly like a
     // phone on the home Wi-Fi and gets the full passkey step-up (Writing Filing
     // Cabinet, Folder Shortcuts). Only http://localhost:8743 is recognised as
@@ -80,7 +80,7 @@
     // On any other machine, localhost:8743 is that machine, not Renaissance,
     // and the security check happens on the server either way.
     //
-    // Escape hatch: ?stayRemote=1 on any leonardo-web.com page turns the flag
+    // Escape hatch: ?stayRemote=1 on any page of the public address turns the flag
     // off and stays put (once it is on, the remote Global Settings page
     // redirects before its checkbox could be unticked).
     // Toggle lives in Admin -> Global Settings -> This Is The Server.
@@ -585,7 +585,10 @@
             s = s.replace(/`([^`]+)`/g, function (_, c) { return '<code>' + c + '</code>'; });
             s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
             s = s.replace(/\*([^*]+)\*/g, '<em>$1</em>');
-            s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+            // Story 7063 (security review 7062, I5): only safe addresses become links, and never one that could close the quote.
+            s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, function (_, text, url) {
+                return /^(https?:|mailto:|\/|#)/i.test(url) && url.indexOf('"') < 0 ? '<a href="' + url + '" target="_blank" rel="noopener">' + text + '</a>' : text;
+            });
             return s;
         };
 

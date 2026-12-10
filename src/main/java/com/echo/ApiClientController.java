@@ -35,12 +35,14 @@ import java.util.Map;
 public class ApiClientController {
 
     private final ApiClientService service;
+    private final StepUpRegistry stepUps;   // Story 7063
 
     private final String baseUrl;
 
-    public ApiClientController(ApiClientService service,
+    public ApiClientController(ApiClientService service, StepUpRegistry stepUps,
                                @org.springframework.beans.factory.annotation.Value("${echo.public.url:http://localhost:8770}") String baseUrl) {
         this.service = service;
+        this.stepUps = stepUps;
         this.baseUrl = baseUrl;
     }
 
@@ -48,6 +50,30 @@ public class ApiClientController {
     @ModelAttribute
     void refuseClients() {
         if (ApiClientPrincipal.currentIsClient()) throw new SolutionForbiddenException("API clients are managed by the house.");
+    }
+
+    /**
+     * Story 7063 (security review 7062, M3): a CHANGE here needs the password re-typed in the last 15 minutes, checked on
+     * the server, not only by the page. Reads do not. The house's own service key (a script on this machine) does not:
+     * it is already as strong as reading this computer's settings file.
+     */
+    @ModelAttribute
+    void requireStepUp(jakarta.servlet.http.HttpServletRequest req) {
+        if ("GET".equalsIgnoreCase(req.getMethod()) || "HEAD".equalsIgnoreCase(req.getMethod())) return;
+        org.springframework.security.core.Authentication a = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        String name = a == null ? null : a.getName();
+        if ("service".equals(name)) return;
+        if (!stepUps.isFresh(name)) throw new StepUpRequiredException();
+    }
+
+    /** Story 7063: the page asks for the password again and retries. */
+    static final class StepUpRequiredException extends RuntimeException {
+        StepUpRequiredException() { super("Type your password again first: changes to API clients need it within 15 minutes."); }
+    }
+
+    @ExceptionHandler(StepUpRequiredException.class)
+    public ResponseEntity<?> stepUpRequired(StepUpRequiredException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(SolutionControllerSupport.error("stepup", ex.getMessage()));
     }
 
     @GetMapping

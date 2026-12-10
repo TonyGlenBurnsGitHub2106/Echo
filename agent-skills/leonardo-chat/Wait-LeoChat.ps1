@@ -5,7 +5,7 @@
 param(
     [Parameter(Mandatory = $true)][int]$Room,
     [int]$After = 0,
-    [string]$BaseUrl = 'https://leonardo-web.com',
+    [string]$BaseUrl = $env:LEO_URL,   # Story 7063: Leonardo's address lives in a user variable, not in the public repository
     [int]$MaxMinutes = 240
 )
 $ErrorActionPreference = 'Stop'
@@ -13,6 +13,7 @@ $code = $env:LEO_CLIENT;     if (-not $code) { $code = [Environment]::GetEnviron
 $key  = $env:LEO_CLIENT_KEY; if (-not $key)  { $key  = [Environment]::GetEnvironmentVariable('LEO_CLIENT_KEY', 'User') }
 if (-not $code -or -not $key) { Write-Output "outcome: error"; Write-Output "Set the user environment variables LEO_CLIENT and LEO_CLIENT_KEY first."; exit 1 }
 $h = @{ 'X-Leo-Client' = $code.Trim(); 'X-Leo-Client-Key' = $key.Trim() }
+if (-not $BaseUrl) { Write-Output "outcome: error"; Write-Output "Set the user environment variable LEO_URL (Leonardo's address) first."; exit 1 }
 $base = $BaseUrl.TrimEnd('/')
 $until = (Get-Date).AddMinutes($MaxMinutes)
 $fails = 0

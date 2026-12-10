@@ -629,7 +629,9 @@ to paste into an email or a Teams chat. **Refresh** reads everything again.
 
 An outside agent -- Rex, say -- can work inside a solution you share with it, and nowhere else.
 
-1. **Echo -> API Clients.** Echo asks for your password again first, because this page hands out keys.
+1. **Echo -> API Clients.** Echo asks for your password again first, because this page hands out keys. Since
+   12/10/2026 (Story 7063) Echo itself checks that you did, within the last 15 minutes, before any change to a client.
+   If the time ran out, it simply asks again and then makes the change.
 2. Add a client (a short code such as `rex` and a name), then **Issue key**. The key is shown once:
    copy it straight into the agent's own secret store.
 3. Open the solution -> Overview -> **Share**, and tick the client.
@@ -1263,6 +1265,8 @@ Main menu -> Echo -> Settings:
 - **Daily Work files** (since 12/04/2026, Story 6949). This sets the **Daily Work files folder**, where
   the files you add to a story's Files tab are saved. Give a whole folder, like `D:\Work\Daily Work Files`,
   and tap **Save**.
+  - It must be a folder on a drive of this computer. A network share (\\server\share) is refused (since 12/10/2026,
+    Story 7063, for safety).
   - Echo makes the folder if it is missing, then writes a small note file there
     (`echo-daily-work-files.txt`) to prove it can.
   - If it cannot, nothing changes and Echo says which folder it could not use.

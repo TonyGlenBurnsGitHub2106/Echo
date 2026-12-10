@@ -715,7 +715,7 @@ class AuthControllerSpec extends EchoWebSpec {
     def "signedIn should answer null when there is no auth, the house key or a client"() {
 
         given:
-        AuthController c = new AuthController(users, jwt)
+        AuthController c = new AuthController(users, jwt, new StepUpRegistry())
 
         when:
         List<AppUser> results = [c.signedIn(), signedInAs('service') { c.signedIn() }, signedInAs('client:rex') { c.signedIn() }]
@@ -728,7 +728,7 @@ class AuthControllerSpec extends EchoWebSpec {
     def "changePassword and verifyPassword should answer 400 when called directly with a null body"() {
 
         given:
-        AuthController c = new AuthController(users, jwt)
+        AuthController c = new AuthController(users, jwt, new StepUpRegistry())
         users.byUsername('tony') >> person(true, null, 0, HASH)
 
         when:
@@ -743,7 +743,7 @@ class AuthControllerSpec extends EchoWebSpec {
     def "the controller should treat a client principal as no person when it is set without the filter"() {
 
         given:
-        AuthController c = new AuthController(users, jwt)
+        AuthController c = new AuthController(users, jwt, new StepUpRegistry())
 
         when:
         int everywhere = signedInAs('client:rex') { c.logoutEverywhere(new MockHttpServletRequest()).statusCode.value() }

@@ -76,6 +76,23 @@ class DailyWorkFileServiceSpec extends spock.lang.Specification {
         out.custom == true
     }
 
+    // Story 7063 (security review 7062, M5): a drive of this computer only
+    @spock.lang.Unroll
+    def "setFolder should refuse #what and save nothing"() {
+        when:
+        service.setFolder(path, 'tony')
+
+        then:
+        IllegalArgumentException ex = thrown()
+        ex.message.contains('network share is not allowed')
+        0 * repo.saveSetting(*_)
+
+        where:
+        what                    | path
+        'a network share'       | '\\\\server\\share\\files'
+        'a forward-slash share' | '//server/share/files'
+        'a device path'         | '\\\\?\\C:\\files'
+    }
     def "setFolder with a blank folder should go back to the default"() {
 
         given:

@@ -43,10 +43,12 @@ public class AuthController {
 
     private final AppUserRepository users;
     private final JwtService jwt;
+    private final StepUpRegistry stepUps;   // Story 7063
 
-    public AuthController(AppUserRepository users, JwtService jwt) {
+    public AuthController(AppUserRepository users, JwtService jwt, StepUpRegistry stepUps) {
         this.users = users;
         this.jwt = jwt;
+        this.stepUps = stepUps;
     }
 
     public record LoginRequest(String username, String password) {}
@@ -57,7 +59,12 @@ public class AuthController {
         String name = body == null || body.username() == null ? "" : body.username().trim();
         String pass = body == null ? null : body.password();
         AppUser u = name.isEmpty() ? null : users.byUsername(name);
-        if (u == null || !u.active()) return refuse(401, BAD_LOGIN);
+        if (u == null || !u.active()) {
+            // Story 7063 (security review 7062, L4): spend the same time as a real check, so timing cannot tell which
+            // user names exist.
+            PasswordHasher.matches(pass, PasswordHasher.DUMMY);
+            return refuse(401, BAD_LOGIN);
+        }
         if (u.lockedNow()) return refuse(423, "Too many wrong passwords. Wait fifteen minutes and try again.");
         if (!PasswordHasher.matches(pass, u.passwordHash())) {
             users.recordLogin(u.id(), false);
@@ -124,6 +131,7 @@ public class AuthController {
             users.recordLogin(u.id(), false);
             return refuse(400, "That password is not right.");
         }
+        stepUps.confirm(u.username());   // Story 7063: the server remembers it too, for changes under /api/api-clients
         return ResponseEntity.ok(Map.of("ok", true));
     }
 

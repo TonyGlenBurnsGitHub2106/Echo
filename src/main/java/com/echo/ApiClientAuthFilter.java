@@ -130,14 +130,12 @@ public class ApiClientAuthFilter extends OncePerRequestFilter {
         if (failures.size() > 5000) failures.clear();   // a flood of addresses must not become a memory leak
     }
 
+    /**
+     * Story 7063 (security review 7062, L1): the real remote address only. Echo has no proxy in front of it, so the
+     * CF-Connecting-IP and X-Forwarded-For headers are whatever the caller typed: trusting them let a caller rotate
+     * them past the failure limit, or lock out 127.0.0.1 (the agent) by sending none.
+     */
     private static String clientIp(HttpServletRequest req) {
-        String cf = req.getHeader("CF-Connecting-IP");
-        if (cf != null && !cf.isBlank()) return cf.trim();
-        String xff = req.getHeader("X-Forwarded-For");
-        if (xff != null && !xff.isBlank()) {
-            int comma = xff.indexOf(',');
-            return (comma > 0 ? xff.substring(0, comma) : xff).trim();
-        }
         return req.getRemoteAddr();
     }
 }

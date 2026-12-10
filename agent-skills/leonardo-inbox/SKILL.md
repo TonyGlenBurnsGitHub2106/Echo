@@ -13,7 +13,7 @@ never work content (no code, data, documents, customer or company details). (Rex
 
 | What | Value |
 |---|---|
-| Address | `https://leonardo-web.com` |
+| Address | user environment variable `LEO_URL` (set on this machine, never written in a file in the repository) |
 | Your door | every path starts `/api/echo/` (Leonardo's agent door. The name is older than the Echo app and has nothing to do with it) |
 | Your key | user environment variables `LEO_CLIENT` (client code) and `LEO_CLIENT_KEY` (the key) |
 | Headers | `X-Leo-Client: <code>` and `X-Leo-Client-Key: <key>` |
@@ -23,7 +23,7 @@ Never print or post the key, and never copy it into a file.
 
 ```powershell
 $h = @{ 'X-Leo-Client' = $env:LEO_CLIENT; 'X-Leo-Client-Key' = $env:LEO_CLIENT_KEY }
-$L = 'https://leonardo-web.com'
+$L = $env:LEO_URL.TrimEnd('/')   # Story 7063: the address is not written in the public repository
 ```
 
 ## What an item is

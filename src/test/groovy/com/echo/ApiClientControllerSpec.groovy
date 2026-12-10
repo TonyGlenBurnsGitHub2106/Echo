@@ -38,6 +38,13 @@ class ApiClientControllerSpec extends EchoWebSpec {
 
     private static final String WHEN = '10/22/2026 09:30'
 
+    // Story 7063: changes need the password re-typed on the server; these specs start stepped up.
+    @org.springframework.beans.factory.annotation.Autowired StepUpRegistry stepUps
+
+    def setup() {
+        stepUps.confirm('tony')
+    }
+
     def cleanup() {
         SecurityContextHolder.clearContext()
     }
@@ -128,7 +135,7 @@ class ApiClientControllerSpec extends EchoWebSpec {
     def "refuseClients should throw for a client and pass a person when called directly"() {
 
         given:
-        ApiClientController c = new ApiClientController(apiClients, 'http://x')
+        ApiClientController c = new ApiClientController(apiClients, new StepUpRegistry(), 'http://x')
 
         when:
         SecurityContextHolder.context.authentication = new UsernamePasswordAuthenticationToken('client:rex', null, [])
@@ -314,7 +321,7 @@ class ApiClientControllerSpec extends EchoWebSpec {
     def "create should throw 'A client is required.' when called directly with a null body"() {
 
         when:
-        new ApiClientController(apiClients, 'x').create(null)
+        new ApiClientController(apiClients, new StepUpRegistry(), 'x').create(null)
 
         then:
         IllegalArgumentException ex = thrown(IllegalArgumentException)
@@ -587,5 +594,45 @@ class ApiClientControllerSpec extends EchoWebSpec {
     private static MockHttpServletRequestBuilder call(String method, String path, String body) {
         MockHttpServletRequestBuilder b = request(HttpMethod.valueOf(method), path)
         body == null ? b : json(b, body)
+    }
+
+    // ---- Story 7063: the step-up is checked on the server (security review 7062, M3) ----
+
+    def "a change should answer 403 stepup and change nothing when the password was not re-typed"() {
+        when:
+        def res = mvc.perform(asUser(post('/api/api-clients/7/key'), 'pat', 2))
+
+        then:
+        res.andExpect(status().isForbidden()).andExpect(jsonPath('$.error').value('stepup'))
+        0 * apiClients._
+    }
+
+    def "a read should not need the step-up"() {
+        when:
+        def res = mvc.perform(asUser(get('/api/api-clients'), 'pat', 2))
+
+        then:
+        1 * apiClients.list() >> []
+        res.andExpect(status().isOk())
+    }
+
+    def "the house's service key should not need the step-up"() {
+        when:
+        def res = mvc.perform(asService(post('/api/api-clients/7/key')))
+
+        then:
+        1 * apiClients.issueKey(7) >> new IssuedKey(7, 'rex', 'echo_x', 'x...')
+        res.andExpect(status().isOk())
+    }
+
+    def "verify-password should be what makes the step-up fresh"() {
+        expect:
+        !stepUps.isFresh('pat')
+
+        when:
+        stepUps.confirm('PAT')
+
+        then:
+        stepUps.isFresh('pat')
     }
 }

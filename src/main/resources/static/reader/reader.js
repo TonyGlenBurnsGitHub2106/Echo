@@ -36,6 +36,17 @@
 */
 (function () {
   "use strict";
+  /** Story 7063: true when an address is safe to keep. image = an <img> source (data:image allowed there). */
+  function safeUrl(value, image) {
+    var v = String(value || "").replace(/[\u0000-\u0020\u007f-\u009f]/g, "").toLowerCase();
+    var m = /^([a-z][a-z0-9+.\-]*):/.exec(v);
+    if (!m) return true;                         // relative: #part, /path, page.html
+    var s = m[1];
+    if (s === "http" || s === "https") return true;
+    if (image) return s === "blob" || /^data:image\/(png|jpe?g|gif|webp|bmp);/.test(v);
+    return s === "mailto";
+  }
+
 
   var qs = new URLSearchParams(window.location.search);
   // "src" is the canonical param; "doc" is accepted for parity with the
@@ -1323,8 +1334,12 @@
       }
       Array.prototype.slice.call(el.attributes).forEach(function (a) {
         var n = a.name.toLowerCase();
-        var keep = (n === "href" && !/^\s*(javascript|data|vbscript):/i.test(a.value)) ||
-                   n === "src" || n === "alt" || n === "colspan" || n === "rowspan";
+        // Story 7063 (security review 7062, M2): allow only known-good addresses instead of refusing a few bad ones.
+        // A link may be relative, http, https or mailto; an image source http, https, blob or data:image. The scheme is
+        // read after taking out the spaces, tabs and control characters a browser ignores, so "java&#9;script:" is caught.
+        var keep = (n === "href" && safeUrl(a.value, false)) ||
+                   (n === "src" && el.nodeName.toUpperCase() === "IMG" && safeUrl(a.value, true)) ||
+                   n === "alt" || n === "colspan" || n === "rowspan";
         if (!keep) el.removeAttribute(a.name);
       });
       if (el.nodeName === "A") { el.setAttribute("target", "_blank"); el.setAttribute("rel", "noopener"); }

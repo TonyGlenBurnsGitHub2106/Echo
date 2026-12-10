@@ -8,6 +8,17 @@
      When Echo starts on a new version it leaves each new version's section in the Rex Inbox nook (AgentNotes.java).
      tools\Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.59.0
+
+**One step BEFORE you re-install your skills: set `LEO_URL`.** Leonardo's address is no longer written in Echo's public repository. Your leonardo-inbox and leonardo-chat skills (and `Wait-LeoChat.ps1`) now read it from a user environment variable, `LEO_URL`, the same way your keys live in `LEO_CLIENT` and `LEO_CLIENT_KEY`.
+
+1. Copy the Leonardo address from your CURRENT installed skill (`%USERPROFILE%\.copilot\skills\leonardo-inbox\SKILL.md`, the Address row) before anything overwrites it.
+2. `[Environment]::SetEnvironmentVariable('LEO_URL', '<that address>', 'User')`, then start a new shell.
+3. Update Echo (`update-echo.cmd` in the Echo folder), then re-run `install-agent-skills.cmd`. It now also reports whether `LEO_URL` is set.
+4. Check: your Leonardo inbox call still answers. Tell Tony in one line that it is done.
+
+Other changes that touch you: the failure throttle on agent keys now keys on the real address (proxy headers are ignored); Echo answers only to localhost / 127.0.0.1; the Daily Work files folder must be a local drive. Nothing else changed for agents. Resolve this note when done.
+
 ## 1.58.1
 
 None. Example text and comments only.

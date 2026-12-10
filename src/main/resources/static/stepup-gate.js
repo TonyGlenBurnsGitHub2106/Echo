@@ -65,6 +65,12 @@
     }
 
     window.StepUpGate = {
+        /** Story 7063: the server said the password is needed again (its 15 minutes ran out, or Echo restarted).
+         *  Ask again, without leaving the page on Cancel. Resolves true when it was typed right. */
+        reconfirm: async function (feature) {
+            try { sessionStorage.removeItem('echo.stepup.' + feature); } catch (e) { /* private mode */ }
+            return ask(feature);
+        },
         requireFeature: async function (feature) {
             if (Date.now() - rememberedAt(feature) < REMEMBER_MS) return true;
             var yes = await ask(feature);

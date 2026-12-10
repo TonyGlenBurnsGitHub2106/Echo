@@ -13,7 +13,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * secret from src/test/resources/application.properties) are in every context, so each spec
  * also proves who may call what.
  */
-@Import([SecurityConfig, JwtService])
+@Import([SecurityConfig, JwtService, StepUpRegistry])   // Story 7063: the server-side step-up
 abstract class EchoWebSpec extends EchoSpockBaseSpec {
 
     static final String SERVICE_KEY = 'test-service-key'

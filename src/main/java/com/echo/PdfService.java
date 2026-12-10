@@ -42,6 +42,9 @@ public class PdfService {
             PdfRendererBuilder builder = new PdfRendererBuilder();
             builder.useFastMode();
             builder.withHtmlContent(safe, null);
+            // Story 7063 (security review 7062, L3): fetch nothing but inline data. Without this, an http or file URL named
+            // in the printed HTML was fetched by the server.
+            builder.useUriResolver((base, uri) -> uri != null && uri.trim().toLowerCase(java.util.Locale.ROOT).startsWith("data:") ? uri : null);
             builder.toStream(out);
             builder.run();
             return out.toByteArray();

@@ -72,4 +72,17 @@ class PasswordHasherSpec extends EchoSpockBaseSpec {
         7   | "the salt is not Base64"          | 'pbkdf2$1$!!!$AAAA'            || false
         8   | "the hash is not Base64"          | 'pbkdf2$1$AAAA$!!!'            || false
     }
+
+    // Story 7063 (security review 7062, L4)
+    def "matches should refuse a stored hash that asks for more rounds than the ceiling, without running them"() {
+        expect:
+        !PasswordHasher.matches('x', 'pbkdf2$' + (PasswordHasher.MAX_ITERATIONS + 1) + '$AAAA$AAAA')
+        !PasswordHasher.matches('x', 'pbkdf2$0$AAAA$AAAA')
+    }
+
+    def "the dummy used for unknown users should be a real hash that matches nothing typed"() {
+        expect:
+        PasswordHasher.DUMMY.startsWith('pbkdf2$')
+        !PasswordHasher.matches('anything', PasswordHasher.DUMMY)
+    }
 }

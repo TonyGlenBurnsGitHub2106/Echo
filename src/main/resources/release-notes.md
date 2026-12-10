@@ -6,6 +6,13 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.59.0 (2026-12-10)
+
+- Security fixes from a review of Echo's public code. Nothing changes in how you use Echo, with two small exceptions:
+- API Clients: Echo itself now checks that you typed your password in the last 15 minutes before any change to a client. When the time has run out, it asks again.
+- Daily Work files folder: it must be on a drive of this computer. A network share is no longer accepted.
+- Behind the scenes: the Reader cleans links in files more strictly, pages refuse inline event code, Echo answers only to this computer's own address, printing to PDF fetches nothing from outside, and sign-in takes the same time whether or not a name exists.
+
 ## 1.58.1 (2026-12-10)
 
 - Housekeeping from a security review of Echo's public repository: example text and comments no longer name real companies. Nothing you use changed.

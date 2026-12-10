@@ -47,6 +47,9 @@ import java.util.UUID;
 @Service
 public class DailyWorkFileService {
 
+    /** Story 7063: a folder on a lettered drive of this computer (C:\..., D:/...). */
+    static final java.util.regex.Pattern LOCAL_DRIVE = java.util.regex.Pattern.compile("^[A-Za-z]:[\\\\/].*");
+
     private static final Logger log = LoggerFactory.getLogger(DailyWorkFileService.class);
 
     static final String FOLDER_KEY = "FilesFolder";
@@ -103,6 +106,11 @@ public class DailyWorkFileService {
             catch (InvalidPathException ex) { throw new IllegalArgumentException("\"" + v + "\" is not a folder name. Nothing was saved."); }
             if (!target.isAbsolute()) throw new IllegalArgumentException("Give the whole folder, like D:\\Work\\Daily Work Files. \""
                 + v + "\" is not a full path. Nothing was saved.");
+            // Story 7063 (security review 7062, M5): a drive on this computer only. A network share (\\host\share) or a
+            // device path (\\?\, \\.\) would send every upload elsewhere, and touching a share hands over the Windows
+            // sign-in's hash.
+            if (!LOCAL_DRIVE.matcher(v).matches()) throw new IllegalArgumentException("Pick a folder on a drive of this computer, like "
+                + "D:\\Work\\Daily Work Files. A network share is not allowed. Nothing was saved.");
             target = target.normalize();
         }
         prove(target);

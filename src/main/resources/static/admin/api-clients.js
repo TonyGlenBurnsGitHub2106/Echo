@@ -7,6 +7,15 @@
     // solutions they see, hands over the brief, and shows every request they have made.
 
     var SL = window.SolutionsCommon, $ = SL.$, esc = SL.esc;
+    // Story 7063 (security review 7062, M3): the server now checks the re-typed password too. When it answers 403
+    // 'stepup' (15 minutes passed, or Echo restarted), ask for the password again and try the change once more.
+    async function gSend(verb, url, body) {
+        var r = await SL[verb](url, body);
+        if (r && r.status === 403 && r.data && r.data.error === 'stepup' && window.StepUpGate && window.StepUpGate.reconfirm) {
+            if (await window.StepUpGate.reconfirm('ApiClients')) r = await SL[verb](url, body);
+        }
+        return r;
+    }
 
     var mClients = [], mSolutions = [];
     var mEditId = 0, mLinksId = 0, mTab = 'clients';
@@ -93,7 +102,7 @@
         var existing = mEditId ? client(mEditId) : null;
         var body = { clientName: $('cName').value, clientCode: $('cCode').value, allowedPathPrefixes: $('cPrefixes').value,
                      clientNotes: $('cNotes').value, enabled: existing ? existing.enabled : true };
-        var r = mEditId ? await SL.put('/api/api-clients/' + mEditId, body) : await SL.post('/api/api-clients', body);
+        var r = mEditId ? await gSend('put', '/api/api-clients/' + mEditId, body) : await gSend('post', '/api/api-clients', body);
         if (!r || !r.ok) { SL.warn('clientWarn', SL.failText(r, 'The client could not be saved.')); return; }
         SL.close('clientOverlay');
         await load();
@@ -105,7 +114,7 @@
         var c = client(id);
         if (c.hasKey && !window.confirm('Issue a new key for ' + c.clientName + '?\n\nIts current key (ending ' + (c.keyHint || '?') +
             ') stops working at once, and the agent is locked out until it has the new one.')) return;
-        var r = await SL.post('/api/api-clients/' + id + '/key', {});
+        var r = await gSend('post', '/api/api-clients/' + id + '/key', {});
         if (!r || !r.ok || !r.data.key) { SL.toast(SL.failText(r, 'A key could not be issued.')); return; }
         $('keyTitle').textContent = 'Key for ' + c.clientName;
         $('keyValue').textContent = r.data.key;
@@ -130,7 +139,7 @@
     async function revokeKey(id) {
         var c = client(id);
         if (!window.confirm('Revoke the key of ' + c.clientName + ' (ending ' + (c.keyHint || '?') + ')?\n\nThe agent is locked out at once. You can issue a new key later.')) return;
-        var r = await SL.del('/api/api-clients/' + id + '/key');
+        var r = await gSend('del', '/api/api-clients/' + id + '/key');
         if (!r || !r.ok) { SL.toast(SL.failText(r, 'The key could not be revoked.')); return; }
         await load();
     }
@@ -141,7 +150,7 @@
             ? 'Switch off ' + c.clientName + '?\n\nEvery request it makes is refused from this moment. Its key is kept, so switching it back on restores access.'
             : 'Switch ' + c.clientName + ' back on?\n\nIt can reach ' + c.allowedPathPrefixes + ' again with its existing key.';
         if (!window.confirm(question)) return;
-        var r = await SL.post('/api/api-clients/' + id + '/enabled', { enabled: !c.enabled });
+        var r = await gSend('post', '/api/api-clients/' + id + '/enabled', { enabled: !c.enabled });
         if (!r || !r.ok) { SL.toast(SL.failText(r, 'That did not work.')); return; }
         await load();
     }
@@ -150,7 +159,7 @@
         var c = client(id);
         if (!window.confirm('Delete the API client ' + c.clientName + ' (' + c.clientCode + ')?\n\nIts key and its access to ' + c.solutionCount +
             (c.solutionCount === 1 ? ' solution' : ' solutions') + ' go with it. What it wrote, and the record of its requests, are kept.\n\nThis cannot be undone.')) return;
-        var r = await SL.del('/api/api-clients/' + id);
+        var r = await gSend('del', '/api/api-clients/' + id);
         if (!r || !r.ok) { SL.toast(SL.failText(r, 'The client could not be deleted.')); return; }
         await load();
     }
@@ -177,7 +186,7 @@
     }
 
     async function setLink(solutionId, linked, box) {
-        var r = await SL.post('/api/api-clients/' + mLinksId + '/solutions', { solutionId: solutionId, linked: linked });
+        var r = await gSend('post', '/api/api-clients/' + mLinksId + '/solutions', { solutionId: solutionId, linked: linked });
         if (!r || !r.ok) { box.checked = !linked; SL.toast(SL.failText(r, 'That did not work.')); return; }
         SL.toast(linked ? 'It can see that solution now' : 'It can no longer see that solution');
     }

@@ -10,7 +10,7 @@ over the internet with your Leonardo key. This is a DIFFERENT key and address fr
 
 | What | Value |
 |---|---|
-| Address | `https://leonardo-web.com` |
+| Address | user environment variable `LEO_URL` (set on this machine, never written in a file in the repository) |
 | Your door | every path starts `/api/chat-agent` |
 | Your key | user environment variables `LEO_CLIENT` (client code) and `LEO_CLIENT_KEY` (the key) |
 | Headers | `X-Leo-Client: <code>` and `X-Leo-Client-Key: <key>` |

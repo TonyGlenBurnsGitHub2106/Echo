@@ -2408,7 +2408,7 @@
         });
     };
 
-    // "https://leonardo-web.com/matters/matter.html?id=5" -> "/matters/matter.html?id=5".
+    // "https://<public address>/matters/matter.html?id=5" -> "/matters/matter.html?id=5".
     // A relative address is kept as typed. Page links hold the address WITHIN
     // LeonardoWeb so a pin means the same page from any host.
     ED.pageAddressOf = function (raw) {

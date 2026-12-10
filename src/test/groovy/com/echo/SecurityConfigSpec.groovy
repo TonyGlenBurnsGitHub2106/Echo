@@ -56,6 +56,7 @@ class SecurityConfigSpec extends EchoWebSpec {
 
     private static final String CSP = "default-src 'self'; " +
         "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; " +
+        "script-src-attr 'none'; " +                    // Story 7063
         "style-src 'self' 'unsafe-inline'; " +
         "img-src 'self' data: blob: https:; " +
         "media-src 'self' blob:; " +

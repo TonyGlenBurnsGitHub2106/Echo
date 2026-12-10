@@ -32,6 +32,13 @@ public class SecurityConfig {
     @Value("${echo.service.key:}")
     private String serviceKey;
 
+    // Story 7063: the names Echo answers to (HostCheckFilter)
+    @Value("${echo.bind:127.0.0.1}")
+    private String bindAddress;
+
+    @Value("${echo.allowed-hosts:}")
+    private String allowedHosts;
+
     public SecurityConfig(JwtService jwt, ApiClientService apiClients) {
         this.jwt = jwt;
         this.apiClients = apiClients;
@@ -59,6 +66,9 @@ public class SecurityConfig {
                 .addHeaderWriter((req, resp) -> resp.setHeader("Content-Security-Policy", keepSandbox(resp,
                     "default-src 'self'; " +
                     "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; " +
+                    // Story 7063 (security review 7062, M4): no onclick="..."-style handlers anywhere (Echo has none), so an
+                    // injected one cannot run. Inline <script> blocks remain allowed until they move into files.
+                    "script-src-attr 'none'; " +
                     "style-src 'self' 'unsafe-inline'; " +
                     "img-src 'self' data: blob: https:; " +
                     "media-src 'self' blob:; " +
@@ -83,7 +93,9 @@ public class SecurityConfig {
                 a.anyRequest().permitAll();
             })
             .addFilterBefore(jwtAuthenticationFilter(), UsernamePasswordAuthenticationFilter.class)
-            .addFilterBefore(apiClientAuthFilter(), JwtAuthenticationFilter.class);
+            .addFilterBefore(apiClientAuthFilter(), JwtAuthenticationFilter.class)
+            // Story 7063 (security review 7062, L2): first of all, refuse a Host that is not this computer (DNS rebinding)
+            .addFilterBefore(new HostCheckFilter(bindAddress, allowedHosts), org.springframework.security.web.session.DisableEncodeUrlFilter.class);
         return http.build();
     }
 
