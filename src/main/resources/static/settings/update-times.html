@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
+    <title>Update Times &mdash; Echo</title>
+    <link rel="icon" href="data:,">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#1F2937">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Echo">
+    <link rel="apple-touch-icon" href="/icons/icon-192.png">
+    <!-- Leonardo Story 7045 (Echo, 2026-12-09): how long each update took, piece by piece. Tony: "I would like a UI
+         page in echo that allows me to see the times and such myself." Update-Echo.ps1 saves the times; this reads them. -->
+    <link rel="stylesheet" href="/picasso-base.css?v=6">
+    <link rel="stylesheet" href="/solutions/solutions.css?v=59">
+    <link rel="stylesheet" href="/picasso-crumbs.css?v=2">
+    <link rel="stylesheet" href="/settings/update-times.css?v=1">
+    <!-- Story 6946: Page Themes, worn from the icon band's palette (after this page's stylesheets). -->
+    <script src="/theme-concepts/theme-concepts-data.js?v=1"></script>
+    <script src="/theme-concepts/theme-concepts-more.js?v=1"></script>
+    <script src="/page-themes/page-themes.js?v=2"></script>
+</head>
+<body>
+<div class="sl-shell ut-page" data-testid="update-times-page">
+    <div class="ct-header" data-testid="update-times-header">
+        <div class="ut-titles">
+            <nav class="pcr" id="utCrumbs" data-testid="ut-crumbs"></nav>
+            <h1 id="utTitle" data-testid="page-title">Update Times</h1>
+        </div>
+        <button type="button" id="btnPrint" data-testid="update-times-print">Print</button>
+    </div>
+    <div class="sl-body">
+        <div class="sl-wrap ut-wrap">
+            <p class="ut-intro" id="utIntro" data-testid="ut-intro">Loading&hellip;</p>
+            <div class="ut-tools">
+                <button type="button" class="ut-btn" id="btnFoldAll" data-testid="ut-fold-all" title="Open or fold every card">Fold all</button>
+                <button type="button" class="ut-btn" id="btnReload" data-testid="ut-reload" title="Read the times again">Refresh</button>
+            </div>
+            <div id="utAverages" data-testid="ut-averages"></div>
+            <div id="utList" data-testid="ut-list"></div>
+            <div class="ut-more" id="utMore" hidden>
+                <button type="button" class="ut-btn" id="btnMore" data-testid="ut-load-more">Load more</button>
+            </div>
+        </div>
+    </div>
+    <div class="sl-status" id="statusBar" data-testid="update-times-status">Echo | Update Times</div>
+</div>
+<!-- What Print prints: the times as the page shows them, drawn at print time. -->
+<div id="utReport" hidden data-testid="ut-report"></div>
+<script src="/picasso-utils.js?v=65"></script>
+<script src="/auth.js?v=38"></script>
+<script src="/picasso-view-state.js?v=4"></script>
+<script src="/picasso-crumbs.js?v=1"></script>
+<script src="/settings/update-times.js?v=1"></script>
+</body>
+</html>

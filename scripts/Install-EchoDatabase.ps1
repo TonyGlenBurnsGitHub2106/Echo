@@ -23,6 +23,11 @@
 .PARAMETER SqlUser / SqlPassword
     A SQL login allowed to create the database. Leave both out to sign in as you (Windows).
 
+.PARAMETER Timings
+    Leonardo Story 7045: a list the caller (Update-Echo.ps1) passes in. Each part of this run -- connect and check,
+    tables.sql, tables-app.sql, each folder, seed.sql -- is added to it as {name, started, ms, detail}, so the update
+    can save how long each part took. Left out, nothing is timed.
+
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File scripts\Install-EchoDatabase.ps1 -SqlServer .\SQLEXPRESS
 #>
@@ -31,8 +36,20 @@ param(
     [string]$SqlServer,
     [string]$Database  = 'Echo',
     [string]$SqlUser,
-    [string]$SqlPassword
+    [string]$SqlPassword,
+    [System.Collections.ArrayList]$Timings
 )
+
+# Leonardo Story 7045: time each part of this run for Update-Echo.ps1 (nothing is written here -- the caller saves it).
+$partClock = [Diagnostics.Stopwatch]::StartNew()
+$partStarted = Get-Date
+function Add-EchoDbTiming([string]$Name, [string]$Detail) {
+    if ($null -ne $Timings) {
+        [void]$Timings.Add([pscustomobject]@{ name = $Name; started = $script:partStarted; ms = [int]$script:partClock.ElapsedMilliseconds; detail = $Detail })
+    }
+    $script:partStarted = Get-Date
+    $script:partClock.Restart()
+}
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -112,10 +129,22 @@ try {
         $plan += Get-ChildItem (Join-Path $db $folder) -Filter *.sql | Sort-Object Name
     }
     $plan += Get-Item (Join-Path $db 'seed.sql')
+    Add-EchoDbTiming 'Database: connect and check' ''
     $count = 0
+    # Leonardo Story 7045: one timing per top-level script and per folder (functions, views, procs, triggers).
+    $part = ''; $partFiles = 0; $partBatches = 0
     foreach ($f in $plan) {
-        $count += Invoke-EchoBatches $conn $f.FullName
+        $folder = Split-Path -Leaf (Split-Path -Parent $f.FullName)
+        $thisPart = if ($folder -eq 'db') { $f.Name } else { $folder }
+        if ($part -and $thisPart -ne $part) {
+            Add-EchoDbTiming "Database: $part" ("{0} files, {1} batches" -f $partFiles, $partBatches)
+            $partFiles = 0; $partBatches = 0
+        }
+        $part = $thisPart
+        $n = Invoke-EchoBatches $conn $f.FullName
+        $count += $n; $partFiles++; $partBatches += $n
     }
+    if ($part) { Add-EchoDbTiming "Database: $part" ("{0} files, {1} batches" -f $partFiles, $partBatches) }
     $cmd = $conn.CreateCommand()
     $cmd.CommandText = "SELECT (SELECT COUNT(*) FROM sys.tables) AS T, (SELECT COUNT(*) FROM sys.procedures) AS P, (SELECT COUNT(*) FROM sys.triggers) AS R"
     $r = $cmd.ExecuteReader(); [void]$r.Read()

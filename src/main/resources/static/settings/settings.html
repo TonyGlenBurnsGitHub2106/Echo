@@ -13,7 +13,7 @@
     <link rel="apple-touch-icon" href="/icons/icon-192.png">
     <link rel="stylesheet" href="/picasso-base.css?v=6">
     <link rel="stylesheet" href="/solutions/solutions.css?v=59">
-    <link rel="stylesheet" href="/settings/update-echo.css?v=1">
+    <link rel="stylesheet" href="/settings/update-echo.css?v=2">
     <style>
         .st-card { background: #FFFFFF; border: 1px solid #E0E0E2; border-radius: 6px; margin: 0 0 14px; }
         .st-card > h2 { margin: 0; padding: 10px 14px; font-size: 12pt; cursor: pointer; user-select: none;
@@ -34,6 +34,8 @@
         .st-update-state { margin: 0 0 10px; }
         .st-update-state.ok { color: #1E7B34; }
         .st-update-state.bad { color: #C00000; }
+        /* Leonardo Story 7045: the Update Times link beside Update Echo */
+        a.sl-btn[data-testid="settings-update-times"] { display: inline-block; text-decoration: none; margin-left: 6px; }
         .st-local-changes { margin: 0 0 10px; padding: 8px 10px; border: 1px solid #F59E0B; border-left-width: 4px; border-radius: 6px;
                             background: #FFFBEB; color: #78350F; font-size: 13.5px; }
         .st-local-changes ul { margin: 6px 0 0 18px; padding: 0; font-family: Consolas, Menlo, monospace; font-size: 12.5px; }
@@ -98,6 +100,8 @@
                     <!-- Story 7044: files in the Echo folder that differ from the release, seen before anyone presses Update -->
                     <div class="st-local-changes" id="updLocal" hidden data-testid="settings-local-changes"></div>
                     <button type="button" class="sl-btn primary" id="btnUpdate" data-testid="settings-update">Update Echo</button>
+                    <!-- Leonardo Story 7045: how long each update took, piece by piece -->
+                    <a class="sl-btn" href="/settings/update-times.html" data-testid="settings-update-times">Update Times</a>
                 </div>
             </div>
 
@@ -156,7 +160,7 @@
 <script src="/picasso-utils.js?v=65"></script>
 <script src="/auth.js?v=38"></script>
 <script src="/picasso-view-state.js?v=4"></script>
-<script src="/settings/update-echo.js?v=2"></script>
+<script src="/settings/update-echo.js?v=3"></script>
 <script>
 (function () {
     'use strict';

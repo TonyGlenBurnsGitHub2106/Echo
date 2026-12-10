@@ -48,6 +48,8 @@
                 '<div class="eu-tools">' +
                   '<button type="button" class="eu-btn primary" data-act="update" data-testid="update-echo-now">Update now</button>' +
                   '<button type="button" class="eu-btn" data-act="refresh" data-testid="update-echo-refresh">Refresh</button>' +
+                  // Leonardo Story 7045: how long each update took, piece by piece
+                  '<a class="eu-btn" href="/settings/update-times.html" data-testid="update-echo-times">Update Times</a>' +
                 '</div>' +
                 '<div class="eu-log-title">The update log</div>' +
                 '<pre class="eu-log" data-testid="update-echo-log">Loading</pre>' +

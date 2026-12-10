@@ -1,0 +1,50 @@
+/* Leonardo Story 7045 (Echo, 2026-12-09): Settings -> Update Times. */
+
+.ut-titles { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.ut-page .ut-intro { margin: 4px 2px 10px; font-size: 10.5pt; color: #4B5563; line-height: 1.5; }
+.ut-page .ut-tools { display: flex; gap: 8px; align-items: center; margin: 0 2px 10px; }
+.ut-btn { padding: 6px 12px; font-size: 10.5pt; border: 1px solid #C9CDD3; border-radius: 4px; background: #F5F5F7; color: #1F2937; cursor: pointer; }
+.ut-btn:disabled { opacity: .5; cursor: default; }
+.ut-more { margin: 4px 2px 16px; }
+
+/* a folding card: the averages, and one per update */
+.ut-card { background: #fff; border: 1px solid #E0E0E2; border-radius: 6px; margin: 0 0 8px; }
+.ut-card.ut-avg { border-left: 4px solid #2563EB; }
+.ut-card.failed { border-left: 4px solid #C00000; }
+.ut-head { margin: 0; padding: 9px 12px; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; cursor: pointer; user-select: none; }
+.ut-head h2 { margin: 0; font-size: 11.5pt; font-weight: 600; color: #1F2937; }
+.ut-head .ut-sub { font-size: 10pt; color: #6B7280; }
+.ut-head .ut-whole { margin-left: auto; font-size: 11.5pt; font-weight: 600; color: #1F2937; white-space: nowrap; }
+.ut-head .ut-chev { color: #A0A0A4; font-size: 10pt; transition: transform 150ms ease; }
+.ut-card.folded > .ut-head .ut-chev { transform: rotate(-90deg); }
+.ut-card.folded > .ut-body { display: none; }
+.ut-body { padding: 4px 12px 10px; border-top: 1px solid #ECECEE; overflow-x: auto; }
+.ut-msg { margin: 8px 0 4px; font-size: 10pt; color: #4B5563; }
+.ut-card.failed .ut-msg { color: #991B1B; }
+
+/* how it ended */
+.ut-pill { font-size: 8.5pt; font-weight: 600; border-radius: 9px; padding: 1px 8px; white-space: nowrap; }
+.ut-pill.done { color: #fff; background: #1E7B34; }
+.ut-pill.uptodate { color: #374151; background: #E5E7EB; }
+.ut-pill.failed { color: #fff; background: #C00000; }
+
+/* the steps */
+.ut-steps { width: 100%; border-collapse: collapse; font-size: 10pt; margin-top: 6px; }
+.ut-steps th { text-align: left; font-weight: 600; color: #4B5563; border-bottom: 1px solid #E5E7EB; padding: 4px 6px; white-space: nowrap; }
+.ut-steps td { padding: 4px 6px; border-bottom: 1px solid #F3F4F6; vertical-align: middle; color: #1F2937; }
+.ut-steps td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ut-steps td.when { white-space: nowrap; color: #6B7280; }
+.ut-steps td.detail { color: #6B7280; }
+.ut-steps td.bar { width: 30%; min-width: 80px; }
+.ut-steps tr.between td { color: #6B7280; font-style: italic; }
+.ut-steps tr.whole td { font-weight: 600; border-top: 1px solid #D1D5DB; border-bottom: none; }
+.ut-steps tr.slowest td.name { font-weight: 600; }
+.ut-bar { height: 10px; border-radius: 3px; background: #2563EB; min-width: 2px; }
+.ut-bar.between { background: #9CA3AF; }
+.ut-bar.whole { background: #1F2937; }
+.ut-empty { padding: 16px; color: #6B7280; background: #fff; border: 1px solid #E0E0E2; border-radius: 6px; }
+
+@media (max-width: 600px) {
+    .ut-steps td.when, .ut-steps th.when, .ut-steps td.detail, .ut-steps th.detail { display: none; }
+    .ut-steps td.bar { width: 25%; min-width: 40px; }
+}

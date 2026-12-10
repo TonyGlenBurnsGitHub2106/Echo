@@ -43,3 +43,5 @@
     .eu-sheet { max-width: none; max-height: none; height: 100%; border-radius: 0; }
     .eu-log { max-height: none; }
 }
+/* Leonardo Story 7045: the Update Times link looks like its neighbors */
+a.eu-btn { display: inline-block; text-decoration: none; }

@@ -1074,3 +1074,74 @@ BEGIN
     );
 END;
 GO
+
+-- ---- Update times (Leonardo Story 7045, Echo Story 5653, 2026-12-09) ---------------------------------------------------
+-- Tony: "start a table in echo and time our updates ... Time each piece ... Time entire update start to entire update
+-- end (independent of our timers for each piece) ... a batch number ... a single SQL call to update. If the process
+-- failed, it simply would not be updated that time, no problem." One UpdateRun per update (the batch), its pieces in
+-- UpdateRunStep. Update-Echo.ps1 keeps every time in memory and saves the lot in ONE call (stp_UpdateRun_Save) at the end.
+-- WholeMs is measured on its own clock, from the Update button (or the script's start) to the end; StepsMs is the sum of
+-- the steps, so WholeMs - StepsMs is the time between the steps. Settings -> Update Times reads it.
+IF OBJECT_ID('dbo.UpdateRun') IS NULL
+BEGIN
+    CREATE TABLE dbo.UpdateRun (
+        UpdateRunID      INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_UpdateRun PRIMARY KEY CLUSTERED,
+        ReleaseTag       NVARCHAR(100)  NULL,
+        ReleaseVersion   NVARCHAR(40)   NULL,
+        FromVersion      NVARCHAR(40)   NULL,
+        OutcomeCode      VARCHAR(20)    NOT NULL CONSTRAINT CK_UpdateRun_Outcome CHECK (OutcomeCode IN ('done', 'uptodate', 'failed')),
+        OutcomeMessage   NVARCHAR(1000) NULL,
+        StartedByCode    VARCHAR(20)    NOT NULL CONSTRAINT CK_UpdateRun_StartedBy CHECK (StartedByCode IN ('button', 'window')),
+        RequestedDate    DATETIME       NULL,
+        ProcessStartDate DATETIME       NOT NULL,
+        FinishedDate     DATETIME       NOT NULL,
+        WholeMs          INT            NOT NULL,
+        StepsMs          INT            NOT NULL,
+        ComputerName     NVARCHAR(100)  NULL,
+        CreatedDate      DATETIME       NOT NULL CONSTRAINT DF_UpdateRun_CreatedDate DEFAULT (GETDATE())
+    );
+    CREATE UNIQUE INDEX UX_UpdateRun_ProcessStart ON dbo.UpdateRun (ProcessStartDate, ComputerName);
+    CREATE INDEX IX_UpdateRun_Finished ON dbo.UpdateRun (FinishedDate DESC);
+END;
+GO
+IF OBJECT_ID('dbo.UpdateRun_LOG') IS NULL
+BEGIN
+    CREATE TABLE dbo.UpdateRun_LOG (
+        UpdateRun_LOGID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_UpdateRun_LOG PRIMARY KEY CLUSTERED,
+        LogCreatedDate  DATETIME NOT NULL CONSTRAINT DF_UpdateRun_LOG_LCD DEFAULT (GETDATE()),
+        IsInsertion     BIT      NOT NULL CONSTRAINT DF_UpdateRun_LOG_INS DEFAULT (0),
+        DeletedDate     DATETIME NULL,
+        UpdateRunID INT NULL, ReleaseTag NVARCHAR(100) NULL, ReleaseVersion NVARCHAR(40) NULL, FromVersion NVARCHAR(40) NULL,
+        OutcomeCode VARCHAR(20) NULL, OutcomeMessage NVARCHAR(1000) NULL, StartedByCode VARCHAR(20) NULL,
+        RequestedDate DATETIME NULL, ProcessStartDate DATETIME NULL, FinishedDate DATETIME NULL,
+        WholeMs INT NULL, StepsMs INT NULL, ComputerName NVARCHAR(100) NULL, CreatedDate DATETIME NULL
+    );
+END;
+GO
+IF OBJECT_ID('dbo.UpdateRunStep') IS NULL
+BEGIN
+    CREATE TABLE dbo.UpdateRunStep (
+        UpdateRunStepID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_UpdateRunStep PRIMARY KEY CLUSTERED,
+        UpdateRunID     INT NOT NULL CONSTRAINT FK_UpdateRunStep_Run REFERENCES dbo.UpdateRun (UpdateRunID) ON DELETE CASCADE,
+        StepNumber      INT NOT NULL,
+        StepName        NVARCHAR(100) NOT NULL,
+        StartedDate     DATETIME      NULL,
+        StepMs          INT           NOT NULL,
+        Detail          NVARCHAR(400) NULL,
+        CreatedDate     DATETIME      NOT NULL CONSTRAINT DF_UpdateRunStep_CreatedDate DEFAULT (GETDATE())
+    );
+    CREATE UNIQUE INDEX UX_UpdateRunStep_RunNumber ON dbo.UpdateRunStep (UpdateRunID, StepNumber);
+END;
+GO
+IF OBJECT_ID('dbo.UpdateRunStep_LOG') IS NULL
+BEGIN
+    CREATE TABLE dbo.UpdateRunStep_LOG (
+        UpdateRunStep_LOGID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_UpdateRunStep_LOG PRIMARY KEY CLUSTERED,
+        LogCreatedDate      DATETIME NOT NULL CONSTRAINT DF_UpdateRunStep_LOG_LCD DEFAULT (GETDATE()),
+        IsInsertion         BIT      NOT NULL CONSTRAINT DF_UpdateRunStep_LOG_INS DEFAULT (0),
+        DeletedDate         DATETIME NULL,
+        UpdateRunStepID INT NULL, UpdateRunID INT NULL, StepNumber INT NULL, StepName NVARCHAR(100) NULL,
+        StartedDate DATETIME NULL, StepMs INT NULL, Detail NVARCHAR(400) NULL, CreatedDate DATETIME NULL
+    );
+END;
+GO

@@ -913,6 +913,54 @@ function Write-EchoNotification([string]$Root, [string]$Title, [string]$Body) {
     }
 }
 
+# Leonardo Story 7045: save one update's times -- the run and every step -- in ONE call (stp_UpdateRun_Save), at the end
+# of Update-Echo.ps1. Tony: "If the process failed, it simply would not be updated that time, no problem." So this never
+# throws: a database that is down, or one without the UpdateRun table yet, only gets a line in the log.
+# $Run: releaseTag, releaseVersion, fromVersion, outcome, message, startedBy, requested, processStart, finished, wholeMs.
+# $Steps: {name, started, ms, detail}, in order.
+function Save-EchoUpdateRun([string]$SqlServer, [string]$Database, [string]$SqlUser, [string]$SqlPassword, $Run, $Steps) {
+    $conn = $null
+    try {
+        $sb = New-Object System.Text.StringBuilder
+        [void]$sb.Append('<steps>')
+        $n = 0
+        foreach ($s in @($Steps)) {
+            $n++
+            $started = if ($s.started) { ([datetime]$s.started).ToString('yyyy-MM-ddTHH:mm:ss.fff', [Globalization.CultureInfo]::InvariantCulture) } else { '' }
+            [void]$sb.AppendFormat('<s n="{0}" name="{1}" started="{2}" ms="{3}" detail="{4}"/>', $n,
+                [Security.SecurityElement]::Escape([string]$s.name), $started, [int][Math]::Max(0, [double]$s.ms),
+                [Security.SecurityElement]::Escape([string]$s.detail))
+        }
+        [void]$sb.Append('</steps>')
+        $conn = New-EchoConnection $SqlServer $Database $SqlUser $SqlPassword
+        $cmd = $conn.CreateCommand()
+        $cmd.CommandText = 'dbo.stp_UpdateRun_Save'
+        $cmd.CommandType = [System.Data.CommandType]::StoredProcedure
+        $cmd.CommandTimeout = 30
+        function Add-P([string]$Name, $Value) { [void]$cmd.Parameters.AddWithValue($Name, $(if ($null -eq $Value -or $Value -eq '') { [DBNull]::Value } else { $Value })) }
+        Add-P '@prmReleaseTag' ([string]$Run.releaseTag)
+        Add-P '@prmReleaseVersion' ([string]$Run.releaseVersion)
+        Add-P '@prmFromVersion' ([string]$Run.fromVersion)
+        Add-P '@prmOutcomeCode' ([string]$Run.outcome)
+        $msg = [string]$Run.message
+        if ($msg.Length -gt 1000) { $msg = $msg.Substring(0, 1000) }
+        Add-P '@prmOutcomeMessage' $msg
+        Add-P '@prmStartedByCode' ([string]$Run.startedBy)
+        Add-P '@prmRequestedDate' $Run.requested
+        Add-P '@prmProcessStartDate' $Run.processStart
+        Add-P '@prmFinishedDate' $Run.finished
+        Add-P '@prmWholeMs' ([int]$Run.wholeMs)
+        Add-P '@prmComputerName' $env:COMPUTERNAME
+        $px = $cmd.Parameters.Add('@prmStepsXml', [System.Data.SqlDbType]::Xml)
+        $px.Value = $sb.ToString()
+        $id = $cmd.ExecuteScalar()
+        Write-Host ("  the times of this update were saved (update {0}, {1:N1} s in all) -- Settings, Update Times" -f $id, ($Run.wholeMs / 1000.0))
+    } catch {
+        Write-Host "  the times of this update were not saved: $($_.Exception.Message)" -ForegroundColor Yellow
+    } finally {
+        if ($conn) { $conn.Close() }
+    }
+}
 # Publishing computer only: the private signing key, opened with this Windows user's DPAPI.
 function Get-EchoSigningKeyXml {
     $p = Get-EchoSigningKeyPath

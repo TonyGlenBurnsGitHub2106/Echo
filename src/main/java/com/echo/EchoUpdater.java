@@ -58,7 +58,8 @@ public class EchoUpdater {
             Map<String, Object> starting = new LinkedHashMap<>();
             starting.put("state", "starting");
             starting.put("message", "Starting the update.");
-            starting.put("started", LocalDateTime.now().withNano(0).toString());
+            // Leonardo Story 7045: to the millisecond -- Update-Echo.ps1 times the whole update from this press.
+            starting.put("started", LocalDateTime.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS).toString());
             Files.writeString(logs().resolve(STATE_FILE), JSON.writeValueAsString(starting), StandardCharsets.UTF_8);
             launch(command());
         } catch (IOException ex) {

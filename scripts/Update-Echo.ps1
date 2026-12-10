@@ -47,6 +47,52 @@ $root = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'EchoCommon.ps1')
 $info = Read-EchoInstall $root
 
+# ---- Leonardo Story 7045: how long each piece takes -----------------------------------------------------------------
+# Tony: "Time each piece ... Time entire update start to entire update end (independent of our timers for each piece,
+# because I have seen the whole seem to be greater than the sum of its parts) ... keep the timers in memory and in a
+# single save ... at the end." Every step goes into $steps; the whole is the wall clock from the Update button (or this
+# script's start) to the end; Save-EchoUpdateRun writes it all in one call in the finally block. Settings -> Update Times.
+$scriptStarted = Get-Date
+try { $processStart = (Get-Process -Id $PID).StartTime } catch { $processStart = $scriptStarted }
+$requestedAt = $null
+$steps = New-Object System.Collections.ArrayList
+$stepName = $null
+$stepStarted = $null
+$stepDetail = ''
+$stepClock = New-Object System.Diagnostics.Stopwatch
+$outcome = 'failed'
+$outcomeMessage = ''
+$fromVersion = ''
+$releaseVersion = ''
+function Start-UpdateStep([string]$Name) {
+    Stop-UpdateStep
+    $script:stepName = $Name; $script:stepStarted = Get-Date; $script:stepDetail = ''; $script:stepClock.Restart()
+}
+function Stop-UpdateStep([string]$Detail) {
+    if (-not $script:stepName) { return }
+    if ($Detail) { $script:stepDetail = $Detail }
+    [void]$script:steps.Add([pscustomobject]@{ name = $script:stepName; started = $script:stepStarted;
+                                               ms = [int]$script:stepClock.ElapsedMilliseconds; detail = $script:stepDetail })
+    $script:stepName = $null
+}
+function Set-UpdateStepDetail([string]$Detail) { $script:stepDetail = $Detail }
+# The database step times its own parts (tables, procedures, triggers ...) into the same list.
+function Invoke-TimedDatabaseUpdate($SqlArgs) {
+    Stop-UpdateStep
+    $installDb = Join-Path $PSScriptRoot 'Install-EchoDatabase.ps1'
+    if ((Get-Command $installDb).Parameters.ContainsKey('Timings')) {
+        $parts = New-Object System.Collections.ArrayList
+        try { & $installDb @SqlArgs -Timings $parts }
+        finally { foreach ($p in $parts) { [void]$script:steps.Add($p) } }
+    } else {
+        Start-UpdateStep 'Database'
+        & $installDb @SqlArgs
+        Stop-UpdateStep
+    }
+}
+# Started here, so the checks below (one update at a time, administrator) and the log are inside a step.
+$stepName = 'Get ready (log, checks)'; $stepStarted = $scriptStarted; $stepClock.Start()
+
 # ---- progress for Settings -> Update Echo (Story 5653) ------------------------------------------
 $logDir = Join-Path $root 'logs'
 New-Item -ItemType Directory -Force $logDir | Out-Null
@@ -75,6 +121,12 @@ if (Test-Path $statePath) {
         $prev = Get-Content $statePath -Raw | ConvertFrom-Json
         if ($prev.state -eq 'running' -and $prev.pid -and [int]$prev.pid -ne $PID -and (Get-Process -Id ([int]$prev.pid) -ErrorAction SilentlyContinue)) {
             throw "An update is already running (process $($prev.pid)). Let it finish first."
+        }
+        # Leonardo Story 7045: Settings -> Update Echo wrote "starting" the moment the button was pressed, so the whole
+        # update is timed from that press. A stale one (over 10 minutes old) is not this run's.
+        if ($prev.state -eq 'starting' -and $prev.started) {
+            $pressed = [datetime]::Parse([string]$prev.started, [Globalization.CultureInfo]::InvariantCulture)
+            if ($pressed -le $scriptStarted -and ($scriptStarted - $pressed).TotalMinutes -lt 10) { $requestedAt = $pressed }
         }
     } catch [System.ArgumentException] { }
 }
@@ -105,6 +157,13 @@ if ($AdminSqlPassword) { $logName = '' }   # never write a password into a log
 else { Start-Transcript -Path (Join-Path $logDir $logName) | Out-Null; $transcribing = $true }
 Write-UpdateState 'running' 'Updating Echo.'
 
+# Leonardo Story 7045: the first step is the wait before this script got going (Windows starting PowerShell, and
+# from the button, Echo launching it).
+$origin = if ($requestedAt) { $requestedAt } else { $processStart }
+$steps.Insert(0, [pscustomobject]@{ name = 'Start the update script'; started = $origin;
+                                    ms = [int][Math]::Max(0, ($scriptStarted - $origin).TotalMilliseconds);
+                                    detail = $(if ($requestedAt) { 'from the Update button' } else { 'from a window' }) })
+
 $exitCode = 0
 try {
     $isClone = Test-Path (Join-Path $root '.git')
@@ -114,7 +173,9 @@ try {
 
     if ($Build) {
         # Story 5653 / Story 5765 (audit fence-4): the development path keeps the plain pull (no signature).
+        $fromVersion = [string](Get-EchoJarVersion $jar)
         if (-not $NoPull -and $isClone) {
+            Start-UpdateStep 'Get the newest source (git pull)'
             Write-Host '== git pull'
             $out = & cmd /c "git -C `"$root`" pull --ff-only 2>&1"
             $out | ForEach-Object { Write-Host "  $_" }
@@ -122,18 +183,26 @@ try {
         }
         # Story 7012: the Startup shortcut follows Settings -> Start with Windows (on unless switched off), so an
         # update makes a missing one and never undoes the choice. (5653: it also repoints an old start-echo.cmd one.)
+        Start-UpdateStep 'Check Start with Windows'
         try { Write-Host "  $(Sync-EchoStartupShortcut $root)" } catch { Write-Host "  could not check the Startup shortcut: $($_.Exception.Message)" -ForegroundColor Yellow }
-        if (-not $NoBackup) { Write-Host '== backup'; & (Join-Path $PSScriptRoot 'Backup-EchoDatabase.ps1') @sql }
+        if (-not $NoBackup) { Start-UpdateStep 'Back up the database'; Write-Host '== backup'; & (Join-Path $PSScriptRoot 'Backup-EchoDatabase.ps1') @sql }
         Write-Host '== database'
-        & (Join-Path $PSScriptRoot 'Install-EchoDatabase.ps1') @sql
+        Invoke-TimedDatabaseUpdate $sql
         Write-Host '== build and restart'
+        Start-UpdateStep 'Stop Echo'
         & (Join-Path $PSScriptRoot 'Stop-Echo.ps1')
         $echoStopped = $true
+        Start-UpdateStep 'Build from source'
         Invoke-EchoBuild -Root $root -JavaHome $info.javaHome
+        Start-UpdateStep 'Start Echo'
         & (Join-Path $PSScriptRoot 'Start-Echo.ps1')
+        Stop-UpdateStep
+        $releaseVersion = [string](Get-EchoJarVersion $jar)
+        $outcome = 'done'; $outcomeMessage = 'Echo was built from source and restarted.'
         Write-UpdateState 'done' 'Echo was built from source and restarted.'
     } else {
         # ---- Story 5653 / Story 5765 (audit fence-4): only a release signed by the trusted key ----------
+        Start-UpdateStep 'Check the release key'
         Write-Host '== release key'
         if ($TrustNewKey) {
             if (-not $isClone) { throw '-TrustNewKey reads the key from GitHub, and this folder is not a git clone. Nothing was changed.' }
@@ -143,9 +212,12 @@ try {
             $trusted = Initialize-EchoReleaseTrust $root
             if (-not $trusted) { throw 'This Echo has no release key to check updates against (scripts\release-public-key.xml is missing). Nothing was changed.' }
         }
+        Start-UpdateStep 'Find and check the newest release'
         Write-Host '== newest release'
         $release = Get-EchoLatestRelease (Get-EchoGitHubRepo $root)
         $releaseTag = $release.Tag
+        $releaseVersion = [string]$release.Version
+        Set-UpdateStepDetail "Echo $($release.Version)"
         Write-Host "  release $($release.Tag) (Echo $($release.Version))"
         Assert-EchoReleaseSigned $release $trusted
         if ($TrustNewKey) { Save-EchoPinnedPublicKey $root $trusted }   # only once a release has proved it
@@ -155,31 +227,41 @@ try {
             $ran = Read-EchoRelease $root
             if (-not $runningVersion -and $ran -and $ran.version) { $runningVersion = [string]$ran.version }
             Assert-EchoReleaseIsNewer $release $runningVersion -Force:$Force
-        }
+            $fromVersion = [string]$runningVersion
+        } else { $fromVersion = [string]$release.Version }
         # The clone goes to the signed release's commit, so the scripts below are that release's.
         $pulledSomething = $false
         if (-not $NoPull -and $isClone) {
+            Start-UpdateStep 'Move to the scripts of that release'
             Write-Host '== the scripts of that release'
             $pulledSomething = [bool](Move-EchoCloneToCommit $root $release.Commit)
         }
         # Story 7012: the Startup shortcut follows Settings -> Start with Windows (on unless switched off), so an
         # update makes a missing one and never undoes the choice. (5653: it also repoints an old start-echo.cmd one.)
+        Start-UpdateStep 'Check Start with Windows'
         try { Write-Host "  $(Sync-EchoStartupShortcut $root)" } catch { Write-Host "  could not check the Startup shortcut: $($_.Exception.Message)" -ForegroundColor Yellow }
         if ($sameProgram -and -not $pulledSomething -and -not $Force) {
             $ran = Read-EchoRelease $root
             if (-not $ran -or -not $ran.version) { Write-EchoRelease $root $release }
+            Stop-UpdateStep
             Write-Host "Echo is already up to date (release $($release.Tag))." -ForegroundColor Green
+            $outcome = 'uptodate'; $outcomeMessage = "Echo was already up to date (release $($release.Tag)). Nothing was changed."
             Write-UpdateState 'uptodate' "Echo is already up to date (release $($release.Tag)). Nothing was changed."
         } else {
+            Start-UpdateStep 'Download the program'
             $download = if ($sameProgram) { $null } else { Get-EchoReleaseJar -Root $root -Release $release }
+            if ($download -and (Test-Path $download)) { Set-UpdateStepDetail ('{0:N1} MB' -f ((Get-Item $download).Length / 1MB)) }
+            else { Set-UpdateStepDetail 'nothing to download (same program)' }
 
-            if (-not $NoBackup) { Write-Host '== backup'; & (Join-Path $PSScriptRoot 'Backup-EchoDatabase.ps1') @sql }
+            if (-not $NoBackup) { Start-UpdateStep 'Back up the database'; Write-Host '== backup'; & (Join-Path $PSScriptRoot 'Backup-EchoDatabase.ps1') @sql }
             Write-Host '== database'
-            & (Join-Path $PSScriptRoot 'Install-EchoDatabase.ps1') @sql
+            Invoke-TimedDatabaseUpdate $sql
 
             Write-Host '== restart'
+            Start-UpdateStep 'Stop Echo'
             & (Join-Path $PSScriptRoot 'Stop-Echo.ps1')
             $echoStopped = $true
+            Start-UpdateStep 'Swap in the new program'
             if ($download) {
                 if (Test-Path $jar) {
                     $prevDir = Join-Path $root 'target\previous'
@@ -191,12 +273,16 @@ try {
                 Move-EchoFile $download $jar
             }
             $started = $true
+            Start-UpdateStep 'Start Echo'
             try { & (Join-Path $PSScriptRoot 'Start-Echo.ps1') } catch { Write-Host "  $($_.Exception.Message)" -ForegroundColor Red; $started = $false }
             if ($started) {
+                Start-UpdateStep 'Check that Echo answers'
                 try { $h = Invoke-RestMethod -Uri "http://127.0.0.1:$($info.port)/api/system/health" -TimeoutSec 5; $started = [bool]$h.ok }
                 catch { $started = $false }
             }
+            Stop-UpdateStep
             if (-not $started -and $previous) {
+                Start-UpdateStep 'Put the old program back'
                 Write-Host '== the new Echo did not start; putting the old one back' -ForegroundColor Yellow
                 & (Join-Path $PSScriptRoot 'Stop-Echo.ps1')
                 Move-EchoFile $jar (Join-Path (Split-Path $previous) "echo-$($release.Tag)-did-not-start-$stamp.jar")
@@ -208,22 +294,27 @@ try {
             if (-not $started) { throw 'Echo did not answer after the restart. See logs\echo.log.' }
             Write-EchoRelease $root $release
             Write-Host "Echo is up to date (release $($release.Tag))." -ForegroundColor Green
+            $outcome = 'done'; $outcomeMessage = "Echo was updated to release $($release.Tag) and is running."
             Write-UpdateState 'done' "Echo is updated to release $($release.Tag) and running."
         }
     }
 } catch {
     Write-Host "Update failed: $($_.Exception.Message)" -ForegroundColor Red
     $why = $_.Exception.Message
+    Stop-UpdateStep 'failed here'   # Leonardo Story 7045: the step that failed keeps its time, marked
     # Never leave Echo down: if this run stopped it and it is not running, start what is there
     # (the old program, put back first if it was already moved aside).
     if ($echoStopped -and @(Get-EchoProcess $root).Count -eq 0) {
+        Start-UpdateStep 'Start Echo again'
         try {
             if (-not (Test-Path $jar) -and $previous -and (Test-Path $previous)) { Move-EchoFile $previous $jar }
             Write-Host '== starting Echo again' -ForegroundColor Yellow
             & (Join-Path $PSScriptRoot 'Start-Echo.ps1')
             $why += ' Echo was started again.'
         } catch { $why += " Echo could not be started again ($($_.Exception.Message)) -- run start-echo.cmd." }
+        Stop-UpdateStep
     }
+    $outcome = 'failed'; $outcomeMessage = $why
     Write-UpdateState 'failed' $why
     # Story 7044: a failed update leaves a notification in Echo's Reading Nook, unless the step that failed already
     # wrote a fuller one (Move-EchoCloneToCommit names the files or commits it found).
@@ -233,6 +324,18 @@ try {
     }
     $exitCode = 1
 } finally {
+    # ---- Leonardo Story 7045: every time of this run, saved in ONE call (never throws; a failed save is only logged) --
+    Stop-UpdateStep
+    $finished = Get-Date
+    if ($sql) {
+        Save-EchoUpdateRun @sql -Run ([pscustomobject]@{
+            releaseTag = $releaseTag; releaseVersion = $releaseVersion; fromVersion = $fromVersion
+            outcome = $outcome; message = $outcomeMessage
+            startedBy = $(if ($requestedAt) { 'button' } else { 'window' })
+            requested = $requestedAt; processStart = $processStart; finished = $finished
+            wholeMs = [int][Math]::Max(0, ($finished - $origin).TotalMilliseconds)
+        }) -Steps $steps
+    }
     if ($transcribing) { Stop-Transcript | Out-Null }
 }
 exit $exitCode
