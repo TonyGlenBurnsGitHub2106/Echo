@@ -75,6 +75,28 @@ class ReviewControllerSpec extends EchoWebSpec {
         3   | 'find findings' | 'GET'  | '/api/reviews/findings'  | null
     }
 
+    // Story 7060 (Tony, 2026-12-10): an agent whose key allows /api/reviews/ works Reviews like a signed-in person.
+    def "an API client whose key allows /api/reviews/ is let in, and saves as itself"() {
+        given:
+        apiClients.authenticate('rex', 'k') >> new Credential(7, 'rex', 'h', true, '/api/solutions/;/api/reviews/')
+
+        when:
+        def res = mvc.perform(call('POST', '/api/reviews/4/rounds', '{}').header('X-Echo-Client', 'rex').header('X-Echo-Client-Key', 'k'))
+
+        then:
+        1 * service.startRound(4, _, ApiClientPrincipal.nameOf('rex')) >> new Detail(review(), [], [], [])
+        res.andReturn().response.status == 200
+    }
+
+    // Story 7061: a Daily Work story's reviews
+    def "a story's reviews answer the list for that story"() {
+        when:
+        def res = mvc.perform(asUser(get('/api/reviews/story/142')))
+
+        then:
+        1 * service.forStory(142) >> [review()]
+        res.andExpect(status().isOk()).andExpect(jsonPath('$[0].id').value(4))
+    }
     def "search passes every filter on"() {
         when:
         def res = mvc.perform(asUser(get('/api/reviews?q=retry&status=all&contactId=3&kindId=1&top=20')))

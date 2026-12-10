@@ -5,7 +5,9 @@
  * every finding with WHY it was asked for in a field of its own.
  *
  *   RV.api(method, url, body)         -> {ok, data, error}
- *   RV.editReview(review|null, done)   ONE sepia modal for New review and Edit (an add is an edit of a new one)
+ *   RV.editReview(review|null, done, prefill)   ONE sepia modal for New review and Edit (an add is an edit of a new one);
+ *                                      prefill (Story 7061) starts a NEW one with fields filled in, e.g. {dailyWorkEntryId}
+ *   RV.setStory(review, entryId|null)  ties a review to a Daily Work story, or unties it (Story 7061)
  *   RV.editRound(round, review, done)  a round's day, verdict and summary
  *   RV.editFinding(finding|null, round, done)   ONE modal for + Finding and Edit
  *   RV.answerFinding(finding, done)    their answer and the status, in one small sheet
@@ -94,10 +96,24 @@
         });
     }
 
+    // ---- Story 7061: tie a review to a Daily Work story, or untie it -------------------------------------------------
+    // Tony (2026-12-10): "From Daily work we need to be able to tie a reviews entity to a story in daily work and click
+    // into them and such. move back and forth." A review holds one story; tying it to another story moves it.
+    function draftOf(x) {
+        return { title: x.title, subjectKey: x.subjectKey || '', subjectUrl: x.subjectUrl || '', kindId: x.kindId,
+                 authorContactId: x.authorContactId || null, secondReviewerContactId: x.secondReviewerContactId || null,
+                 teamId: x.teamId || null, description: x.description || '', dailyWorkEntryId: x.dailyWorkEntryId || null };
+    }
+    async function setStory(review, entryId) {
+        var body = draftOf(review);
+        body.dailyWorkEntryId = entryId || null;
+        return api('PUT', '/api/reviews/' + review.id, body);
+    }
+
     // ---- New review / Edit: ONE modal ------------------------------------------------------------------------------
-    async function editReview(review, done) {
+    async function editReview(review, done, prefill) {
         var L = await lookups(), K = await kinds(), S = await openStories();
-        var r = review || {};
+        var r = review || prefill || {};
         var kindList = K.filter(function (k) { return k.active || k.id === r.kindId; });
         if (r.dailyWorkEntryId && !S.some(function (e) { return e.id === r.dailyWorkEntryId; }))
             S.unshift({ id: r.dailyWorkEntryId, title: r.storyTitle || '' });
@@ -357,7 +373,7 @@
         esc: esc, iso: iso, day: day, num: num, md: md, vsGet: vsGet, vsSet: vsSet, api: api,
         lookups: lookups, kinds: kinds, storyTitle: storyTitle,
         editReview: editReview, editRound: editRound, editFinding: editFinding, answerFinding: answerFinding,
-        editTemplates: editTemplates, roundHtml: roundHtml, copyRound: copyRound,
+        editTemplates: editTemplates, roundHtml: roundHtml, copyRound: copyRound, setStory: setStory,
         statusChip: statusChip, sevChip: sevChip, fstatChip: fstatChip
     };
 })();

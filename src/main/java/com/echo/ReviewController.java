@@ -27,6 +27,7 @@ import java.util.function.Supplier;
  *
  *   GET    /api/reviews?q=&status=&contactId=&kindId=&top=   find reviews (status: active (default) | open | changes |
  *                                                            approved | closed | all; "R-12" alone finds review 12)
+ *   GET    /api/reviews/story/{entryId}                      Story 7061: the reviews tied to Daily Work story W-{entryId}
  *   GET    /api/reviews/{id}                                 the review page: {review, rounds, findings, links}
  *   POST   /api/reviews                                      a new review (ReviewDraft); answers it
  *   PUT    /api/reviews/{id}                                 the same body; changes one; answers it
@@ -70,6 +71,11 @@ public class ReviewController {
                                     @RequestParam(name = "kindId", required = false) Integer kindId,
                                     @RequestParam(name = "top", defaultValue = "500") int top) {
         return answer(() -> service.search(q, status, contactId, kindId, top));
+    }
+
+    @GetMapping("/story/{entryId:\\d+}")
+    public ResponseEntity<?> forStory(@PathVariable int entryId) {
+        return answer(() -> service.forStory(entryId));
     }
 
     @GetMapping("/{id:\\d+}")

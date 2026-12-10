@@ -34,6 +34,7 @@ Read `echo-check` once for the address, the key headers (`$h` below) and the 403
 | Action items of some stories | `GET $E/api/daily-work/items?entryIds=142` |
 | Teams, contacts, kinds | `GET $E/api/daily-work/lookups` |
 | Stories worked on in a span | `GET $E/api/daily-work/entries?from=2026-12-01&to=2026-12-07&activity=true&status=all` |
+| A story's reviews (R-12) | `GET $E/api/reviews/story/{id}`: see `echo-reviews` |
 
 Dates are `yyyy-MM-dd`. `status` is open, resolved or all (default all). `top` caps the list (500).
 

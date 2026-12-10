@@ -26,6 +26,7 @@
     <link rel="stylesheet" href="/picasso-crumbs.css?v=2">
     <link rel="stylesheet" href="daily-work-items.css?v=12">
     <link rel="stylesheet" href="daily-work.css?v=20">
+    <link rel="stylesheet" href="/reviews/reviews.css?v=3">
     <link rel="stylesheet" href="story.css?v=4">
     <script src="/theme-concepts/theme-concepts-data.js?v=1"></script>
     <script src="/theme-concepts/theme-concepts-more.js?v=1"></script>
@@ -62,6 +63,8 @@
         <button type="button" role="tab" data-tab="checklist" data-testid="story-tab-checklist">Action Items</button>
         <button type="button" role="tab" data-tab="notes" data-testid="story-tab-notes">Notes</button>
         <button type="button" role="tab" data-tab="links" data-testid="story-tab-links">Links</button>
+        <!-- Story 7061 (Tony: "tie a reviews entity to a story in daily work and click into them ... move back and forth") -->
+        <button type="button" role="tab" data-tab="reviews" data-testid="story-tab-reviews">Reviews</button>
         <!-- Story 6949 (Tony: "We need a files tab also, much like solutions has, with the same features.") -->
         <button type="button" role="tab" data-tab="files" data-testid="story-tab-files">Files</button>
     </div>
@@ -89,6 +92,15 @@
                     <button type="button" class="dw-btn" id="btnStLinks" data-testid="story-edit-links">Edit links</button>
                 </div>
                 <div id="stLinks" class="st-pane-body"></div>
+            </section>
+            <section class="dw-card st-pane" data-pane="reviews" data-testid="story-pane-reviews" hidden>
+                <div class="st-pane-head">
+                    <span class="st-pane-name">Reviews</span><span class="dw-sub" id="stReviewCount"></span>
+                    <span class="dw-spacer"></span>
+                    <button type="button" class="dw-btn primary" id="btnStNewReview" data-testid="story-new-review" title="Start a review that counts toward this story">+ New review</button>
+                    <button type="button" class="dw-btn" id="btnStLinkReview" data-testid="story-link-review" title="Tie a review you already have to this story">Link a review</button>
+                </div>
+                <div id="stReviews" class="st-pane-body" data-testid="story-reviews"></div>
             </section>
             <section class="dw-card st-pane st-files" data-pane="files" data-testid="story-pane-files" hidden>
                 <div class="sl-toolbar st-files-bar" data-testid="story-toolbar-files">
@@ -187,6 +199,7 @@
 <script src="/files/file-kit.js?v=8"></script>
 <script src="daily-work-files.js?v=2"></script>
 <script src="daily-work-copy.js?v=1"></script>
-<script src="story.js?v=15"></script>
+<script src="/reviews/reviews-common.js?v=3"></script>
+<script src="story.js?v=16"></script>
 </body>
 </html>

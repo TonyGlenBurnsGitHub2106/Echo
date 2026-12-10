@@ -26,6 +26,29 @@ class ReviewServiceSpec extends EchoSpockBaseSpec {
 
     static Kind kind(int id, String template) { new Kind(id, 'code', 'Code review', template, 10, true) }
 
+    // ---- Story 7061: a story's reviews ------------------------------------------------------------------------------
+
+    def "forStory should answer the reviews tied to that story"() {
+        when:
+        def list = service.forStory(142)
+
+        then:
+        1 * repo.forStory(142) >> [review(7), review(9, 1, 'closed')]
+        list*.id() == [7, 9]
+    }
+
+    @Unroll
+    def "forStory should refuse a story id of #id and read nothing"() {
+        when:
+        service.forStory(id)
+
+        then:
+        thrown(IllegalArgumentException)
+        0 * repo.forStory(_)
+
+        where:
+        id << [0, -1]
+    }
     // ---- reviews ----------------------------------------------------------------------------------------------------
 
     def "a save trims what it is given, drops blanks and zero ids, and answers the saved review"() {

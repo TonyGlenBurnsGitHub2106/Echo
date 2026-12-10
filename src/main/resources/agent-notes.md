@@ -8,6 +8,10 @@
      When Echo starts on a new version it leaves each new version's section in the Rex Inbox nook (AgentNotes.java).
      tools\Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.58.0
+
+**Re-run `install-agent-skills.cmd`** (echo-reviews and echo-daily-work changed). New: `GET /api/reviews/story/{entryId}` lists the reviews tied to a Daily Work story (W-142 is 142). To tie or untie one, `PUT /api/reviews/{id}` with the whole body and `dailyWorkEntryId` set, or `null`. No new path: it is under `/api/reviews/`. Resolve this note when you have re-installed.
+
 ## 1.57.0
 
 **Re-run `install-agent-skills.cmd`: a new skill, echo-reviews, and changes to echo-check and echo-reading-nook.**

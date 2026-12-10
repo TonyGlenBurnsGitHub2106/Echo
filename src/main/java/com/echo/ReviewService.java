@@ -74,6 +74,12 @@ public class ReviewService {
         return repo.search(q.isEmpty() ? null : q, st, positive(contactId), positive(kindId), top <= 0 || top > 2000 ? 500 : top);
     }
 
+    /** Story 7061: the reviews tied to one Daily Work story (W-n), closed ones too. */
+    public List<Review> forStory(int entryId) {
+        if (entryId <= 0) throw new IllegalArgumentException("Name the story.");
+        return repo.forStory(entryId);
+    }
+
     /** The review page: the review, its rounds, every finding (carried rows included) and its links. Null when gone. */
     public Detail detail(int id) {
         Review r = id > 0 ? repo.get(id) : null;

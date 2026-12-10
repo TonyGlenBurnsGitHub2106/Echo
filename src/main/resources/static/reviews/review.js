@@ -58,7 +58,11 @@
         var x = D.review;
         document.title = RV.num(x) + ' ' + x.title + ' \u2014 Echo';
         $('rvTitle').textContent = RV.num(x) + ' ' + x.title;
-        $('rvStatusLine').innerHTML = RV.statusChip(x.status) + ' <span class="dw-chip kind">' + esc(x.kindName) + '</span>' +
+        // Story 7061: the story it counts toward, one tap back to it from any tab
+        $('rvStatusLine').innerHTML = RV.statusChip(x.status) +
+            (x.dailyWorkEntryId ? ' <a class="rv-story-chip" href="/daily-work/story.html?id=' + x.dailyWorkEntryId + '" data-testid="review-story-chip" title="Open the Daily Work story this review counts toward">W-' +
+                x.dailyWorkEntryId + (x.storyTitle ? ' ' + esc(x.storyTitle.length > 40 ? x.storyTitle.slice(0, 40) + '...' : x.storyTitle) : '') + '</a>' : '') +
+            ' <span class="dw-chip kind">' + esc(x.kindName) + '</span>' +
             (x.authorName ? ' <span class="dw-chip plain">' + esc(x.authorName) + '</span>' : '') +
             (x.subjectUrl ? ' <a class="rv-subject" href="' + esc(window.DWSheet.hrefFor(x.subjectUrl)) + '" target="_blank" rel="noopener" data-testid="review-subject">' + esc(x.subjectKey || 'The work') + ' &#8599;</a>'
                           : (x.subjectKey ? ' <span class="rv-subject">' + esc(x.subjectKey) + '</span>' : '')) +

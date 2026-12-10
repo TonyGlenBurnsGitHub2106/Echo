@@ -1039,6 +1039,12 @@ their answer, across every review. **Reports** has Reviews by person, Open findi
 **Templates** changes the kinds of review and the template each one starts a round with. **Status** on a review
 closes it when it is finished. **Delete** asks twice.
 
+**Reviews and Daily Work, back and forth** (since 12/10/2026, Story 7061). A Daily Work story has a **Reviews** tab:
+the reviews that count toward it, each with its status, rounds and open findings. Tap one to open it. **+ New review**
+there starts a review already tied to the story. **Link a review** ties one you already have (one that counts toward
+another story moves, after asking). **Unlink** unties one and keeps it. On a review, the green **W-n** chip beside its
+status goes back to its story from any tab. **Print** on the Reviews tab prints the list.
+
 When a review is tied to a Daily Work story, each round with a verdict leaves a note on that story, so Days and the
 Daily Work reports count the review.
 

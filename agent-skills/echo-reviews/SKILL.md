@@ -40,6 +40,7 @@ in Echo (Admin, API Clients, or the `ApiClient` row) and tell Tony in one line t
 | By person or kind | `GET $E/api/reviews?contactId=7&kindId=1&status=all` |
 | One review, whole | `GET $E/api/reviews/{id}` answers `{review, rounds, findings, links}` |
 | Related reviews | `GET $E/api/reviews/{id}/related` (same subject, same person's work, same area, with `reason`) |
+| A Daily Work story's reviews | `GET $E/api/reviews/story/{entryId}` (W-142 is entryId 142; every status) |
 | Findings across every review | `GET $E/api/reviews/findings?q=charset&status=live&severity=must` (status `live` = open or disputed, or `open`, `fixed`, `wontfix`, `disputed`, `all`) |
 | Kinds and their templates | `GET $E/api/reviews/kinds` |
 | People and teams | `GET $E/api/daily-work/lookups` (Reviews uses Daily Work's contacts and teams) |
@@ -50,6 +51,7 @@ in Echo (Admin, API Clients, or the `ApiClient` row) and tell Tony in one line t
 |---|---|---|
 | New review | `POST $E/api/reviews` | `{title, kindId, authorContactId, teamId, secondReviewerContactId, subjectKey, subjectUrl, description, dailyWorkEntryId}` (title and kindId required) |
 | Change it | `PUT $E/api/reviews/{id}` | the same body, every field (send what it has for the ones you are not changing) |
+| Tie to a story, or untie | `PUT $E/api/reviews/{id}` | the whole body with `dailyWorkEntryId` set to the story, or `null` |
 | Review status | `PUT $E/api/reviews/{id}/status` | `{"status": "approved"}` |
 | Next round | `POST $E/api/reviews/{id}/rounds` | `{"roundDate": "2026-12-10", "summary": "..."}` (both optional) |
 | A round's verdict | `PUT $E/api/reviews/rounds/{roundId}` | `{"roundDate": "2026-12-10", "verdict": "changes", "summary": "..."}` |

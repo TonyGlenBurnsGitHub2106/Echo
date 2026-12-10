@@ -10,7 +10,8 @@ CREATE PROCEDURE dbo.stp_Review_Search
     @prmContactID INT           = NULL,   -- the person whose work it is, or the second reviewer
     @prmKindID    INT           = NULL,
     @prmReviewID  INT           = NULL,   -- one review (the review page reads its own row this way)
-    @prmTop       INT           = 500
+    @prmTop       INT           = 500,
+    @prmEntryID   INT           = NULL    -- Story 7061: the reviews tied to one Daily Work story (W-n), every status
 AS
 
 /*
@@ -30,6 +31,8 @@ Date        Developer    Description
                          subject key, the description, or any finding's where, what, why or answer. "R-12", "r12" or
                          "12" alone also finds review 12 first, past every other filter. Each row carries its counts
                          (rounds, findings, open findings, must fix still open), the last round and its verdict.
+12/10/2026  Felix        Story 7061 (Echo): @prmEntryID lists the reviews tied to one Daily Work story, for the story's
+                         Reviews tab. With it, the status filter is ignored (a story shows its closed reviews too).
 
 */
 
@@ -77,9 +80,10 @@ LEFT JOIN dbo.DailyWorkEntry w ON w.DailyWorkEntryID = r.DailyWorkEntryID
 OUTER APPLY (SELECT TOP 1 x.RoundNumber, x.RoundDate, x.VerdictCode FROM dbo.ReviewRound x
              WHERE x.ReviewID = r.ReviewID ORDER BY x.RoundNumber DESC) lr
 WHERE   (@prmReviewID IS NULL OR r.ReviewID = @prmReviewID)
+  AND   (@prmEntryID IS NULL OR r.DailyWorkEntryID = @prmEntryID)
   AND   (   (@num IS NOT NULL AND r.ReviewID = @num)
          OR (@num IS NULL
-             AND (@status = 'all' OR (@status = 'active' AND r.StatusCode <> 'closed') OR r.StatusCode = @status)
+             AND (@prmEntryID IS NOT NULL OR @status = 'all' OR (@status = 'active' AND r.StatusCode <> 'closed') OR r.StatusCode = @status)
              AND (@prmContactID IS NULL OR r.AuthorContactID = @prmContactID OR r.SecondReviewerContactID = @prmContactID)
              AND (@prmKindID IS NULL OR r.ReviewKindID = @prmKindID)
              AND NOT EXISTS (

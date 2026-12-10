@@ -50,6 +50,13 @@ public class JdbcReviewRepository implements ReviewRepository {
             text, status, contactId, kindId, top).stream().map(JdbcReviewRepository::review).toList();
     }
 
+    /** Story 7061 (Echo, Story 5653): the reviews tied to one Daily Work story. */
+    @Override
+    public List<Review> forStory(int entryId) {
+        return jdbc.queryForList("EXEC dbo.stp_Review_Search @prmEntryID = ?, @prmStatus = 'all', @prmTop = 500", entryId)
+            .stream().map(JdbcReviewRepository::review).toList();
+    }
+
     @Override
     public Review get(int id) {
         List<Map<String, Object>> rows = jdbc.queryForList(

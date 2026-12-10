@@ -6,6 +6,11 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.58.0 (2026-12-10)
+
+- Daily Work: a story has a **Reviews** tab. It lists the reviews that count toward the story; tap one to open it. **+ New review** starts one already tied to the story, **Link a review** ties one you have, **Unlink** unties one.
+- Reviews: a green **W-n** chip beside a review's status goes back to its Daily Work story from any tab.
+
 ## 1.57.0 (2026-12-10)
 
 - Reviews are open to Rex: he can read and fill in reviews, rounds and findings for you, with a new echo-reviews agent skill. Your rule: Echo's users, you and Rex, have full rights to every Echo vertical, its data and its API.

@@ -23,6 +23,9 @@ public interface ReviewRepository {
     /** status: active (not closed) | open | changes | approved | closed | all. Null filters are ignored. */
     List<Review> search(String text, String status, Integer contactId, Integer kindId, int top);
 
+    /** Story 7061: the reviews tied to one Daily Work story, every status. */
+    List<Review> forStory(int entryId);
+
     /** One review by id, whatever its status; null when it is gone. */
     Review get(int id);
 

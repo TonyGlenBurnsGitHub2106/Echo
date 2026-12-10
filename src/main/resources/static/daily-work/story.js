@@ -448,10 +448,91 @@
         try {
             // Story 6949: Details prints the whole story; another tab prints only what it holds, under the story's name.
             var t = tab();
-            $('dwReport').innerHTML = await window.DWReports.storyTabHtml(mId, t);
+            $('dwReport').innerHTML = t === 'reviews' ? reviewsReportHtml() : await window.DWReports.storyTabHtml(mId, t);   // Story 7061
             var part = t === 'details' ? '' : ' - ' + t.charAt(0).toUpperCase() + t.slice(1);
             window.Picasso.printThisPage({ selector: '#dwReport', title: 'W-' + mId + ' ' + titleOf(mStory) + part });
         } catch (e) { window.Picasso.error(e.message || 'The story could not be printed.'); }
+    }
+
+    // ---- Story 7061: the story's reviews -------------------------------------------------------------------------------
+    // Tony (2026-12-10): "From Daily work we need to be able to tie a reviews entity to a story in daily work and click
+    // into them and such. move back and forth." Each review row opens the review; the review's header links back here.
+    var mReviews = [];
+    function reviewRow(x) {
+        var href = '/reviews/review.html?id=' + x.id;
+        var meta = (x.kindName || '') + (x.authorName ? ', ' + x.authorName + '\'s work' : '') + ' | ' +
+            x.roundCount + (x.roundCount === 1 ? ' round' : ' rounds') + ', ' + x.openFindings + ' open' +
+            (x.lastRoundNumber ? ' | round ' + x.lastRoundNumber + ': ' + (window.RV.VERDICT[x.lastVerdict || ''] || '') : '');
+        return '<div class="st-rv-row" data-rv="' + x.id + '" data-testid="story-review-row">' +
+            '<a class="st-rv-num" href="' + href + '" data-testid="story-review-open">R-' + x.id + '</a>' +
+            '<a class="st-rv-title" href="' + href + '">' + esc(x.title) + '</a>' +
+            window.RV.statusChip(x.status) +
+            '<span class="st-rv-meta">' + esc(meta) + '</span>' +
+            '<span class="dw-spacer"></span>' +
+            '<button type="button" class="dw-btn rv-small" data-rv-unlink="' + x.id + '" data-testid="story-review-unlink" title="Untie this review from the story">Unlink</button>' +
+            '</div>';
+    }
+    async function loadReviews() {
+        if (!mId || !window.RV) return;
+        var r = await window.RV.api('GET', '/api/reviews/story/' + mId);
+        mReviews = r.ok && Array.isArray(r.data) ? r.data : [];
+        var n = mReviews.length;
+        document.querySelector('[data-tab="reviews"]').textContent = 'Reviews' + (n ? ' (' + n + ')' : '');
+        $('stReviewCount').textContent = n ? ' (' + n + ')' : '';
+        $('stReviews').innerHTML = !r.ok ? '<div class="dw-empty">' + esc(r.error) + '</div>' :
+            (n ? mReviews.map(reviewRow).join('') :
+                '<div class="dw-empty" data-testid="story-reviews-empty">No reviews count toward this story yet. + New review starts one here; Link a review ties one you already have.</div>');
+    }
+    function newReview() {
+        window.RV.editReview(null, function () { return loadReviews(); },
+            { dailyWorkEntryId: mId, storyTitle: mStory ? titleOf(mStory) : '' });
+    }
+    async function linkReview() {
+        var r = await window.RV.api('GET', '/api/reviews?status=all&top=500');
+        var mine = {};
+        mReviews.forEach(function (x) { mine[x.id] = true; });
+        var list = (r.ok && Array.isArray(r.data) ? r.data : []).filter(function (x) { return !mine[x.id]; });
+        if (!list.length) { await window.Picasso.message('Every review is already on this story, or there are none yet. + New review starts one.'); return; }
+        window.DWSheet.open({
+            badge: false, heading: true, title: 'Link a review to W-' + mId,
+            saveLabel: 'Link',
+            html: '<label class="dw-nm-label" for="stRvPick">Review</label>' +
+                  '<select id="stRvPick" data-testid="story-review-pick" data-ps-placeholder="Pick a review">' +
+                  '<option value=""></option>' + list.map(function (x) {
+                      return '<option value="' + x.id + '">' + esc('R-' + x.id + ' ' + x.title + (x.dailyWorkEntryId ? ' (now on W-' + x.dailyWorkEntryId + ')' : '')) + '</option>';
+                  }).join('') + '</select>' +
+                  '<div class="rv-hint">A review counts toward one story. One already on another story moves here.</div>',
+            onSave: async function (sh, warn) {
+                var id = +sh.querySelector('#stRvPick').value;
+                if (!id) { warn('Pick the review to link.'); return false; }
+                var x = list.filter(function (y) { return y.id === id; })[0];
+                if (x.dailyWorkEntryId && !(await window.Picasso.yesNo('R-' + x.id + ' ' + x.title + ' counts toward W-' + x.dailyWorkEntryId +
+                        ' now.\n\nMove it to W-' + mId + '?', { title: 'Move the review?' }))) return false;
+                var res = await window.RV.setStory(x, mId);
+                if (!res.ok) { warn(res.error); return false; }
+                await loadReviews();
+                return true;
+            }
+        });
+    }
+    async function unlinkReview(id) {
+        var x = mReviews.filter(function (y) { return y.id === id; })[0];
+        if (!x) return;
+        if (!(await window.Picasso.yesNo('The review stays, with its rounds and findings. It just no longer counts toward this story, ' +
+                'and new rounds leave no note here.', { title: 'Unlink Review: R-' + x.id + ' ' + x.title + ' from W-' + mId + '?' }))) return;
+        var res = await window.RV.setStory(x, null);
+        if (!res.ok) { await window.Picasso.error(res.error); return; }
+        await loadReviews();
+    }
+    function reviewsReportHtml() {
+        var head = '<h2>W-' + mId + ' ' + esc(mStory ? titleOf(mStory) : '') + ': Reviews</h2><p>' + mReviews.length + (mReviews.length === 1 ? ' review' : ' reviews') + '.</p>';
+        if (!mReviews.length) return head;
+        return head + '<table><thead><tr><th>Review</th><th>Title</th><th>Status</th><th>Kind</th><th>Whose work</th><th>Rounds</th><th>Open findings</th><th>Last round</th></tr></thead><tbody>' +
+            mReviews.map(function (x) {
+                return '<tr><td>R-' + x.id + '</td><td>' + esc(x.title) + '</td><td>' + esc(window.RV.RSTAT[x.status] || x.status) + '</td><td>' + esc(x.kindName || '') +
+                    '</td><td>' + esc(x.authorName || '') + '</td><td>' + x.roundCount + '</td><td>' + x.openFindings + '</td><td>' +
+                    (x.lastRoundNumber ? x.lastRoundNumber + ', ' + esc(window.RV.day(x.lastRoundDate)) + ', ' + esc(window.RV.VERDICT[x.lastVerdict || ''] || '') : '') + '</td></tr>';
+            }).join('') + '</tbody></table>';
     }
 
     window.DWChecklist.setHost({
@@ -480,7 +561,15 @@
             window.DWFiles.init();
         }
         var saved = vsGet(KEY_TAB);
-        setTab(saved === 'notes' || saved === 'links' || saved === 'checklist' || saved === 'files' ? saved : 'details');   // Story 6949: Details first
+        setTab(saved === 'notes' || saved === 'links' || saved === 'checklist' || saved === 'files' || saved === 'reviews' ? saved : 'details');   // Story 6949: Details first; 7061: Reviews
+        // Story 7061: the story's reviews
+        loadReviews();
+        $('btnStNewReview').addEventListener('click', newReview);
+        $('btnStLinkReview').addEventListener('click', linkReview);
+        $('stReviews').addEventListener('click', function (e) {
+            var u = e.target.closest('[data-rv-unlink]');
+            if (u) unlinkReview(+u.getAttribute('data-rv-unlink'));
+        });
         $('btnStRead').addEventListener('click', read);   // Story 6958
         $('btnStEdit').addEventListener('click', edit);
         $('btnStEdit2').addEventListener('click', edit);
