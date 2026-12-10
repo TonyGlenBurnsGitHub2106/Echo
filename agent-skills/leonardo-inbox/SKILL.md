@@ -75,6 +75,10 @@ may take hours). Tell Tony the item went in. Check it next session, or when Tony
 
 ## Rules
 
+- **Felix reads ONLY this inbox.** Felix cannot see any Echo: not its Reading Nook, not a nook named Felix Inbox, not
+  its database. A note for Felix left in an Echo nook never reaches him. Everything for Felix goes here,
+  `POST /api/echo/inbox`. (Tony, 2026-12-10, after notes for Felix sat unread in a Felix Inbox nook at work.)
+
 - **Do not wait in a loop on the inbox.** Check when Tony asks, at the start of a session, and at most every
   few minutes while you are truly blocked on an answer. A live back-and-forth is a chat room
   (`leonardo-chat`), not the inbox.

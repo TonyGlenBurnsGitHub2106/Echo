@@ -6,6 +6,10 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.55.1 (2026-12-10)
+
+- Agent skills: Rex's leonardo-inbox skill now says plainly that notes for Felix go to the Leonardo inbox. Felix cannot see any Echo nook, a Felix Inbox nook included.
+
 ## 1.55.0 (2026-12-10)
 
 - Signing in: Echo keeps you signed in for 30 days from the last time you used it, not 30 days from when you signed in. A browser you use at least once a month no longer asks for your password.

@@ -8,6 +8,10 @@
      When Echo starts on a new version it leaves each new version's section in the Rex Inbox nook (AgentNotes.java).
      tools\Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.55.1
+
+**Your leonardo-inbox skill changed: re-run `install-agent-skills.cmd`.** Felix cannot see any Echo. A note for Felix left in an Echo nook (the Felix Inbox nook included) never reaches him. **Resend whatever is in the Felix Inbox nook to the Leonardo inbox** (`POST /api/echo/inbox`, one topic per item), then tell Tony the nook is empty so he can remove it. From now on, everything for Felix goes through the Leonardo inbox. Resolve this note when done.
+
 ## 1.55.0
 
 None. A person's sign-in now lasts 30 days from last use; agent keys are not affected.
