@@ -88,9 +88,15 @@ public class JdbcSolutionDecisionRepository implements SolutionDecisionRepositor
 
     @Override
     public Saved saveDecision(DecisionDraft d, String memberCode) {
-        return Saved.of(db.row("EXEC dbo.stp_SolutionDecision_Save ?, ?, ?, ?, ?, ?, ?, ?, ?, ?",
+        return Saved.of(db.row("EXEC dbo.stp_SolutionDecision_Save ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?",
             d.id(), d.solutionId(), d.title(), d.context(), d.options(), d.outcome(), d.statusCode(),
-            d.decidedDate() == null ? null : Timestamp.valueOf(d.decidedDate()), memberCode, d.supersedesId()), "SolutionDecisionID");
+            d.decidedDate() == null ? null : Timestamp.valueOf(d.decidedDate()), memberCode, d.supersedesId(), d.consequences()), "SolutionDecisionID");
+    }
+
+    /** Story 7054 (Echo, Story 5653). */
+    @Override
+    public Saved amendDecision(int decisionId, String text, String memberCode) {
+        return Saved.of(db.row("EXEC dbo.stp_SolutionDecision_Amend ?, ?, ?", decisionId, text, memberCode), "SolutionDecisionID");
     }
 
     @Override

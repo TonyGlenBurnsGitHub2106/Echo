@@ -6,6 +6,14 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.52.0 (2026-12-10)
+
+- Solutions: decisions have their own **Decisions** tab, next to Log, laid out as decision records (the ADR pattern Rex proposed).
+- Every decision has a number, **D-1**, **D-2** and so on, never used twice. Search for D-7 to find decision 7.
+- A decision now has **Consequences**. Once it is accepted its words stay as written: **Amend** adds a dated correction below it.
+- New statuses: **Rejected** keeps a "no" on record, **Deprecated** marks one that no longer applies. Accept, Reject and Deprecate each ask first and write a log entry.
+- **Print** on the Decisions tab prints the Decision Log. **Print** in a decision prints that one record.
+
 ## 1.51.0 (2026-12-10)
 
 - Reading Nook: **Resolve.** A message you have read and handled gets Resolve (on its row, or in its View sheet). It stays in its nook but leaves the open list and the count, with a green Resolved tick. Reopen brings it back.

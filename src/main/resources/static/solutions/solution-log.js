@@ -16,7 +16,7 @@
 
     // Story 5695 (Echo): the tab's three views -- the journal, the questions and the decisions. The two new
     // ones are drawn by solution-decisions.js; this file switches. Remembered for the browser session.
-    var VIEWS = { journal: 1, questions: 1, decisions: 1 };
+    var VIEWS = { journal: 1, questions: 1 };      // Story 7054: decisions moved to their own tab
     function viewKey() { return 'sl.log.view.' + Page.id; }
     function currentView() {
         var v = '';
@@ -344,7 +344,7 @@
             paintViewSwitch(view);
             paintQuestionBadge();
             if (view !== 'journal' && window.SolutionDecisions) {
-                window.SolutionDecisions.show(view === 'questions' ? 'question' : 'decision');
+                window.SolutionDecisions.show('question');
                 return;
             }
             refreshKindFilter();
@@ -357,7 +357,7 @@
         },
         /** From the Search tab: scroll to one entry, open it and flash it; call before the tab is shown. */
         flash: function (logId) { mFlashId = logId; setView('journal'); },
-        /** Story 5695 (Echo): choose the view the tab opens on next -- 'journal', 'questions' or 'decisions'. */
+        /** Story 5695 (Echo): choose the view the tab opens on next -- 'journal' or 'questions' (Story 7054: decisions have their own tab). */
         openView: function (view) { setView(view); },
         /** The open-questions count on the Questions switch, after a change elsewhere on the page. */
         paintBadge: paintQuestionBadge

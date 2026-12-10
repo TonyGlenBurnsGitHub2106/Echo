@@ -253,6 +253,47 @@ BEGIN
     );
 END;
 GO
+-- Story 7054 (Echo, Story 5653): decision records in the ADR style (from Rex's proposal, 2026-12-10). A number per
+-- solution, shown D-n and never used twice; Consequences (what gets easier, what gets harder, what it sets in motion);
+-- Amendments, appended once a decision's words are locked; and two more statuses -- rejected (a "no" worth keeping
+-- so it is not argued again) and deprecated (no longer applies, nothing replaces it). Run again, it changes nothing.
+IF COL_LENGTH('dbo.SolutionDecision', 'DecisionNumber') IS NULL ALTER TABLE dbo.SolutionDecision ADD DecisionNumber INT NULL;
+GO
+IF COL_LENGTH('dbo.SolutionDecision', 'Consequences') IS NULL ALTER TABLE dbo.SolutionDecision ADD Consequences NVARCHAR(MAX) NULL;
+GO
+IF COL_LENGTH('dbo.SolutionDecision', 'Amendments') IS NULL ALTER TABLE dbo.SolutionDecision ADD Amendments NVARCHAR(MAX) NULL;
+GO
+IF COL_LENGTH('dbo.SolutionDecision_LOG', 'DecisionNumber') IS NULL ALTER TABLE dbo.SolutionDecision_LOG ADD DecisionNumber INT NULL;
+GO
+IF COL_LENGTH('dbo.SolutionDecision_LOG', 'Consequences') IS NULL ALTER TABLE dbo.SolutionDecision_LOG ADD Consequences NVARCHAR(MAX) NULL;
+GO
+IF COL_LENGTH('dbo.SolutionDecision_LOG', 'Amendments') IS NULL ALTER TABLE dbo.SolutionDecision_LOG ADD Amendments NVARCHAR(MAX) NULL;
+GO
+IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = 'CK_SolutionDecision_StatusCode' AND definition NOT LIKE '%deprecated%')
+    ALTER TABLE dbo.SolutionDecision DROP CONSTRAINT CK_SolutionDecision_StatusCode;
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = 'CK_SolutionDecision_StatusCode')
+    ALTER TABLE dbo.SolutionDecision ADD CONSTRAINT CK_SolutionDecision_StatusCode
+        CHECK (StatusCode IN ('proposed', 'accepted', 'rejected', 'deprecated', 'superseded'));
+GO
+-- The decisions already recorded get their numbers in the order they were decided, after any number the solution
+-- already uses. Only rows with no number are touched.
+IF EXISTS (SELECT 1 FROM dbo.SolutionDecision WHERE DecisionNumber IS NULL)
+BEGIN
+    ;WITH Unnumbered AS (
+        SELECT d.SolutionDecisionID,
+               ROW_NUMBER() OVER (PARTITION BY d.SolutionID ORDER BY ISNULL(d.DecidedDate, d.CreatedDate), d.SolutionDecisionID) AS Rn,
+               ISNULL((SELECT MAX(x.DecisionNumber) FROM dbo.SolutionDecision x WHERE x.SolutionID = d.SolutionID), 0) AS Base
+        FROM   dbo.SolutionDecision d
+        WHERE  d.DecisionNumber IS NULL
+    )
+    UPDATE d SET DecisionNumber = u.Base + u.Rn
+    FROM   dbo.SolutionDecision d JOIN Unnumbered u ON u.SolutionDecisionID = d.SolutionDecisionID;
+END;
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_SolutionDecision_Number' AND object_id = OBJECT_ID('dbo.SolutionDecision'))
+    CREATE INDEX IX_SolutionDecision_Number ON dbo.SolutionDecision (SolutionID, DecisionNumber);
+GO
 -- A link may now also join a question or a decision. The CHECKs that came with SolutionLink (Leonardo
 -- 2026-11-02) name six kinds; they are put back with eight. Run again, it finds them already widened.
 IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = 'CK_SolutionLink_FromKind' AND definition NOT LIKE '%decision%')

@@ -14,7 +14,8 @@ CREATE PROCEDURE dbo.stp_SolutionDecision_Save
     @prmStatusCode         VARCHAR(20)    = NULL,  -- proposed | accepted; NULL = keep (an add: accepted)
     @prmDecidedDate        DATETIME       = NULL,  -- NULL = keep (an accepted add: now)
     @prmMemberCode         VARCHAR(20)    = NULL,
-    @prmSupersedesID       INT            = NULL   -- an add only: the decision this one replaces
+    @prmSupersedesID       INT            = NULL,  -- an add only: the decision this one replaces
+    @prmConsequences       NVARCHAR(MAX)  = NULL   -- Story 7054: NULL = keep, '' = clear
 AS
 
 /*
@@ -38,17 +39,30 @@ Date        Developer    Description
                          and -- when it supersedes one -- the old one marked superseded and linked to the new.
                          An edit is a merge: a NULL parameter keeps what is there; it never touches the journal
                          (the entry is history). Returns SolutionDecisionID and SolutionLogID.
+12/10/2026  Felix        Story 7054 (Echo): decision records in the ADR style. An add takes the solution's next
+                         number (D-n), never one used before (the _LOG remembers deleted ones), and may be
+                         proposed, accepted or rejected. Consequences is a new field. The words are LOCKED once a
+                         decision leaves proposed: title, context, options, outcome, consequences and the decided
+                         date are refused unless unchanged -- a typo or a late fact is an amendment
+                         (stp_SolutionDecision_Amend), a changed mind a newer decision. Status moves: proposed to
+                         accepted or rejected; accepted to deprecated; nothing else. A status change writes its own
+                         journal entry, linked to the decision.
 
 */
 
 SET NOCOUNT ON
 
 DECLARE @id INT = ISNULL(@prmSolutionDecisionID, 0)
-DECLARE @solutionId INT = NULL, @currentStatus VARCHAR(20) = NULL
+DECLARE @solutionId INT = NULL, @currentStatus VARCHAR(20) = NULL, @number INT = NULL
+DECLARE @curTitle NVARCHAR(400), @curContext NVARCHAR(MAX), @curOptions NVARCHAR(MAX), @curOutcome NVARCHAR(MAX),
+        @curConsequences NVARCHAR(MAX), @curDecided DATETIME
 
 IF @id > 0
 BEGIN
-    SELECT @solutionId = SolutionID, @currentStatus = StatusCode FROM dbo.SolutionDecision WHERE SolutionDecisionID = @id
+    SELECT @solutionId = SolutionID, @currentStatus = StatusCode, @number = DecisionNumber, @curTitle = DecisionTitle,
+           @curContext = Context, @curOptions = OptionsText, @curOutcome = Outcome, @curConsequences = Consequences,
+           @curDecided = DecidedDate
+    FROM   dbo.SolutionDecision WHERE SolutionDecisionID = @id
     IF @solutionId IS NULL BEGIN RAISERROR('That decision no longer exists. Nothing was saved.', 16, 1) RETURN END
 END
 ELSE
@@ -68,11 +82,40 @@ IF LEN(ISNULL(@title, N'')) > 400
 BEGIN RAISERROR('A decision title can be at most 400 characters. Put the rest in the outcome. Nothing was saved.', 16, 1) RETURN END
 
 DECLARE @status VARCHAR(20) = NULLIF(LOWER(LTRIM(RTRIM(ISNULL(@prmStatusCode, '')))), '')
-IF @status IS NOT NULL AND @status NOT IN ('proposed', 'accepted')
-BEGIN RAISERROR('A decision is proposed or accepted. It is superseded only by recording a newer one. Nothing was saved.', 16, 1) RETURN END
-IF @id > 0 AND @currentStatus = 'superseded' AND @status IS NOT NULL
+IF @status = 'superseded'
+BEGIN RAISERROR('A decision is superseded only by recording a newer one that replaces it. Nothing was saved.', 16, 1) RETURN END
+IF @status IS NOT NULL AND @status NOT IN ('proposed', 'accepted', 'rejected', 'deprecated')
+BEGIN RAISERROR('A decision is proposed, accepted, rejected or deprecated. Nothing was saved.', 16, 1) RETURN END
+IF @id > 0 AND @currentStatus = 'superseded' AND @status IS NOT NULL AND @status <> 'superseded'
 BEGIN RAISERROR('A superseded decision keeps that status: record a new decision instead. Nothing was saved.', 16, 1) RETURN END
 IF @id = 0 SET @status = ISNULL(@status, 'accepted')
+IF @id = 0 AND @status = 'deprecated'
+BEGIN RAISERROR('A new decision is proposed, accepted or rejected. Deprecate one that was accepted. Nothing was added.', 16, 1) RETURN END
+-- Story 7054: the moves a status may make once it is recorded.
+DECLARE @dn NVARCHAR(20) = N'D-' + CAST(ISNULL(@number, 0) AS NVARCHAR(12))
+IF @id > 0 AND @status IS NOT NULL AND @status <> @currentStatus AND NOT (
+       (@currentStatus = 'proposed' AND @status IN ('accepted', 'rejected'))
+    OR (@currentStatus = 'accepted' AND @status = 'deprecated'))
+BEGIN
+    DECLARE @moveMsg NVARCHAR(400) = @dn + N' is ' + @currentStatus + N'. ' + CASE @currentStatus
+        WHEN 'proposed' THEN N'A proposal is accepted or rejected.'
+        WHEN 'accepted' THEN N'An accepted decision is deprecated (it no longer applies) or replaced by a newer one.'
+        ELSE N'That status is final: record a newer decision instead.' END + N' Nothing was saved.'
+    RAISERROR(@moveMsg, 16, 1) RETURN
+END
+-- Story 7054: the words are locked once a decision leaves proposed. A field sent unchanged is fine.
+IF @id > 0 AND @currentStatus <> 'proposed' AND (
+       (@title IS NOT NULL AND @title <> @curTitle)
+    OR (@prmContext      IS NOT NULL AND ISNULL(NULLIF(LTRIM(RTRIM(@prmContext)), N''), N'') <> ISNULL(@curContext, N''))
+    OR (@prmOptionsText  IS NOT NULL AND ISNULL(NULLIF(LTRIM(RTRIM(@prmOptionsText)), N''), N'') <> ISNULL(@curOptions, N''))
+    OR (@prmOutcome      IS NOT NULL AND ISNULL(NULLIF(LTRIM(RTRIM(@prmOutcome)), N''), N'') <> ISNULL(@curOutcome, N''))
+    OR (@prmConsequences IS NOT NULL AND ISNULL(NULLIF(LTRIM(RTRIM(@prmConsequences)), N''), N'') <> ISNULL(@curConsequences, N''))
+    OR (@prmDecidedDate  IS NOT NULL AND (@curDecided IS NULL OR @prmDecidedDate <> @curDecided)))
+BEGIN
+    DECLARE @lockMsg NVARCHAR(400) = @dn + N' is ' + @currentStatus + N', so its words are kept as they were written. '
+        + N'Add an amendment for a correction, or replace it with a newer decision. Nothing was saved.'
+    RAISERROR(@lockMsg, 16, 1) RETURN
+END
 
 DECLARE @supersedes INT = CASE WHEN @id = 0 AND ISNULL(@prmSupersedesID, 0) > 0 THEN @prmSupersedesID ELSE NULL END
 IF @supersedes IS NOT NULL
@@ -84,7 +127,7 @@ BEGIN
 END
 
 IF @title IS NOT NULL AND EXISTS (SELECT 1 FROM dbo.SolutionDecision
-                                  WHERE SolutionID = @solutionId AND StatusCode <> 'superseded' AND DecisionTitle = @title
+                                  WHERE SolutionID = @solutionId AND StatusCode IN ('proposed', 'accepted') AND DecisionTitle = @title
                                     AND SolutionDecisionID <> @id AND SolutionDecisionID <> ISNULL(@supersedes, 0))
 BEGIN RAISERROR('This solution already has that decision. Nothing was saved.', 16, 1) RETURN END
 
@@ -102,17 +145,23 @@ BEGIN TRY
     BEGIN TRANSACTION
     IF @id = 0
     BEGIN
+        -- Story 7054: the next number, never one used before -- the _LOG still holds a deleted decision's.
+        SET @number = 1 + ISNULL((SELECT MAX(n) FROM (
+            SELECT MAX(DecisionNumber) AS n FROM dbo.SolutionDecision WITH (UPDLOCK, HOLDLOCK) WHERE SolutionID = @solutionId
+            UNION ALL SELECT MAX(DecisionNumber) FROM dbo.SolutionDecision_LOG WHERE SolutionID = @solutionId) x), 0)
+        SET @dn = N'D-' + CAST(@number AS NVARCHAR(12))
         DECLARE @outcome NVARCHAR(MAX) = NULLIF(LTRIM(RTRIM(ISNULL(@prmOutcome, N''))), N'')
-        DECLARE @decided DATETIME = CASE WHEN @status = 'accepted' THEN ISNULL(@prmDecidedDate, GETDATE()) ELSE @prmDecidedDate END
+        DECLARE @decided DATETIME = CASE WHEN @status IN ('accepted', 'rejected') THEN ISNULL(@prmDecidedDate, GETDATE()) ELSE @prmDecidedDate END
         INSERT INTO dbo.SolutionDecision (SolutionID, DecisionTitle, Context, OptionsText, Outcome, StatusCode, DecidedDate,
-                                          DecidedByMemberID, ModifiedBy)
+                                          DecidedByMemberID, ModifiedBy, DecisionNumber, Consequences)
         VALUES (@solutionId, @title, NULLIF(LTRIM(RTRIM(ISNULL(@prmContext, N''))), N''), NULLIF(LTRIM(RTRIM(ISNULL(@prmOptionsText, N''))), N''),
-                @outcome, @status, @decided, @memberId, LOWER(@prmMemberCode))
+                @outcome, @status, @decided, @memberId, LOWER(@prmMemberCode), @number,
+                NULLIF(LTRIM(RTRIM(ISNULL(@prmConsequences, N''))), N''))
         SET @id = CAST(SCOPE_IDENTITY() AS INT)
 
         -- The journal records it, the way stp_SolutionLog_Save numbers an entry.
         DECLARE @seq INT = ISNULL((SELECT MAX(SequenceNumber) FROM dbo.SolutionLog WITH (UPDLOCK, HOLDLOCK) WHERE SolutionID = @solutionId), 0) + 1
-        DECLARE @text NVARCHAR(MAX) = CASE WHEN @status = 'proposed' THEN N'**Proposed:** ' ELSE N'**Decided:** ' END + @title +
+        DECLARE @text NVARCHAR(MAX) = CASE @status WHEN 'proposed' THEN N'**Proposed:** ' WHEN 'rejected' THEN N'**Rejected:** ' ELSE N'**Decided:** ' END + @dn + N' ' + @title +
             CASE WHEN @outcome IS NULL THEN N'' ELSE NCHAR(10) + NCHAR(10) + @outcome END
         INSERT INTO dbo.SolutionLog (SolutionID, SolutionProjectID, SolutionProjectItemID, SequenceNumber, SolutionLogTypeID, AuthorMemberID, LogText, LogDate)
         VALUES (@solutionId, NULL, NULL, @seq, @typeId, @memberId, @text, GETDATE())
@@ -139,13 +188,26 @@ BEGIN TRY
                Context       = CASE WHEN @prmContext     IS NULL THEN Context     ELSE NULLIF(LTRIM(RTRIM(@prmContext)), N'') END,
                OptionsText   = CASE WHEN @prmOptionsText IS NULL THEN OptionsText ELSE NULLIF(LTRIM(RTRIM(@prmOptionsText)), N'') END,
                Outcome       = CASE WHEN @prmOutcome     IS NULL THEN Outcome     ELSE NULLIF(LTRIM(RTRIM(@prmOutcome)), N'') END,
+               Consequences  = CASE WHEN @prmConsequences IS NULL THEN Consequences ELSE NULLIF(LTRIM(RTRIM(@prmConsequences)), N'') END,
                StatusCode    = ISNULL(@status, StatusCode),
                DecidedDate   = CASE WHEN @prmDecidedDate IS NOT NULL THEN @prmDecidedDate
-                                    WHEN @status = 'accepted' AND DecidedDate IS NULL THEN GETDATE() ELSE DecidedDate END,
+                                    WHEN @status IN ('accepted', 'rejected') AND DecidedDate IS NULL THEN GETDATE() ELSE DecidedDate END,
                ModifiedBy    = ISNULL(LOWER(@prmMemberCode), ModifiedBy),
                ModifiedDate  = GETDATE()
         WHERE  SolutionDecisionID = @id
         SET @logId = (SELECT SolutionLogID FROM dbo.SolutionDecision WHERE SolutionDecisionID = @id)
+        -- Story 7054: a status change is history -- the journal says so, linked to the decision.
+        IF @status IS NOT NULL AND @status <> @currentStatus
+        BEGIN
+            DECLARE @seq2 INT = ISNULL((SELECT MAX(SequenceNumber) FROM dbo.SolutionLog WITH (UPDLOCK, HOLDLOCK) WHERE SolutionID = @solutionId), 0) + 1
+            DECLARE @moved NVARCHAR(MAX) = CASE @status WHEN 'accepted' THEN N'**Accepted:** ' WHEN 'rejected' THEN N'**Rejected:** '
+                ELSE N'**Deprecated:** ' END + @dn + N' ' + (SELECT DecisionTitle FROM dbo.SolutionDecision WHERE SolutionDecisionID = @id)
+            INSERT INTO dbo.SolutionLog (SolutionID, SolutionProjectID, SolutionProjectItemID, SequenceNumber, SolutionLogTypeID, AuthorMemberID, LogText, LogDate)
+            VALUES (@solutionId, NULL, NULL, @seq2, @typeId, @memberId, @moved, GETDATE())
+            DECLARE @moveLog INT = CAST(SCOPE_IDENTITY() AS INT)
+            INSERT INTO dbo.SolutionLink (SolutionID, FromKind, FromID, ToKind, ToID, CreatedByMemberID)
+            VALUES (@solutionId, 'decision', @id, 'log', @moveLog, @memberId)
+        END
     END
     COMMIT TRANSACTION
 END TRY

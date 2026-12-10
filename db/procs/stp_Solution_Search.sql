@@ -294,11 +294,11 @@ WHERE  q.SolutionID = @sid
 IF EXISTS (SELECT 1 FROM @sources WHERE Source = 'decisions')
 INSERT INTO #hay (Source, Kind, ID, ParentID, ParentTitle, Title, Body, ItemDate, StatusName, ColorHex, IsClosed, Extra)
 SELECT 'decisions', 'decision', d.SolutionDecisionID, NULL, NULL, d.DecisionTitle,
-       ISNULL(d.Context, N'') + NCHAR(10) + ISNULL(d.OptionsText, N'') + NCHAR(10) + ISNULL(d.Outcome, N''),
+       ISNULL(d.Context, N'') + NCHAR(10) + ISNULL(d.OptionsText, N'') + NCHAR(10) + ISNULL(d.Outcome, N'') + NCHAR(10) + ISNULL(d.Consequences, N''),
        ISNULL(d.DecidedDate, d.CreatedDate),
-       CASE d.StatusCode WHEN 'proposed' THEN N'Proposed' WHEN 'accepted' THEN N'Accepted' ELSE N'Replaced' END,
+       CASE d.StatusCode WHEN 'proposed' THEN N'Proposed' WHEN 'accepted' THEN N'Accepted' WHEN 'rejected' THEN N'Rejected' WHEN 'deprecated' THEN N'Deprecated' ELSE N'Replaced' END,   -- Story 7054
        CASE d.StatusCode WHEN 'proposed' THEN '#B45309' WHEN 'accepted' THEN '#15803D' ELSE '#6B7280' END,
-       CASE WHEN d.StatusCode = 'superseded' THEN 1 ELSE 0 END, NULL
+       CASE WHEN d.StatusCode IN ('superseded', 'rejected', 'deprecated') THEN 1 ELSE 0 END, NULL
 FROM   dbo.SolutionDecision d
 WHERE  d.SolutionID = @sid
 

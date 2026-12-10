@@ -26,6 +26,8 @@ Date        Developer    Description
                          characters), its whole text the outcome (when there is more than the title), its author and date are who decided and when, and the decision is accepted.
                          The entry is not changed; the two are linked. An entry that already has a decision is
                          refused. One transaction. Returns SolutionDecisionID.
+12/10/2026  Felix        Story 7054 (Echo): the decision takes the solution's next number (D-n), never one used
+                         before.
 
 */
 
@@ -68,8 +70,11 @@ SET XACT_ABORT ON
 DECLARE @id INT = 0
 BEGIN TRY
     BEGIN TRANSACTION
-    INSERT INTO dbo.SolutionDecision (SolutionID, DecisionTitle, Outcome, StatusCode, DecidedDate, SolutionLogID, DecidedByMemberID, ModifiedBy)
-    VALUES (@solutionId, @title, @outcome, 'accepted', @logDate, @prmSolutionLogID, ISNULL(@authorId, @memberId), LOWER(@prmMemberCode))
+    DECLARE @number INT = 1 + ISNULL((SELECT MAX(n) FROM (
+        SELECT MAX(DecisionNumber) AS n FROM dbo.SolutionDecision WITH (UPDLOCK, HOLDLOCK) WHERE SolutionID = @solutionId
+        UNION ALL SELECT MAX(DecisionNumber) FROM dbo.SolutionDecision_LOG WHERE SolutionID = @solutionId) x), 0)
+    INSERT INTO dbo.SolutionDecision (SolutionID, DecisionTitle, Outcome, StatusCode, DecidedDate, SolutionLogID, DecidedByMemberID, ModifiedBy, DecisionNumber)
+    VALUES (@solutionId, @title, @outcome, 'accepted', @logDate, @prmSolutionLogID, ISNULL(@authorId, @memberId), LOWER(@prmMemberCode), @number)
     SET @id = CAST(SCOPE_IDENTITY() AS INT)
     IF NOT EXISTS (SELECT 1 FROM dbo.SolutionLink WHERE SolutionID = @solutionId AND FromKind = 'decision' AND FromID = @id AND ToKind = 'log' AND ToID = @prmSolutionLogID)
         INSERT INTO dbo.SolutionLink (SolutionID, FromKind, FromID, ToKind, ToID, CreatedByMemberID)

@@ -66,6 +66,7 @@ class SolutionDecisionControllerSpec extends ConfigWebSupport {
         service.decisionFromLog(*_) >> { a -> real.decisionFromLog(*a) }
         service.openLinks(*_) >> { a -> real.openLinks(*a) }
         service.settle(*_) >> { a -> real.settle(*a) }
+        service.amend(*_) >> { a -> real.amend(*a) }   // Story 7054
 
         solutionRepo.lookups() >> lookups()
         decisions.findQuestion(_) >> { int id -> questionRows[id] }
@@ -551,7 +552,7 @@ class SolutionDecisionControllerSpec extends ConfigWebSupport {
         5   | 'decide as superseded'                  | 'POST' | '/api/solutions/1/decisions'              | '{"title":"T","statusCode":"superseded"}'                   || 'A decision is superseded by recording a newer one (supersede), never by setting its status.'
         6   | 'decide with a bad link'                | 'POST' | '/api/solutions/1/decisions'              | '{"title":"T","links":[{"id":5}]}'                          || 'Each link needs a kind and an id.'
         7   | 'update to superseded'                  | 'PUT'  | '/api/solutions/decisions/20'             | '{"statusCode":"superseded"}'                               || 'A decision is superseded by recording a newer one (supersede), never by setting its status.'
-        8   | 'update to current'                     | 'PUT'  | '/api/solutions/decisions/20'             | '{"statusCode":"current"}'                                  || "A decision's status is one of proposed, accepted, superseded."
+        8   | 'update to current'                     | 'PUT'  | '/api/solutions/decisions/20'             | '{"statusCode":"current"}'                                  || "A decision's status is one of proposed, accepted, rejected, deprecated, superseded."
         9   | 'update with a bad date'                | 'PUT'  | '/api/solutions/decisions/20'             | '{"decidedDate":"2026-13-40"}'                              || 'decidedDate must look like 2026-09-17 or 2026-09-17T14:30.'
         10  | 'supersede without a title'             | 'POST' | '/api/solutions/decisions/20/supersede'   | '{"outcome":"o"}'                                           || "The new decision's title is required."
         11  | 'supersede with a bad date'             | 'POST' | '/api/solutions/decisions/20/supersede'   | '{"title":"T","decidedDate":"soon"}'                        || 'decidedDate must look like 2026-09-17 or 2026-09-17T14:30.'
@@ -606,6 +607,52 @@ class SolutionDecisionControllerSpec extends ConfigWebSupport {
         0 * decisions.saveDecision(*_)
     }
 
+    // ---- Story 7054 ----
+
+    def "amend should append the text through the service and answer the decision"() {
+
+        when:
+        mvc.perform(asUser(request('POST', '/api/solutions/decisions/20/amend', '{"text":"The vendor is Availity."}')))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath('$.id').value(20))
+
+        then:
+        1 * decisions.amendDecision(20, 'The vendor is Availity.', 'tony') >> new Saved(20, 500)
+    }
+
+    def "amend should answer 400 and change nothing when there is no text"() {
+
+        when:
+        ResultActions r = mvc.perform(asUser(request('POST', '/api/solutions/decisions/20/amend', '{}')))
+
+        then:
+        r.andExpect(status().isBadRequest())
+        0 * decisions.amendDecision(*_)
+    }
+
+    def "amend should answer 409 with the proc's words when the decision is a proposal"() {
+
+        when:
+        ResultActions r = mvc.perform(asUser(request('POST', '/api/solutions/decisions/23/amend', '{"text":"x"}')))
+
+        then:
+        1 * decisions.amendDecision(23, 'x', 'tony') >> { throw new SolutionRuleException('A proposed decision is still being written: edit it instead of amending it. Nothing was added.') }
+        r.andExpect(status().isConflict())
+            .andExpect(jsonPath('$.message').value('A proposed decision is still being written: edit it instead of amending it. Nothing was added.'))
+    }
+
+    def "a new decision and an edit should carry consequences to the service"() {
+
+        when:
+        mvc.perform(asUser(request('POST', '/api/solutions/1/decisions', '{"title":"Batch nightly","consequences":"Harder: a day of lag"}')))
+            .andExpect(status().isOk())
+        mvc.perform(asUser(request('PUT', '/api/solutions/decisions/23', '{"consequences":"Easier: one job"}')))
+            .andExpect(status().isOk())
+
+        then:
+        1 * decisions.saveDecision({ DecisionDraft d -> d.id() == 0 && d.consequences() == 'Harder: a day of lag' }, 'tony') >> new Saved(30, 410)
+        1 * decisions.saveDecision({ DecisionDraft d -> d.id() == 23 && d.consequences() == 'Easier: one job' }, 'tony') >> new Saved(23, 400)
+    }
     def "locateDecision should answer only the decision and its solution when a person asks"() {
 
         expect:

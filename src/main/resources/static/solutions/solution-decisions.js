@@ -17,20 +17,34 @@
     //   SolutionDecisions.openQuestion(id)  /  openDecision(id)   the record's View
     //   SolutionDecisions.ask(linkTo)       /  decide(linkTo)     the editor for a new one, linked to linkTo [{kind,id}]
     //   SolutionDecisions.fromLog(logId, kind)                    a journal entry becomes a question or a decision
+    //
+    // Story 7054 (Echo, Story 5653), from Rex's ADR proposal: decisions have their own Decisions tab (questions stay
+    // on the Log tab). Each decision has a number, D-n. Its View reads like an Architecture Decision Record: Context
+    // and problem, Options considered, Decision, Consequences, then the Amendments. Its words are locked once it
+    // leaves proposed: Accept / Reject a proposal, Deprecate an accepted one, Replace it with a newer one, or Amend
+    // it (a dated note added below). Print on the tab prints the Decision Log; Print in the View prints that record.
 
     var SL = window.SolutionsCommon, $ = SL.$, esc = SL.esc, Page = window.SolutionPage;
 
     var PAGE_SIZE = 50, TYPING_PAUSE_MS = 500;
     var STATUS = {
         question: { open: ['Open', 'wait'], answered: ['Answered', 'resolved'], dropped: ['Dropped', ''] },
-        decision: { proposed: ['Proposed', 'wait'], accepted: ['Accepted', 'resolved'], superseded: ['Replaced', ''] }
+        decision: { proposed: ['Proposed', 'wait'], accepted: ['Accepted', 'resolved'], rejected: ['Rejected', ''],
+                    deprecated: ['Deprecated', ''], superseded: ['Replaced', ''] }
     };
     var FILTERS = {
         question: [{ value: 'open', label: 'Open' }, { value: 'answered', label: 'Answered' }, { value: 'dropped', label: 'Dropped' }, { value: '', label: 'Every question' }],
         decision: [{ value: 'current', label: 'Current' }, { value: 'proposed', label: 'Proposed' }, { value: 'accepted', label: 'Accepted' },
+                   { value: 'rejected', label: 'Rejected' }, { value: 'deprecated', label: 'Deprecated' },
                    { value: 'superseded', label: 'Replaced' }, { value: '', label: 'Every decision' }]
     };
     var NOUN = { question: ['question', 'questions'], decision: ['decision', 'decisions'] };
+    // Story 7054: questions draw on the Log tab, decisions on their own tab -- each with its own tool row.
+    var EL = {
+        question: { tab: 'log', pane: 'pane-log', status: 'fDqStatus', search: 'fDqSearch', add: 'btnDqAdd', list: 'dqList', more: 'dqMore', moreBtn: 'btnDqMore' },
+        decision: { tab: 'decisions', pane: 'pane-decisions', status: 'fDecStatus', search: 'fDecSearch', add: 'btnDecAdd', list: 'decList', more: 'decMore', moreBtn: 'btnDecMore' }
+    };
+    function num(rec) { return rec && rec.number ? 'D-' + rec.number : ''; }
 
     var mKind = 'question';
     var mList = { question: fresh(), decision: fresh() };
@@ -61,7 +75,7 @@
     }
 
     function saveFilter(kind) {
-        try { sessionStorage.setItem(filterKey(kind), JSON.stringify({ status: $('fDqStatus').value, search: $('fDqSearch').value })); }
+        try { sessionStorage.setItem(filterKey(kind), JSON.stringify({ status: $(EL[kind].status).value, search: $(EL[kind].search).value })); }
         catch (e) { /* private mode */ }
     }
 
@@ -69,16 +83,15 @@
 
     async function show(kind) {
         mKind = kind;
-        var f = readFilter(kind);
-        SL.fillSelect($('fDqStatus'), FILTERS[kind], f.status);
-        $('fDqSearch').value = f.search || '';
-        $('fDqSearch').placeholder = kind === 'question' ? 'Search the questions' : 'Search the decisions';
-        $('btnDqAdd').textContent = kind === 'question' ? '+ Question' : '+ Decision';
-        $('pane-log').innerHTML =
-            '<div id="dqList" data-testid="dq-list"><div class="sl-empty">Loading&hellip;</div></div>' +
-            '<div class="sl-more" id="dqMore" hidden><button type="button" class="sl-btn" id="btnDqMore" data-testid="dq-more-btn">Load more</button></div>';
-        $('btnDqMore').addEventListener('click', function () { if (!mList[mKind].loading) loadPage(mKind); });
-        $('dqList').addEventListener('click', onListClick);
+        var e = EL[kind], f = readFilter(kind);
+        SL.fillSelect($(e.status), FILTERS[kind], f.status);
+        $(e.search).value = f.search || '';
+        if (kind === 'question') { $(e.search).placeholder = 'Search the questions'; $(e.add).textContent = '+ Question'; }
+        $(e.pane).innerHTML =
+            '<div id="' + e.list + '" data-testid="dq-list"><div class="sl-empty">Loading&hellip;</div></div>' +
+            '<div class="sl-more" id="' + e.more + '" hidden><button type="button" class="sl-btn" id="' + e.moreBtn + '" data-testid="dq-more-btn">Load more</button></div>';
+        $(e.moreBtn).addEventListener('click', function () { if (!mList[kind].loading) loadPage(kind); });
+        $(e.list).addEventListener('click', onListClick);
         if (!mSynced[kind + Page.id]) { mSynced[kind + Page.id] = true; try { await folds(kind).sync(); } catch (e) { /* the device copy stands */ } }
         await loadFirst(kind);
     }
@@ -91,13 +104,13 @@
     async function loadPage(kind) {
         var l = mList[kind], ask = ++l.ask;
         l.loading = true;
-        var status = $('fDqStatus') ? $('fDqStatus').value : '', q = $('fDqSearch') ? $('fDqSearch').value.trim() : '';
+        var e = EL[kind], status = $(e.status) ? $(e.status).value : '', q = $(e.search) ? $(e.search).value.trim() : '';
         var r = await SL.get('/api/solutions/' + Page.id + '/' + kind + 's?offset=' + l.offset + '&pageSize=' + PAGE_SIZE +
             (status ? '&status=' + encodeURIComponent(status) : '') + (q ? '&search=' + encodeURIComponent(q) : ''));
         if (ask !== l.ask) return;
         l.loading = false;
         if (!r || !r.ok || !r.data) {
-            if ($('dqList')) $('dqList').innerHTML = '<div class="sl-empty">' + esc(SL.failText(r, 'Could not load the ' + NOUN[kind][1] + '.')) + '</div>';
+            if ($(e.list)) $(e.list).innerHTML = '<div class="sl-empty">' + esc(SL.failText(r, 'Could not load the ' + NOUN[kind][1] + '.')) + '</div>';
             return;
         }
         var page = r.data[kind + 's'] || [];
@@ -109,12 +122,12 @@
     }
 
     function draw(kind) {
-        var list = $('dqList');
+        var list = $(EL[kind].list);
         if (!list) return;
         var l = mList[kind], total = l.counts.total || 0, all = l.counts.all || 0;
         list.innerHTML = l.rows.length ? l.rows.map(function (rec) { return card(kind, rec); }).join('')
             : '<div class="sl-empty">' + (all ? 'Nothing here matches.' : (kind === 'question' ? 'No questions yet. + Question asks one.' : 'No decisions yet. + Decision records one.')) + '</div>';
-        $('dqMore').hidden = !l.more;
+        $(EL[kind].more).hidden = !l.more;
         SL.status(total + ' ' + NOUN[kind][total === 1 ? 0 : 1] + (all !== total ? ' shown (' + all + ' in all)' : ''));
     }
 
@@ -124,10 +137,12 @@
         var head = '<div class="sl-topic-head">' +
             '<button type="button" class="sl-topic-name" data-act="fold" aria-expanded="' + (open ? 'true' : 'false') + '" data-testid="dq-card-toggle">' +
                 '<span class="chev' + (open ? '' : ' folded') + '">&#9660;</span>' + statusChip(kind, rec.statusCode) +
+                (kind === 'decision' && rec.number ? '<span class="sl-dq-num" data-testid="dq-card-number">' + num(rec) + '</span>' : '') +
                 '<span class="sl-dq-title" data-testid="dq-card-title">' + esc(SL.plain(title || '', 200)) + '</span></button>' +
             '<span class="tools">' +
                 '<button type="button" class="sl-iconbtn" data-act="view" title="View" aria-label="View" data-testid="dq-view-btn">&#128065;</button>' +
-                '<button type="button" class="sl-iconbtn" data-act="edit" title="Edit" aria-label="Edit" data-testid="dq-edit-btn">&#9998;</button>' +
+                (kind === 'decision' && rec.statusCode !== 'proposed' ? '' :      // Story 7054: a locked decision is amended, not edited
+                '<button type="button" class="sl-iconbtn" data-act="edit" title="Edit" aria-label="Edit" data-testid="dq-edit-btn">&#9998;</button>') +
                 '<button type="button" class="sl-iconbtn" data-act="delete" title="Delete" aria-label="Delete" data-testid="dq-delete-btn">&#10005;</button>' +
             '</span></div>';
         var body = '';
@@ -137,7 +152,8 @@
                 (text ? '<div class="sl-md" data-testid="dq-card-text">' + SL.md(text, rec.truncated && kind === 'question') + '</div>' : '') +
                 '<div class="sl-muted" data-testid="dq-card-meta">' + esc(metaLine(kind, rec)) + '</div></div>';
         }
-        var cls = (rec.statusCode === 'answered' || rec.statusCode === 'accepted') ? ' sl-dq-done' : (rec.statusCode === 'dropped' || rec.statusCode === 'superseded' ? ' sl-dq-quiet' : '');
+        var cls = (rec.statusCode === 'answered' || rec.statusCode === 'accepted') ? ' sl-dq-done'
+            : (rec.statusCode === 'dropped' || rec.statusCode === 'superseded' || rec.statusCode === 'rejected' || rec.statusCode === 'deprecated' ? ' sl-dq-quiet' : '');
         return '<div class="sl-topic sl-dq' + cls + (open ? '' : ' folded') + '" data-dq="' + rec.id + '" data-testid="dq-card">' + head + body + '</div>';
     }
 
@@ -152,7 +168,7 @@
             if (rec.decidedDate) bits.push('Decided ' + SL.date(rec.decidedDate) + (rec.decidedByName ? ' by ' + rec.decidedByName : ''));
             else bits.push('Proposed' + (rec.decidedByName ? ' by ' + rec.decidedByName : '') + ' ' + SL.date(rec.createdDate));
             if (rec.answeredCount) bits.push('answered ' + rec.answeredCount + (rec.answeredCount === 1 ? ' question' : ' questions'));
-            if (rec.supersededByTitle) bits.push('Replaced by: ' + SL.plain(rec.supersededByTitle, 80));
+            if (rec.supersededByTitle) bits.push('Replaced by ' + (rec.supersededByNumber ? 'D-' + rec.supersededByNumber + ': ' : ': ') + SL.plain(rec.supersededByTitle, 80));
         }
         if (rec.logSequenceNumber) bits.push('Log #' + rec.logSequenceNumber);
         if (rec.linkCount) bits.push(rec.linkCount + (rec.linkCount === 1 ? ' link' : ' links'));
@@ -173,7 +189,7 @@
     }
 
     function refreshList() {
-        if (Page.active === 'log' && $('dqList')) loadFirst(mKind);
+        if (Page.active === EL[mKind].tab && $(EL[mKind].list)) loadFirst(mKind);
         if (Page.tabs.log && Page.tabs.log.paintBadge) Page.tabs.log.paintBadge();
     }
 
@@ -197,7 +213,7 @@
 
     function showView(kind, rec) {
         mView = { kind: kind, rec: rec };
-        $('dqViewTitle').textContent = kind === 'question' ? rec.text : rec.title;
+        $('dqViewTitle').textContent = kind === 'question' ? rec.text : (rec.number ? num(rec) + '  ' : '') + rec.title;
         $('dqViewMeta').innerHTML = statusChip(kind, rec.statusCode) + ' ' + esc(metaLine(kind, rec));
         var body = '';
         if (kind === 'question') {
@@ -206,15 +222,26 @@
                 rec.answeredByDecisionId + '" data-testid="dq-view-answered-by"><span class="sl-kind decision">Decision</span><span class="sl-link-title">' +
                 esc(SL.plain(rec.answeredByTitle || '', 160)) + '</span></button>';
         } else {
-            body = section('Context', rec.context, 'dq-view-context') + section('Options weighed', rec.options, 'dq-view-options') +
-                section('Outcome', rec.outcome, 'dq-view-outcome');
+            // Story 7054: laid out as an Architecture Decision Record.
+            body = section('Context and problem', rec.context, 'dq-view-context') + section('Options considered', rec.options, 'dq-view-options') +
+                section('Decision', rec.outcome, 'dq-view-outcome') + section('Consequences', rec.consequences, 'dq-view-consequences');
             if (!body) body = '<p class="sl-sepia-empty">Only the title is written.</p>';
-            if (rec.supersedesId) body += '<h3 class="sl-sepia-h">Replaces</h3>' + goButton('decision', rec.supersedesId, rec.supersedesTitle, 'dq-view-replaces');
-            if (rec.supersededById) body += '<h3 class="sl-sepia-h">Replaced by</h3>' + goButton('decision', rec.supersededById, rec.supersededByTitle, 'dq-view-replaced-by');
+            body += section('Amendments', rec.amendments, 'dq-view-amendments');
+            if (rec.supersedesId) body += '<h3 class="sl-sepia-h">Replaces</h3>' + goButton('decision', rec.supersedesId, numbered(rec.supersedesNumber, rec.supersedesTitle), 'dq-view-replaces');
+            if (rec.supersededById) body += '<h3 class="sl-sepia-h">Replaced by</h3>' + goButton('decision', rec.supersededById, numbered(rec.supersededByNumber, rec.supersededByTitle), 'dq-view-replaced-by');
         }
         $('dqViewBody').innerHTML = body;
         $('dqViewOpen').innerHTML = '';
-        $('dqViewSupersede').hidden = kind !== 'decision' || rec.statusCode === 'superseded';
+        var dec = kind === 'decision', st = rec.statusCode;
+        // Story 7054: what each status may do next. A proposal is edited, accepted or rejected; an accepted decision
+        // is deprecated, replaced or amended; every status but proposed can be amended and printed.
+        $('dqViewSupersede').hidden = !dec || !(st === 'proposed' || st === 'accepted');
+        $('dqViewAccept').hidden = !dec || st !== 'proposed';
+        $('dqViewReject').hidden = !dec || st !== 'proposed';
+        $('dqViewDeprecate').hidden = !dec || st !== 'accepted';
+        $('dqViewAmend').hidden = !dec || st === 'proposed';
+        $('dqViewPrint').hidden = !dec;
+        $('dqViewEdit').hidden = dec && st !== 'proposed';
         $('dqViewAnswer').hidden = kind !== 'question' || rec.statusCode !== 'open';
         $('dqViewDrop').hidden = kind !== 'question';
         $('dqViewDrop').textContent = rec.statusCode === 'open' ? 'Drop' : 'Reopen';
@@ -231,6 +258,105 @@
     }
 
     function closeView() { SL.close('dqViewOverlay'); mView = null; }
+
+    function numbered(n, title) { return (n ? 'D-' + n + ': ' : '') + (title || ''); }
+
+    // ---- Story 7054: status moves, amendments, print ----------------------------------------------
+
+    var MOVES = {
+        accepted:   ['Accept', 'Once accepted, its words are kept as written: a correction becomes an amendment, a changed mind a newer decision.'],
+        rejected:   ['Reject', 'It stays on record as rejected, so the same question is not argued again.'],
+        deprecated: ['Deprecate', 'It stays on record. It no longer applies, and nothing replaces it.']
+    };
+
+    async function moveStatus(to) {
+        if (!mView || mView.kind !== 'decision') return;
+        var rec = mView.rec, m = MOVES[to];
+        var ok = await window.Picasso.yesNo(m[1], { title: m[0] + ' Decision ' + num(rec) + ': ' + SL.plain(rec.title, 70) + '?' });
+        if (!ok) return;
+        var r = await SL.put('/api/solutions/decisions/' + rec.id, { statusCode: to });
+        if (!r || !r.ok || !r.data) { window.Picasso.error(SL.failText(r, 'The decision could not be changed.')); return; }
+        showView('decision', r.data);
+        refreshList();
+        await Page.reload();
+    }
+
+    function openAmend() {
+        if (!mView || mView.kind !== 'decision') return;
+        SL.warn('amendWarn', '');
+        $('amendTitleBar').textContent = 'Amend ' + num(mView.rec) + ': ' + SL.plain(mView.rec.title, 60);
+        $('amendText').value = '';
+        SL.open('amendOverlay');
+        if (window.Picasso.autosizeTextarea) window.Picasso.autosizeTextarea($('amendText'));
+        $('amendText').focus();
+    }
+
+    async function saveAmend() {
+        if (!mView) return;
+        var text = $('amendText').value.trim();
+        if (!text) { SL.warn('amendWarn', 'Write the amendment: what is corrected or added.'); $('amendText').focus(); return; }
+        var r = await SL.post('/api/solutions/decisions/' + mView.rec.id + '/amend', { text: text });
+        if (!r || !r.ok || !r.data) { SL.warn('amendWarn', SL.failText(r, 'The amendment could not be saved.')); return; }
+        SL.close('amendOverlay');
+        showView('decision', r.data);
+        refreshList();
+        await Page.reload();
+    }
+
+    /** Typing in the amendment is never thrown away by Escape or Cancel without asking. */
+    async function cancelAmend() {
+        if ($('amendText').value.trim() && !(await window.Picasso.yesNo('Throw away the amendment you typed?', { title: 'Discard the amendment?' }))) return;
+        SL.close('amendOverlay');
+    }
+
+    function mdBlock(title, text) { return text ? '<h3>' + esc(title) + '</h3><div class="md">' + SL.md(text) + '</div>' : ''; }
+
+    function recordHtml(rec) {
+        var st = (STATUS.decision[rec.statusCode] || [rec.statusCode])[0];
+        var meta = [st];
+        if (rec.decidedDate) meta.push('Decided ' + SL.date(rec.decidedDate) + (rec.decidedByName ? ' by ' + rec.decidedByName : ''));
+        else meta.push('Proposed ' + SL.date(rec.createdDate) + (rec.decidedByName ? ' by ' + rec.decidedByName : ''));
+        if (rec.supersedesId) meta.push('Replaces ' + numbered(rec.supersedesNumber, rec.supersedesTitle));
+        if (rec.supersededById) meta.push('Replaced by ' + numbered(rec.supersededByNumber, rec.supersededByTitle));
+        return '<h1>' + esc((rec.number ? num(rec) + '  ' : '') + rec.title) + '</h1><p class="sub">' + esc(meta.join(' | ')) + '</p>' +
+            mdBlock('Context and problem', rec.context) + mdBlock('Options considered', rec.options) + mdBlock('Decision', rec.outcome) +
+            mdBlock('Consequences', rec.consequences) + mdBlock('Amendments', rec.amendments);
+    }
+
+    /** Print in the View: this one decision record, through the Print Menu. */
+    function printRecord() {
+        if (!mView || mView.kind !== 'decision') return;
+        var rec = mView.rec;
+        $('printArea').innerHTML = '<div class="sub">' + esc(Page.solution ? Page.solution.name : '') + '</div>' + recordHtml(rec);
+        window.Picasso.printThisPage({ selector: '#printArea', title: (Page.solution ? Page.solution.name + ' - ' : '') + (num(rec) || 'Decision'),
+            extraCss: window.SolutionReport ? window.SolutionReport.CSS : '' });
+    }
+
+    /** Print on the Decisions tab: the Decision Log -- every decision the filter and search show, as a table. */
+    async function printLog() {
+        var e = EL.decision, status = $(e.status).value, q = $(e.search).value.trim(), rows = [], offset = 0, total = 1;
+        SL.status('Building the decision log');
+        while (rows.length < total && offset < 5000) {
+            var r = await SL.get('/api/solutions/' + Page.id + '/decisions?offset=' + offset + '&pageSize=500' +
+                (status ? '&status=' + encodeURIComponent(status) : '') + (q ? '&search=' + encodeURIComponent(q) : ''));
+            if (!r || !r.ok || !r.data) break;
+            var page = r.data.decisions || [];
+            rows = rows.concat(page); total = r.data.total || 0; offset += page.length;
+            if (!page.length) break;
+        }
+        var shown = (FILTERS.decision.filter(function (x) { return x.value === status; })[0] || { label: 'Every decision' }).label;
+        $('printArea').innerHTML = '<h1>Decision Log</h1><p class="sub">' + esc((Page.solution ? Page.solution.name + ' | ' : '') + shown +
+            (q ? ' | search "' + q + '"' : '') + ' | ' + rows.length + (rows.length === 1 ? ' decision' : ' decisions') + ' | printed ' + SL.date(new Date().toISOString())) + '</p>' +
+            (rows.length ? '<table><thead><tr><th>No.</th><th>Decision</th><th>Status</th><th>Decided</th><th>By</th><th>Replaced by</th></tr></thead><tbody>' +
+                rows.map(function (d) {
+                    return '<tr><td class="nw">' + esc(num(d)) + '</td><td>' + esc(d.title) + '</td><td class="nw">' + esc((STATUS.decision[d.statusCode] || [d.statusCode])[0]) +
+                        '</td><td class="nw">' + esc(d.decidedDate ? SL.date(d.decidedDate) : '') + '</td><td>' + esc(d.decidedByName || '') +
+                        '</td><td>' + esc(d.supersededById ? numbered(d.supersededByNumber, d.supersededByTitle) : '') + '</td></tr>';
+                }).join('') + '</tbody></table>' : '<p>No decisions match.</p>');
+        window.Picasso.printThisPage({ selector: '#printArea', title: (Page.solution ? Page.solution.name + ' - ' : '') + 'Decision Log',
+            extraCss: window.SolutionReport ? window.SolutionReport.CSS : '' });
+        SL.status('Decision log ready');
+    }
 
     // "Still open": what an accepted decision could close, each with a tick, and Close them.
     async function drawOpenLinks(rec) {
@@ -295,23 +421,25 @@
             $('qText').focus();
         } else {
             SL.warn('decisionWarn', '');
-            $('decisionTitleBar').textContent = id ? 'Edit decision' : (opts.supersedes ? 'Replace a decision' : 'New decision');
+            $('decisionTitleBar').textContent = id ? 'Edit decision ' + num(rec) : (opts.supersedes ? 'Replace decision ' + num(opts.supersedes) : 'New decision');
             $('decTitle').value = rec ? rec.title : (pre.title || '');
             $('decContext').value = rec ? (rec.context || '') : (pre.context || '');
             $('decOptions').value = rec ? (rec.options || '') : (pre.options || '');
             $('decOutcome').value = rec ? (rec.outcome || '') : (pre.outcome || '');
-            var statuses = [{ value: 'accepted', label: 'Accepted: it is decided' }, { value: 'proposed', label: 'Proposed: still to be agreed' }];
+            $('decConsequences').value = rec ? (rec.consequences || '') : (pre.consequences || '');
+            var statuses = [{ value: 'accepted', label: 'Accepted: it is decided' }, { value: 'proposed', label: 'Proposed: still to be agreed' },
+                            { value: 'rejected', label: 'Rejected: decided against, kept so it is not argued again' }];
             SL.fillSelect($('decStatus'), statuses, rec ? (rec.statusCode === 'superseded' ? 'accepted' : rec.statusCode) : 'accepted');
             $('decStatusFld').hidden = !!opts.supersedes || (rec && rec.statusCode === 'superseded');
             $('decisionContext').textContent = contextLine(opts);
             SL.open('decisionOverlay');
-            ['decContext', 'decOptions', 'decOutcome'].forEach(function (f) { if (window.Picasso.autosizeTextarea) window.Picasso.autosizeTextarea($(f)); });
+            ['decContext', 'decOptions', 'decOutcome', 'decConsequences'].forEach(function (f) { if (window.Picasso.autosizeTextarea) window.Picasso.autosizeTextarea($(f)); });
             $('decTitle').focus();
         }
     }
 
     function contextLine(opts) {
-        if (opts.supersedes) return 'Replaces: ' + SL.plain(opts.supersedes.title, 140) + '. The old one is kept, marked replaced.';
+        if (opts.supersedes) return 'Replaces ' + numbered(opts.supersedes.number, SL.plain(opts.supersedes.title, 140)) + '. The old one is kept, marked replaced.';
         if (opts.linkTo && opts.linkTo.length && opts.linkTitle) return 'Linked to: ' + SL.plain(opts.linkTitle, 140);
         return '';
     }
@@ -331,7 +459,8 @@
     async function saveDecision() {
         var title = $('decTitle').value.trim();
         if (!title) { SL.warn('decisionWarn', 'Say what was decided, in a line.'); $('decTitle').focus(); return; }
-        var body = { title: title, context: $('decContext').value, options: $('decOptions').value, outcome: $('decOutcome').value };
+        var body = { title: title, context: $('decContext').value, options: $('decOptions').value, outcome: $('decOutcome').value,
+                     consequences: $('decConsequences').value };
         var r;
         if (mEdit.id) { body.statusCode = $('decStatus').value; r = await SL.put('/api/solutions/decisions/' + mEdit.id, body); }
         else if (mEdit.supersedes) { body.links = mEdit.linkTo; r = await SL.post('/api/solutions/decisions/' + mEdit.supersedes.id + '/supersede', body); }
@@ -391,10 +520,22 @@
     // ---- wiring ---------------------------------------------------------------------------------
 
     function init() {
-        $('fDqStatus').addEventListener('change', function () { saveFilter(mKind); loadFirst(mKind); });
-        $('fDqSearch').addEventListener('input', function () { clearTimeout(mTimer); mTimer = setTimeout(function () { saveFilter(mKind); loadFirst(mKind); }, TYPING_PAUSE_MS); });
-        $('fDqSearch').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(mTimer); saveFilter(mKind); loadFirst(mKind); } });
-        $('btnDqAdd').addEventListener('click', function () { openEditor(mKind, 0); });
+        $('fDqStatus').addEventListener('change', function () { saveFilter('question'); loadFirst('question'); });
+        $('fDqSearch').addEventListener('input', function () { clearTimeout(mTimer); mTimer = setTimeout(function () { saveFilter('question'); loadFirst('question'); }, TYPING_PAUSE_MS); });
+        $('fDqSearch').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(mTimer); saveFilter('question'); loadFirst('question'); } });
+        $('btnDqAdd').addEventListener('click', function () { openEditor('question', 0); });
+        // Story 7054: the Decisions tab's own tool row.
+        $('fDecStatus').addEventListener('change', function () { saveFilter('decision'); loadFirst('decision'); });
+        $('fDecSearch').addEventListener('input', function () { clearTimeout(mTimer); mTimer = setTimeout(function () { saveFilter('decision'); loadFirst('decision'); }, TYPING_PAUSE_MS); });
+        $('fDecSearch').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(mTimer); saveFilter('decision'); loadFirst('decision'); } });
+        $('btnDecAdd').addEventListener('click', function () { openEditor('decision', 0); });
+        $('dqViewAccept').addEventListener('click', function () { SL.guard($('dqViewAccept'), function () { return moveStatus('accepted'); }); });
+        $('dqViewReject').addEventListener('click', function () { SL.guard($('dqViewReject'), function () { return moveStatus('rejected'); }); });
+        $('dqViewDeprecate').addEventListener('click', function () { SL.guard($('dqViewDeprecate'), function () { return moveStatus('deprecated'); }); });
+        $('dqViewAmend').addEventListener('click', openAmend);
+        $('dqViewPrint').addEventListener('click', printRecord);
+        $('amendCancel').addEventListener('click', cancelAmend);
+        $('amendSave').addEventListener('click', function () { SL.guard($('amendSave'), saveAmend); });
 
         $('questionCancel').addEventListener('click', function () { SL.close('questionOverlay'); });
         $('questionSave').addEventListener('click', function () { SL.guard($('questionSave'), saveQuestion); });
@@ -408,7 +549,7 @@
         $('dqViewSupersede').addEventListener('click', function () {
             if (!mView || mView.kind !== 'decision') return;
             var old = mView.rec; closeView();
-            openEditor('decision', 0, { supersedes: old, prefill: { context: old.context || '', options: old.options || '' } });
+            openEditor('decision', 0, { supersedes: old, prefill: { context: old.context || '', options: old.options || '', consequences: old.consequences || '' } });
         });
         $('dqViewAnswer').addEventListener('click', function () {
             if (!mView || mView.kind !== 'question') return;
@@ -422,6 +563,7 @@
         document.addEventListener('keydown', function (e) {
             if (e.key !== 'Escape') return;
             if ($('linkOverlay').classList.contains('open')) return;           // the picker closes first
+            if ($('amendOverlay').classList.contains('open')) { cancelAmend(); return; }
             if ($('questionOverlay').classList.contains('open')) SL.close('questionOverlay');
             else if ($('decisionOverlay').classList.contains('open')) SL.close('decisionOverlay');
             else if ($('dqViewOverlay').classList.contains('open')) closeView();
@@ -430,6 +572,9 @@
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
     else init();
+
+    // Story 7054: the Decisions tab.
+    Page.registerTab('decisions', { show: function () { return show('decision'); }, print: printLog });
 
     window.SolutionDecisions = {
         show: show,

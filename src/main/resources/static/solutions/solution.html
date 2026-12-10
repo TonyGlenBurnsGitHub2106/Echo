@@ -24,7 +24,7 @@
     <link rel="stylesheet" href="/contacts/entity-web.css?v=2">
     <link rel="stylesheet" href="/contacts/entity-phones.css?v=1">
     <link rel="stylesheet" href="/contacts/entity-logins.css?v=1">
-    <link rel="stylesheet" href="solutions.css?v=60">
+    <link rel="stylesheet" href="solutions.css?v=61">
     <script src="/picasso-voice.js?v=14" defer></script>
     <!-- Story 6946: Page Themes, worn from the icon band's palette (after this page's stylesheets). -->
     <script src="/theme-concepts/theme-concepts-data.js?v=1"></script>
@@ -48,6 +48,8 @@
         <button type="button" class="sl-tab"        data-tab="status"        data-testid="solution-tab-status">Status</button>
         <button type="button" class="sl-tab"        data-tab="items"         data-testid="solution-tab-items">Items <span class="badge" id="badgeItems"></span></button>
         <button type="button" class="sl-tab"        data-tab="log"           data-testid="solution-tab-log">Log</button>
+        <!-- Story 7054: decision records in the ADR style get a tab of their own (they were a view of the Log tab) -->
+        <button type="button" class="sl-tab"        data-tab="decisions"     data-testid="solution-tab-decisions">Decisions</button>
         <button type="button" class="sl-tab"        data-tab="notes"         data-testid="solution-tab-notes">Notes</button>
         <button type="button" class="sl-tab"        data-tab="topics"        data-testid="solution-tab-topics">Topics</button>
         <button type="button" class="sl-tab"        data-tab="terms"         data-testid="solution-tab-terms">Terms</button>
@@ -123,12 +125,11 @@
     </div>
 
     <div class="sl-toolbar" id="toolbar-log" hidden data-testid="solution-toolbar-log">
-        <!-- Story 5695 (Echo): the Log tab holds three views -- the journal, the open questions and the decision
-             register (solution-decisions.js) -- so neither needs a tab of its own. -->
+        <!-- Story 5695 (Echo): the Log tab holds the journal and the open questions (solution-decisions.js). Story 7054:
+             the decision register moved to its own Decisions tab. -->
         <div class="sl-seg" role="tablist" aria-label="What the Log tab shows" data-testid="log-views">
             <button type="button" role="tab" data-log-view="journal" aria-selected="true" data-testid="log-view-journal">Journal</button>
             <button type="button" role="tab" data-log-view="questions" aria-selected="false" data-testid="log-view-questions">Questions <span class="badge" id="badgeQuestions" title="Open questions" data-testid="log-questions-badge"></span></button>
-            <button type="button" role="tab" data-log-view="decisions" aria-selected="false" data-testid="log-view-decisions">Decisions</button>
         </div>
         <div class="sl-contents" id="logDqTools" hidden data-testid="dq-tools">
             <div class="fld"><label for="fDqStatus">Show</label><select id="fDqStatus" data-testid="dq-filter-status"></select></div>
@@ -149,6 +150,16 @@
         <div class="grow"><label for="fLogSearch">Search</label><input type="search" id="fLogSearch" data-testid="log-filter-search" placeholder="Search the log" autocomplete="off"></div>
         <button type="button" class="sl-btn" id="btnLogExpand" data-testid="log-expand-all">Expand all</button>
         <button type="button" class="sl-btn" id="btnLogCollapse" data-testid="log-collapse-all">Collapse all</button>
+        </div>
+    </div>
+
+    <!-- Story 7054 (Echo, Story 5653): the Decisions tab -- the decision log, numbered D-n, in the ADR style -->
+    <div class="sl-toolbar" id="toolbar-decisions" hidden data-testid="solution-toolbar-decisions">
+        <div class="sl-contents" data-testid="dec-tools">
+            <div class="fld"><label for="fDecStatus">Show</label><select id="fDecStatus" data-testid="dec-filter-status"></select></div>
+            <div class="grow"><label for="fDecSearch">Search</label><input type="search" id="fDecSearch" data-testid="dec-filter-search" placeholder="Search the decisions, or D-7" autocomplete="off"></div>
+            <span class="spacer"></span>
+            <button type="button" class="sl-btn primary" id="btnDecAdd" data-testid="dec-add-btn">+ Decision</button>
         </div>
     </div>
 
@@ -344,6 +355,7 @@
             <div id="pane-status"        hidden data-testid="solution-pane-status"></div>
             <div id="pane-items"         hidden data-testid="solution-pane-items"></div>
             <div id="pane-log"           hidden data-testid="solution-pane-log"></div>
+            <div id="pane-decisions"     hidden data-testid="solution-pane-decisions"></div>
             <div id="pane-notes"         hidden data-testid="solution-pane-notes"></div>
             <div id="pane-topics"        hidden data-testid="solution-pane-topics"></div>
             <div id="pane-terms"         hidden data-testid="solution-pane-terms"></div>
@@ -819,11 +831,13 @@
         <h2 id="decisionTitleBar">New decision</h2>
         <div class="sl-muted" id="decisionContext" data-testid="decision-context" style="margin:-8px 0 8px"></div>
         <div class="warn" id="decisionWarn" data-testid="decision-warn"></div>
-        <div class="fld"><label for="decTitle">Decided</label><input type="text" id="decTitle" data-testid="decision-title" placeholder="What was decided, in a line, e.g. Read files in as UTF-8" autocomplete="off" maxlength="400"></div>
-        <div class="fld" id="decStatusFld"><label for="decStatus">Status</label><select id="decStatus" data-testid="decision-status"></select></div>
-        <div class="fld"><label for="decContext">Context</label><textarea id="decContext" data-testid="decision-context-text" placeholder="Why it came up (optional)"></textarea></div>
-        <div class="fld"><label for="decOptions">Options weighed</label><textarea id="decOptions" data-testid="decision-options" placeholder="What else was considered, and why not (optional)"></textarea></div>
-        <div class="fld"><label for="decOutcome">Outcome</label><textarea id="decOutcome" data-testid="decision-outcome" placeholder="The decision in full: what changes, from when (optional)"></textarea></div>
+        <div class="fld"><label for="decTitle">Title</label><input type="text" id="decTitle" data-testid="decision-title" placeholder="What was decided, in a line, e.g. Read files in as UTF-8" autocomplete="off" maxlength="400"></div>
+        <div class="fld" id="decStatusFld"><label for="decStatus">Status</label><select id="decStatus" data-testid="decision-status"></select>
+            <div class="sl-muted" data-testid="decision-lock-note">Once it is accepted or rejected, its words are kept as written: a correction becomes an amendment.</div></div>
+        <div class="fld"><label for="decContext">Context and problem</label><textarea id="decContext" data-testid="decision-context-text" placeholder="Why it came up: the facts and forces at play (optional)"></textarea></div>
+        <div class="fld"><label for="decOptions">Options considered</label><textarea id="decOptions" data-testid="decision-options" placeholder="What else was considered, and why not (optional)"></textarea></div>
+        <div class="fld"><label for="decOutcome">Decision</label><textarea id="decOutcome" data-testid="decision-outcome" placeholder="We will ... : the decision in full, what changes, from when (optional)"></textarea></div>
+        <div class="fld"><label for="decConsequences">Consequences</label><textarea id="decConsequences" data-testid="decision-consequences" placeholder="What gets easier, what gets harder, and the follow-up work it creates (optional)"></textarea></div>
         <div class="foot">
             <button type="button" class="sl-btn" id="decisionCancel" data-testid="decision-cancel">Cancel</button>
             <button type="button" class="sl-btn primary" id="decisionSave" data-testid="decision-save">Save</button>
@@ -845,9 +859,28 @@
             <button type="button" class="sl-btn danger" id="dqViewDelete" data-testid="dq-view-delete">Delete</button>
             <button type="button" class="sl-btn" id="dqViewDrop" hidden data-testid="dq-view-drop">Drop</button>
             <button type="button" class="sl-btn" id="dqViewSupersede" hidden data-testid="dq-view-supersede">Replace</button>
+            <button type="button" class="sl-btn" id="dqViewDeprecate" hidden data-testid="dq-view-deprecate">Deprecate</button>
+            <button type="button" class="sl-btn" id="dqViewReject" hidden data-testid="dq-view-reject">Reject</button>
+            <button type="button" class="sl-btn" id="dqViewAccept" hidden data-testid="dq-view-accept">Accept</button>
+            <button type="button" class="sl-btn" id="dqViewAmend" hidden data-testid="dq-view-amend">Amend</button>
+            <button type="button" class="sl-btn" id="dqViewPrint" hidden data-testid="dq-view-print">Print</button>
             <button type="button" class="sl-btn" id="dqViewAnswer" hidden data-testid="dq-view-answer">Answer</button>
             <button type="button" class="sl-btn" id="dqViewEdit" data-testid="dq-view-edit">Edit</button>
             <button type="button" class="sl-btn primary" id="dqViewClose" data-testid="dq-view-close">Close</button>
+        </div>
+    </div>
+</div>
+
+<!-- Story 7054: an amendment to a decision whose words are locked -->
+<div class="sl-overlay" id="amendOverlay" data-testid="amend-overlay">
+    <div class="sl-modal" style="width:min(640px,100%)">
+        <h2 id="amendTitleBar">Amend</h2>
+        <div class="sl-muted" data-testid="amend-help" style="margin:-8px 0 8px">Added below the decision with today's date and your name. The decision itself is not changed.</div>
+        <div class="warn" id="amendWarn" data-testid="amend-warn"></div>
+        <div class="fld"><label for="amendText">Amendment</label><textarea id="amendText" data-testid="amend-text" placeholder="The correction or the late fact, e.g. The vendor is Availity, not Change Healthcare."></textarea></div>
+        <div class="foot">
+            <button type="button" class="sl-btn" id="amendCancel" data-testid="amend-cancel">Cancel</button>
+            <button type="button" class="sl-btn primary" id="amendSave" data-testid="amend-save">Save</button>
         </div>
     </div>
 </div>
@@ -1191,15 +1224,15 @@
 <script src="/picasso-tags.js?v=5"></script>
 <script src="solutions-common.js?v=13"></script>
 <script src="/daily-work/daily-work-format.js?v=3"></script>
-<script src="solution.js?v=41"></script>
-<script src="solution-overview.js?v=5"></script>
+<script src="solution.js?v=42"></script>
+<script src="solution-overview.js?v=6"></script>
 <script src="solution-items.js?v=35"></script>
-<script src="solution-log.js?v=12"></script>
+<script src="solution-log.js?v=13"></script>
 <script src="solution-notes.js?v=23"></script>
 <script src="solution-terms.js?v=2"></script>
 <script src="solution-links.js?v=5"></script>
 <script src="solution-topics.js?v=3"></script>
-<script src="solution-decisions.js?v=2"></script>
+<script src="solution-decisions.js?v=3"></script>
 <script src="solution-lens.js?v=1"></script>
 <script src="solution-activity.js?v=1"></script>
 <script src="solution-changes.js?v=1"></script>

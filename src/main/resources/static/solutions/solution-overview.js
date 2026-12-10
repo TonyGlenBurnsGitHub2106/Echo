@@ -29,7 +29,7 @@
         { key: 'log',           title: 'Log',              tab: 'log' },
         // Story 5695 (Echo): the Log tab's Questions and Decisions views, each as a band of its own.
         { key: 'questions',     title: 'Open questions',   tab: 'log', view: 'questions' },
-        { key: 'decisions',     title: 'Decisions',        tab: 'log', view: 'decisions' },
+        { key: 'decisions',     title: 'Decisions',        tab: 'decisions' },   // Story 7054: its own tab
         { key: 'notes',         title: 'Notes',            tab: 'notes' },
         { key: 'topics',        title: 'Topics',           tab: 'topics' },
         { key: 'files',         title: 'Files',            tab: 'files' },

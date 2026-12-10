@@ -135,7 +135,7 @@
         Array.prototype.forEach.call(document.querySelectorAll('.sl-tab'), function (t) {
             t.classList.toggle('active', t.getAttribute('data-tab') === name);
         });
-        ['overview', 'status', 'items', 'log', 'notes', 'topics', 'terms', 'tests', 'qa', 'config', 'grid', 'files', 'conversations', 'web', 'search'].forEach(function (n) {
+        ['overview', 'status', 'items', 'log', 'decisions', 'notes', 'topics', 'terms', 'tests', 'qa', 'config', 'grid', 'files', 'conversations', 'web', 'search'].forEach(function (n) {
             $('pane-' + n).hidden = n !== name;
             // The Web tab (the shared record Web tab) carries its own tool row, so it has no toolbar here.
             if ($('toolbar-' + n)) $('toolbar-' + n).hidden = n !== name;
@@ -643,7 +643,7 @@
             if (Page.active === 'items') { Page.printReport(+$('fItemProject').value || 0); return; }
             // The Testing tab prints its checklist as a clean table (ticks are buttons, which the page print strips).
             if (Page.tabs[Page.active] && Page.tabs[Page.active].print) { Page.tabs[Page.active].print(); return; }
-            var names = { overview: 'Overview', status: 'Status', items: 'Items', log: 'Log', notes: 'Notes', topics: 'Topics', terms: 'Terms', tests: 'Testing', qa: 'QA', config: 'Configuration', grid: 'Configuration II', files: 'Files', conversations: 'Conversations', web: 'Web', search: 'Search' };
+            var names = { overview: 'Overview', status: 'Status', items: 'Items', log: 'Log', decisions: 'Decisions', notes: 'Notes', topics: 'Topics', terms: 'Terms', tests: 'Testing', qa: 'QA', config: 'Configuration', grid: 'Configuration II', files: 'Files', conversations: 'Conversations', web: 'Web', search: 'Search' };
             window.Picasso.printThisPage({
                 selector: '#pane-' + Page.active,
                 title: (Page.solution ? Page.solution.name : 'Solution') + ' - ' + names[Page.active],
@@ -732,7 +732,7 @@
         else if (link.term) { Page.go('terms'); Page.tabs.terms.openTerm(link.term); }
         else if (link.topic) { Page.go('topics'); Page.tabs.topics.openTopic(link.topic); }
         else if (link.question) { Page.tabs.log.openView('questions'); Page.go('log'); window.SolutionDecisions.openQuestion(link.question); }
-        else if (link.decision) { Page.tabs.log.openView('decisions'); Page.go('log'); window.SolutionDecisions.openDecision(link.decision); }
+        else if (link.decision) { Page.go('decisions'); window.SolutionDecisions.openDecision(link.decision); }   // Story 7054: its own tab
         else if (link.file) { Page.go('files'); Page.tabs.files.openFile(link.file); }
         else if (link.testPlan) { Page.tabs[link.testPlanTab].choosePlan(link.testPlan); Page.go(link.testPlanTab); }
         else if (link.configProperty) { Page.tabs.config.flash(link.configProperty); Page.go('config'); }

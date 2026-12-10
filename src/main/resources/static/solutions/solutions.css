@@ -707,6 +707,8 @@ span.sl-kind { display: inline-block; flex: 0 0 auto; padding: 0 7px; border-rad
 .sl-kind.question { background: #FFEDD5; color: #9A3412; }
 .sl-kind.decision { background: #CCFBF1; color: #115E59; }
 .sl-dq-title { min-width: 0; }
+/* Story 7054: a decision's number, D-n, ahead of its title */
+.sl-dq-num { font-weight: 700; color: #1D4ED8; margin-right: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .sl-dq.sl-dq-done { border-left: 3px solid #15803D; }
 .sl-dq.sl-dq-quiet .sl-dq-title { color: #6B7280; font-weight: 600; }
 /* What an accepted decision could still close. */

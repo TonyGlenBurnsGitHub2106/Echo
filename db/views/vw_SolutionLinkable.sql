@@ -56,9 +56,11 @@ SELECT  q.SolutionID, 'question', q.SolutionQuestionID, CAST(q.QuestionText AS N
 FROM    dbo.SolutionQuestion q
 UNION ALL
 SELECT  d.SolutionID, 'decision', d.SolutionDecisionID, CAST(d.DecisionTitle AS NVARCHAR(400)),
-        CAST(CASE d.StatusCode WHEN 'proposed' THEN N'Proposed' WHEN 'accepted' THEN N'Decided' ELSE N'Replaced' END +
+        -- Story 7054: rejected and deprecated say so, and count as closed like a replaced one.
+        CAST(CASE d.StatusCode WHEN 'proposed' THEN N'Proposed' WHEN 'accepted' THEN N'Decided' WHEN 'rejected' THEN N'Rejected'
+                               WHEN 'deprecated' THEN N'Deprecated' ELSE N'Replaced' END +
              CASE WHEN d.DecidedDate IS NULL THEN N'' ELSE N' ' + CONVERT(NVARCHAR(10), d.DecidedDate, 101) END AS NVARCHAR(400)),
-        ISNULL(d.DecidedDate, d.CreatedDate), CAST(CASE WHEN d.StatusCode = 'superseded' THEN 1 ELSE 0 END AS BIT)
+        ISNULL(d.DecidedDate, d.CreatedDate), CAST(CASE WHEN d.StatusCode IN ('superseded', 'rejected', 'deprecated') THEN 1 ELSE 0 END AS BIT)
 FROM    dbo.SolutionDecision d;
 
 GO

@@ -540,7 +540,9 @@ class JdbcSolutionDecisionRepositoryITSpec extends EchoDbITSpec {
         entry.SequenceNumber == 3
         entry.LogTypeCode == 'decision'
         entry.MemberCode == 'tony'
-        entry.LogText == '**Decided:** Read files  in as UTF-8\n\nUTF-8 in.'
+        entry.LogText == '**Decided:** D-1 Read files  in as UTF-8\n\nUTF-8 in.'   // Story 7054: the number is in it
+        d.number() == 1
+        d.label() == 'D-1'
         pairs(this, 'decision', saved.id(), 'log', saved.logId()) == 1
         logRows('SolutionDecision', 'SolutionDecisionID', saved.id())*.IsInsertion.first() == true
     }
@@ -559,14 +561,14 @@ class JdbcSolutionDecisionRepositoryITSpec extends EchoDbITSpec {
         then:
         repo.findDecision(proposal.id()).statusCode() == 'proposed'
         repo.findDecision(proposal.id()).decidedDate() == null
-        logText(this, proposal.logId()) == '**Proposed:** Maybe UTF-8'
+        logText(this, proposal.logId()) == '**Proposed:** D-1 Maybe UTF-8'
         repo.findDecision(dated.id()).decidedDate() == pinned
-        logText(this, dated.logId()) == '**Decided:** Pinned date'
+        logText(this, dated.logId()) == '**Decided:** D-2 Pinned date'
         repo.findDecision(plannedProposal.id()).statusCode() == 'proposed'
         repo.findDecision(plannedProposal.id()).decidedDate() == planned
     }
 
-    def "saveDecision should merge an edit, stamp the date when it is accepted and never touch the journal"() {
+    def "saveDecision should merge an edit, stamp the date when it is accepted, and journal only the acceptance"() {
 
         given:
         Saved s = repo.saveDecision(new DecisionDraft(0, sid, 'Maybe UTF-8', 'ctx', 'opts', 'out', 'proposed', null, null), 'rex')
@@ -601,8 +603,10 @@ class JdbcSolutionDecisionRepositoryITSpec extends EchoDbITSpec {
         a.outcome() == 'New outcome'
         a.statusCode() == 'accepted'
         a.decidedDate() != null
-        count('SELECT COUNT(*) FROM dbo.SolutionLog WHERE SolutionID = ?', sid) == logs
+        // Story 7054: the acceptance is history -- one journal entry, linked; the original entry is untouched.
+        count('SELECT COUNT(*) FROM dbo.SolutionLog WHERE SolutionID = ?', sid) == logs + 1
         logText(this, s.logId()) == text
+        row('SELECT TOP 1 LogText FROM dbo.SolutionLog WHERE SolutionID = ? ORDER BY SequenceNumber DESC', sid).LogText == '**Accepted:** D-1 Use UTF-8'
     }
 
     @Unroll
@@ -632,9 +636,9 @@ class JdbcSolutionDecisionRepositoryITSpec extends EchoDbITSpec {
 
         where:
         seq | scenario                                          | target             | title                  | titleLength | status       | supersedesTarget || expectedMessage
-        1   | 'superseded is named as a status'                 | 'new'              | 'T'                    | 0           | 'superseded' | 'none'           || 'A decision is proposed or accepted. It is superseded only by recording a newer one. Nothing was saved.'
-        2   | 'an unknown status is named'                      | 'new'              | 'T'                    | 0           | 'decided'    | 'none'           || 'A decision is proposed or accepted. It is superseded only by recording a newer one. Nothing was saved.'
-        3   | 'an edit names superseded'                        | 'existing'         | null                   | 0           | 'superseded' | 'none'           || 'A decision is proposed or accepted. It is superseded only by recording a newer one. Nothing was saved.'
+        1   | 'superseded is named as a status'                 | 'new'              | 'T'                    | 0           | 'superseded' | 'none'           || 'A decision is superseded only by recording a newer one that replaces it. Nothing was saved.'
+        2   | 'an unknown status is named'                      | 'new'              | 'T'                    | 0           | 'decided'    | 'none'           || 'A decision is proposed, accepted, rejected or deprecated. Nothing was saved.'
+        3   | 'an edit names superseded'                        | 'existing'         | null                   | 0           | 'superseded' | 'none'           || 'A decision is superseded only by recording a newer one that replaces it. Nothing was saved.'
         4   | 'a new title is blank'                            | 'new'              | '  '                   | 0           | null         | 'none'           || 'A decision needs a title: what was decided, in a line. Nothing was added.'
         5   | 'a new title is missing'                          | 'new'              | null                   | 0           | null         | 'none'           || 'A decision needs a title: what was decided, in a line. Nothing was added.'
         6   | 'an edit blanks the title'                        | 'existing'         | ' '                    | 0           | null         | 'none'           || 'A decision title cannot be blank. Nothing was saved.'
@@ -684,7 +688,7 @@ class JdbcSolutionDecisionRepositoryITSpec extends EchoDbITSpec {
         repo.findDecision(old.id()).supersededById() == fresh.id()
     }
 
-    def "saveDecision should keep a superseded decision's status but let its text be edited"() {
+    def "saveDecision should keep a superseded decision's status and, since Story 7054, its words"() {
 
         given:
         Saved old = decide(repo, sid, 'Read as 1252')
@@ -693,13 +697,167 @@ class JdbcSolutionDecisionRepositoryITSpec extends EchoDbITSpec {
         expect:
         ruleOf { repo.saveDecision(new DecisionDraft(old.id(), 0, null, null, null, null, 'accepted', null, null), 'tony') }.message ==
             'A superseded decision keeps that status: record a new decision instead. Nothing was saved.'
+        ruleOf { repo.saveDecision(new DecisionDraft(old.id(), 0, null, null, null, 'Kept for the record.', null, null, null), 'tony') }.message ==
+            'D-1 is superseded, so its words are kept as they were written. Add an amendment for a correction, or replace it with a newer decision. Nothing was saved.'
+        repo.findDecision(old.id()).outcome() == null
+        repo.findDecision(old.id()).statusCode() == 'superseded'
+    }
+
+    // ---- Story 7054: decision records in the ADR style ----
+
+    def "an add should take the next number of its solution, and a deleted number should never be used again"() {
+
+        given:
+        int other = newSolution()
 
         when:
-        repo.saveDecision(new DecisionDraft(old.id(), 0, null, null, null, 'Kept for the record.', null, null, null), 'tony')
+        Saved one = decide(repo, sid, 'One')
+        Saved two = decide(repo, sid, 'Two')
+        Saved elsewhere = decide(repo, other, 'Elsewhere')
+        repo.deleteDecision(two.id())
+        Saved three = decide(repo, sid, 'Three')
 
         then:
-        repo.findDecision(old.id()).outcome() == 'Kept for the record.'
-        repo.findDecision(old.id()).statusCode() == 'superseded'
+        repo.findDecision(one.id()).number() == 1
+        repo.findDecision(elsewhere.id()).number() == 1
+        repo.findDecision(three.id()).number() == 3
+        repo.decisions(sid, null, 'D-3', 0, 50)*.id() == [three.id()]
+        repo.decisions(sid, null, 'd1', 0, 50)*.id() == [one.id()]
+        repo.decisionCounts(sid, null, '3').total == 1
+    }
+
+    def "a proposal's words should change freely, and lock once it is accepted"() {
+
+        given:
+        Saved s = repo.saveDecision(new DecisionDraft(0, sid, 'Maybe UTF-8', 'ctx', null, 'out', 'proposed', null, null, 'Harder: two charsets'), 'tony')
+
+        when:
+        repo.saveDecision(new DecisionDraft(s.id(), 0, 'Use UTF-8', null, null, null, null, null, null, 'Easier: one charset'), 'tony')
+
+        then:
+        repo.findDecision(s.id()).title() == 'Use UTF-8'
+        repo.findDecision(s.id()).consequences() == 'Easier: one charset'
+
+        when:
+        repo.saveDecision(new DecisionDraft(s.id(), 0, null, null, null, null, 'accepted', null, null), 'tony')
+
+        then:
+        ruleOf { repo.saveDecision(new DecisionDraft(s.id(), 0, null, null, null, 'changed', null, null, null), 'tony') }.message ==
+            'D-1 is accepted, so its words are kept as they were written. Add an amendment for a correction, or replace it with a newer decision. Nothing was saved.'
+        ruleOf { repo.saveDecision(new DecisionDraft(s.id(), 0, null, null, null, null, null, null, null, 'more'), 'tony') }
+        ruleOf { repo.saveDecision(new DecisionDraft(s.id(), 0, 'Renamed', null, null, null, null, null, null), 'tony') }
+        repo.findDecision(s.id()).outcome() == 'out'
+
+        when: 'the same words sent back are not a change'
+        repo.saveDecision(new DecisionDraft(s.id(), 0, 'Use UTF-8', ' ctx ', '', 'out', 'accepted', null, null, 'Easier: one charset'), 'tony')
+
+        then:
+        repo.findDecision(s.id()).title() == 'Use UTF-8'
+    }
+
+    @Unroll
+    def "#seq. a status should move #from to #to: #outcome"() {
+
+        given:
+        Saved s = decide(repo, sid, 'Moving', from == 'rejected' || from == 'deprecated' ? (from == 'rejected' ? 'proposed' : 'accepted') : from)
+        if (from == 'rejected') repo.saveDecision(new DecisionDraft(s.id(), 0, null, null, null, null, 'rejected', null, null), 'tony')
+        if (from == 'deprecated') repo.saveDecision(new DecisionDraft(s.id(), 0, null, null, null, null, 'deprecated', null, null), 'tony')
+        int logs = count('SELECT COUNT(*) FROM dbo.SolutionLog WHERE SolutionID = ?', sid)
+
+        when:
+        String message = null
+        try { repo.saveDecision(new DecisionDraft(s.id(), 0, null, null, null, null, to, null, null), 'tony') }
+        catch (SolutionRuleException ex) { message = ex.message }
+
+        then:
+        message == expectedMessage
+        repo.findDecision(s.id()).statusCode() == (expectedMessage ? from : to)
+        count('SELECT COUNT(*) FROM dbo.SolutionLog WHERE SolutionID = ?', sid) == logs + (expectedMessage ? 0 : 1)
+        expectedMessage || row('SELECT TOP 1 LogText FROM dbo.SolutionLog WHERE SolutionID = ? ORDER BY SequenceNumber DESC', sid).LogText == journal
+
+        where:
+        seq | from         | to           | outcome   || expectedMessage                                                                                                                  | journal
+        1   | 'proposed'   | 'accepted'   | 'allowed' || null                                                                                                                             | '**Accepted:** D-1 Moving'
+        2   | 'proposed'   | 'rejected'   | 'allowed' || null                                                                                                                             | '**Rejected:** D-1 Moving'
+        3   | 'accepted'   | 'deprecated' | 'allowed' || null                                                                                                                             | '**Deprecated:** D-1 Moving'
+        4   | 'accepted'   | 'proposed'   | 'refused' || 'D-1 is accepted. An accepted decision is deprecated (it no longer applies) or replaced by a newer one. Nothing was saved.'   | null
+        5   | 'rejected'   | 'accepted'   | 'refused' || 'D-1 is rejected. That status is final: record a newer decision instead. Nothing was saved.'                                    | null
+        6   | 'deprecated' | 'accepted'   | 'refused' || 'D-1 is deprecated. That status is final: record a newer decision instead. Nothing was saved.'                                  | null
+        7   | 'proposed'   | 'deprecated' | 'refused' || 'D-1 is proposed. A proposal is accepted or rejected. Nothing was saved.'                                                       | null
+    }
+
+    def "a new decision may be recorded rejected, dated and journaled as such, but never deprecated"() {
+
+        when:
+        Saved no = decide(repo, sid, 'Use Redis for the queue', 'rejected')
+
+        then:
+        repo.findDecision(no.id()).statusCode() == 'rejected'
+        repo.findDecision(no.id()).decidedDate() != null
+        logText(this, no.logId()) == '**Rejected:** D-1 Use Redis for the queue'
+        ruleOf { decide(repo, sid, 'Old idea', 'deprecated') }.message ==
+            'A new decision is proposed, accepted or rejected. Deprecate one that was accepted. Nothing was added.'
+    }
+
+    def "'current' should leave out rejected, deprecated and replaced decisions"() {
+
+        given:
+        int proposal = decide(repo, sid, 'P', 'proposed').id()
+        int accepted = decide(repo, sid, 'A').id()
+        decide(repo, sid, 'R', 'rejected')
+        int dep = decide(repo, sid, 'D').id()
+        repo.saveDecision(new DecisionDraft(dep, 0, null, null, null, null, 'deprecated', null, null), 'tony')
+
+        expect:
+        repo.decisions(sid, 'current', null, 0, 50)*.id() == [proposal, accepted]
+        repo.decisionCounts(sid, 'current', null).total == 2
+        repo.decisions(sid, 'rejected', null, 0, 50).size() == 1
+        repo.decisions(sid, 'deprecated', null, 0, 50)*.id() == [dep]
+    }
+
+    def "amendDecision should append dated amendments to a locked decision, journal each, and refuse a proposal"() {
+
+        given:
+        Saved s = decide(repo, sid, 'Use Availity')
+        Saved p = decide(repo, sid, 'Maybe later', 'proposed')
+        int logs = count('SELECT COUNT(*) FROM dbo.SolutionLog WHERE SolutionID = ?', sid)
+
+        when:
+        repo.amendDecision(s.id(), ' The vendor is Availity, not Change. ', 'tony')
+        repo.amendDecision(s.id(), 'Go-live moved to January.', 'rex')
+        Decision d = repo.findDecision(s.id())
+
+        then:
+        d.amendments().contains('The vendor is Availity, not Change.')
+        d.amendments().indexOf('The vendor') < d.amendments().indexOf('Go-live moved')
+        d.amendments() ==~ /(?s)\*\*\d{2}\/\d{2}\/\d{4}.*:\*\* The vendor is Availity, not Change\.\n\n\*\*\d{2}\/\d{2}\/\d{4}.*:\*\* Go-live moved to January\./
+        d.outcome() == null
+        d.statusCode() == 'accepted'
+        count('SELECT COUNT(*) FROM dbo.SolutionLog WHERE SolutionID = ?', sid) == logs + 2
+        row('SELECT TOP 1 LogText FROM dbo.SolutionLog WHERE SolutionID = ? ORDER BY SequenceNumber DESC', sid).LogText ==
+            '**Amended:** D-1 Use Availity\n\nGo-live moved to January.'
+        ruleOf { repo.amendDecision(p.id(), 'x', 'tony') }.message ==
+            'A proposed decision is still being written: edit it instead of amending it. Nothing was added.'
+        ruleOf { repo.amendDecision(s.id(), '   ', 'tony') }.message == 'Write the amendment: what is corrected or added. Nothing was added.'
+        ruleOf { repo.amendDecision(987654321, 'x', 'tony') }.message == 'That decision no longer exists. Nothing was added.'
+    }
+
+    def "consequences should be saved, cleared with blank, and searched"() {
+
+        given:
+        Saved s = repo.saveDecision(new DecisionDraft(0, sid, 'Batch nightly', null, null, null, 'proposed', null, null, ' Harder: a day of lag. '), 'tony')
+
+        expect:
+        repo.findDecision(s.id()).consequences() == 'Harder: a day of lag.'
+        repo.decisions(sid, null, 'day of lag', 0, 50)*.id() == [s.id()]
+        repo.decisions(sid, null, null, 0, 50).first().consequences() == null
+        repo.decisions(sid, null, null, 0, 50).first().truncated()
+
+        when:
+        repo.saveDecision(new DecisionDraft(s.id(), 0, null, null, null, null, null, null, null, ''), 'tony')
+
+        then:
+        repo.findDecision(s.id()).consequences() == null
     }
 
     def "findDecision should answer null when the id is unknown"() {
@@ -709,7 +867,7 @@ class JdbcSolutionDecisionRepositoryITSpec extends EchoDbITSpec {
         repo.findDecision(0) == null
     }
 
-    def "decisions should list proposed first, then accepted, then superseded, newest decided first, and 'current' should leave out the replaced"() {
+    def "decisions should list proposed first, then by number newest first, and 'current' should leave out the replaced"() {
 
         given:
         int a1 = decide(repo, sid, 'Alpha', null, null, getLocalDateTime('10/01/2026 09:00')).id()
@@ -726,7 +884,7 @@ class JdbcSolutionDecisionRepositoryITSpec extends EchoDbITSpec {
         Decision gamma = all.find { Decision d -> d.id() == old }
 
         then:
-        all*.id() == [proposal, fresh, a2, a1, old]
+        all*.id() == [proposal, fresh, old, a2, a1]   // Story 7054: proposed first, then by number, newest first
         all.every { Decision d -> d.context() == null && d.options() == null }
         beta.outcome().length() == 300
         beta.truncated()
@@ -738,7 +896,7 @@ class JdbcSolutionDecisionRepositoryITSpec extends EchoDbITSpec {
         all.find { Decision d -> d.id() == fresh }.supersedesId() == null
         repo.decisions(sid, 'current', null, 0, 50)*.id() == [proposal, fresh, a2, a1]
         repo.decisions(sid, 'superseded', null, 0, 50)*.id() == [old]
-        repo.decisions(sid, null, null, 1, 2)*.id() == [fresh, a2]
+        repo.decisions(sid, null, null, 1, 2)*.id() == [fresh, old]
         repo.decisions(sid, null, null, 0, 0).size() == 5
         repo.decisionCounts(sid, null, null) == [total: 5, all: 5, 'status:proposed': 1, 'status:accepted': 3, 'status:superseded': 1]
         repo.decisionCounts(sid, 'current', null) == [total: 4, all: 5, 'status:proposed': 1, 'status:accepted': 3, 'status:superseded': 1]

@@ -44,7 +44,7 @@ class SolutionDecisionModelsSpec extends EchoSpockBaseSpec {
 
         expect:
         SolutionDecisionModels.QUESTION_STATUSES == ['open', 'answered', 'dropped'] as Set
-        SolutionDecisionModels.DECISION_STATUSES == ['proposed', 'accepted', 'superseded'] as Set
+        SolutionDecisionModels.DECISION_STATUSES == ['proposed', 'accepted', 'rejected', 'deprecated', 'superseded'] as Set   // Story 7054
         !SolutionDecisionModels.DECISION_STATUSES.contains('current')
         !SolutionDecisionModels.QUESTION_STATUSES.contains('Open')
     }

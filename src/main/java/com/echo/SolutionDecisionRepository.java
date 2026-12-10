@@ -48,6 +48,9 @@ public interface SolutionDecisionRepository {
 
     boolean deleteDecision(int decisionId);
 
+    /** Story 7054: appends a dated amendment to a decision whose words are locked; the journal records it. */
+    Saved amendDecision(int decisionId, String text, String memberCode);
+
     int decisionFromLog(int logId, String memberCode);
 
     /** The records linked to a decision that are still open: open questions, items not closed. */

@@ -399,28 +399,50 @@ What is different in Echo:
 Echo is getting these first (Story 5695, from 11/04/2026), so they can be tried at work before they
 come to Leonardo.
 
-**Questions and decisions.** The **Log** tab has three views on its tool row: **Journal** (the log as
-before), **Questions** and **Decisions**. The Questions switch shows how many are open.
+**Questions and decisions.** The **Log** tab has two views on its tool row: **Journal** (the log as
+before) and **Questions**. The Questions switch shows how many are open. Decisions have their own
+**Decisions** tab, next to Log (since 12/10/2026, see *Decision records* below).
 
 - **+ Question** asks one: the question, some detail, and who should answer it. A question stays
   open until a decision answers it, or you answer or drop it yourself (View, then **Drop**).
-- **+ Decision** records one: what was decided in a line, then the context, the options weighed and
-  the outcome. It is **Accepted** unless you choose **Proposed** (still to be agreed). Recording a
-  decision also writes it into the journal, so the log still tells the story in order.
+- **+ Decision** (on the Decisions tab) records one: what was decided in a line, then the context and
+  problem, the options considered, the decision and its consequences. It is **Accepted** unless you
+  choose **Proposed** (still to be agreed) or **Rejected** (decided against). Recording a decision also
+  writes it into the journal, so the log still tells the story in order.
 - **Answer** on a question's View starts a decision already linked to that question.
 - **Close what a decision settles.** Link a decision to the questions it answers and the items it
   settles (from its View, **Linked**, then **Link**). Its View then lists them under **Still open**.
   Tick the ones it settles and tap **Close them**. Echo asks first, naming them. The questions become
   answered by that decision, the items become done, and one log entry says so.
 - **Changed your mind?** Open the decision and tap **Replace**. That records a new decision. The old
-  one stays in the register, marked **Replaced**, pointing at the new one. The Decisions view shows
-  the **Current** ones unless you choose otherwise.
+  one stays in the register, marked **Replaced**, pointing at the new one. The Decisions tab shows
+  the **Current** ones (proposed and accepted) unless you choose otherwise.
 - **Make a log entry into a decision or a question.** A log entry's **Make into** button offers a
   decision, a question or a runbook step. The decisions already written in a log become the register
   this way, without retyping. The entry itself is not changed. The two are linked.
 - The Overview has an **Open questions** band and a **Decisions** band, **Since you were last here**
   names questions asked and decisions made, a topic lists its decisions first, and the **Search** tab
   finds topics, questions and decisions.
+
+**Decision records** (since 12/10/2026, Story 7054). Decisions follow the ADR pattern, short for
+Architecture Decision Record, a common way to keep a decision log. Rex proposed it.
+
+- **Numbers.** Every decision has a number in its solution, shown **D-1**, **D-2** and so on. A number
+  is never used twice, even after a decision is deleted. Search for **D-7** to find decision 7.
+- **The record.** A decision's View reads in order: **Context and problem**, **Options considered**,
+  **Decision**, **Consequences** (what gets easier, what gets harder, the work it creates), then any
+  **Amendments**.
+- **Its words are kept as written.** A **Proposed** decision can be edited freely. Once it is accepted,
+  rejected or deprecated, its words stay as they were. A typo or a fact learned later goes in with
+  **Amend**: a dated note added below the decision, with your name. A changed mind is **Replace**.
+- **Statuses.** A proposal is **Accept**ed or **Reject**ed. **Rejected** keeps a "no" on record, so
+  the same idea is not argued again. An accepted decision can be **Deprecate**d when it no longer
+  applies and nothing replaces it. Each of these asks first, naming the decision, and writes a log entry.
+- **Show** filters the tab: Current, Proposed, Accepted, Rejected, Deprecated, Replaced, or every
+  decision.
+- **Print.** On the Decisions tab, **Print** prints the Decision Log: a table of the decisions shown,
+  with number, status, date, who decided, and what replaced each one. **Print** in a decision's View
+  prints that one record. Both go through the Print menu, so every place it can send to works.
 
 **Kinds of topic.** A topic on the **Topics** tab is now one of four kinds, chosen in its editor:
 

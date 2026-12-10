@@ -31,7 +31,7 @@ import spock.lang.Unroll
 class SolutionDecisionServiceSpec extends SolutionServiceSupport {
 
     static final String QUESTION_STATUS_MESSAGE = "A question's status is one of open, answered, dropped."
-    static final String DECISION_STATUS_MESSAGE = "A decision's status is one of proposed, accepted, superseded."
+    static final String DECISION_STATUS_MESSAGE = "A decision's status is one of proposed, accepted, rejected, deprecated, superseded."
 
     SolutionDecisionRepository decisions = Mock()
     SolutionItemService items = Mock()
@@ -275,12 +275,12 @@ class SolutionDecisionServiceSpec extends SolutionServiceSupport {
 
         where:
         scenario                                 | status     | blankIsAll || expectedMessage
-        'a change asks for current'              | 'current'  | false      || "A decision's status is one of proposed, accepted, superseded."
-        'a change names no status'               | null       | false      || "A decision's status is one of proposed, accepted, superseded."
-        'a change names an empty status'         | ''         | false      || "A decision's status is one of proposed, accepted, superseded."
-        'a list asks for done'                   | 'done'     | true       || "A decision's status is one of proposed, accepted, superseded."
-        'a change asks for decided'              | 'decided'  | false      || "A decision's status is one of proposed, accepted, superseded."
-        'a list asks for replaced'               | 'replaced' | true       || "A decision's status is one of proposed, accepted, superseded."
+        'a change asks for current'              | 'current'  | false      || "A decision's status is one of proposed, accepted, rejected, deprecated, superseded."
+        'a change names no status'               | null       | false      || "A decision's status is one of proposed, accepted, rejected, deprecated, superseded."
+        'a change names an empty status'         | ''         | false      || "A decision's status is one of proposed, accepted, rejected, deprecated, superseded."
+        'a list asks for done'                   | 'done'     | true       || "A decision's status is one of proposed, accepted, rejected, deprecated, superseded."
+        'a change asks for decided'              | 'decided'  | false      || "A decision's status is one of proposed, accepted, rejected, deprecated, superseded."
+        'a list asks for replaced'               | 'replaced' | true       || "A decision's status is one of proposed, accepted, rejected, deprecated, superseded."
     }
 
     // ---- checkLinks ----
@@ -838,8 +838,8 @@ class SolutionDecisionServiceSpec extends SolutionServiceSupport {
         scenario                                  | id | status         | supersedesId || expectedMessage
         'an add names superseded'                 | 0  | 'superseded'   | null         || 'A decision is superseded by recording a newer one (supersede), never by setting its status.'
         'an edit names padded SUPERSEDED'         | 20 | ' SUPERSEDED ' | null         || 'A decision is superseded by recording a newer one (supersede), never by setting its status.'
-        'an add names current'                    | 0  | 'current'      | null         || "A decision's status is one of proposed, accepted, superseded."
-        'an edit names decided'                   | 20 | 'decided'      | null         || "A decision's status is one of proposed, accepted, superseded."
+        'an add names current'                    | 0  | 'current'      | null         || "A decision's status is one of proposed, accepted, rejected, deprecated, superseded."
+        'an edit names decided'                   | 20 | 'decided'      | null         || "A decision's status is one of proposed, accepted, rejected, deprecated, superseded."
         'an edit names the decision it replaces'  | 20 | null           | 23           || 'Only a new decision can supersede another.'
     }
 
@@ -984,6 +984,72 @@ class SolutionDecisionServiceSpec extends SolutionServiceSupport {
         0 * links.link(*_)          // "link nothing": checking a link first (requireLinkable) writes nothing
     }
 
+    // ---- Story 7054: decision records in the ADR style ----
+
+    @Unroll
+    def "supersede should refuse and save nothing when the decision is #status"() {
+
+        given:
+        decisionRows[24] = Decision.of([SolutionDecisionID: 24, SolutionID: 1, DecisionTitle: 'D24', StatusCode: status, DecisionNumber: 4])
+
+        when:
+        service.supersede(TONY, 24, addDecision(0, null, null), null)
+
+        then:
+        SolutionRuleException ex = thrown()
+        ex.message == 'D-4 is ' + status + ', so there is nothing in force to replace. Record a new decision instead. Nothing was added.'
+        0 * decisions.saveDecision(*_)
+
+        where:
+        status << ['rejected', 'deprecated']
+    }
+
+    def "supersede should carry the replacement's consequences into the new decision"() {
+
+        when:
+        service.supersede(TONY, 20, new DecisionDraft(0, 0, 'Newer', null, null, null, null, null, null, 'Harder: retrain'), null)
+
+        then:
+        1 * decisions.saveDecision({ DecisionDraft d -> d.consequences() == 'Harder: retrain' && d.supersedesId() == 20 && d.statusCode() == 'accepted' }, 'tony') >>
+            new Saved(30, 410)
+        decisions.findDecision(30) >> decision(30, 1, 'accepted')
+    }
+
+    def "amend should append through the repository and answer the decision"() {
+
+        when:
+        Decision d = service.amend(TONY, 20, 'The vendor is Availity.')
+
+        then:
+        1 * decisions.amendDecision(20, 'The vendor is Availity.', 'tony') >> new Saved(20, 500)
+        d.id() == 20
+    }
+
+    @Unroll
+    def "amend should refuse #scenario and change nothing"() {
+
+        when:
+        service.amend(caller, id, text)
+
+        then:
+        thrown(expected)
+        0 * decisions.amendDecision(*_)
+
+        where:
+        scenario                          | caller | id  | text  || expected
+        'a blank amendment'               | TONY   | 20  | '  '  || IllegalArgumentException
+        'a missing amendment'             | TONY   | 20  | null  || IllegalArgumentException
+        'a decision that does not exist'  | TONY   | 99  | 'x'   || SolutionNotFoundException
+    }
+
+    def "a decision should be locked in every status but proposed, and label itself D-n"() {
+
+        expect:
+        !decision(23, 1, 'proposed').locked()
+        ['accepted', 'rejected', 'deprecated', 'superseded'].every { String s -> decision(1, 1, s).locked() }
+        Decision.of([DecisionNumber: 12]).label() == 'D-12'
+        Decision.of([:]).label() == ''
+    }
     def "deleteDecision should delete a visible decision and throw not found when nothing was removed"() {
 
         when:

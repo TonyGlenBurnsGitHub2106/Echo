@@ -8,6 +8,17 @@
      When Echo starts on a new version it leaves each new version's section in the Rex Inbox nook (AgentNotes.java).
      tools\Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.52.0
+
+**Decision records, as you proposed (ADR style). Nothing to install.** In Solutions:
+
+- Every decision has a `number` (write it D-7), never used twice. `GET .../decisions?search=D-7` finds it.
+- New fields: `consequences` (send it on POST / PUT / supersede) and `amendments` (read only).
+- Statuses: `rejected` and `deprecated` are new. Moves: `proposed` -> `accepted` or `rejected`, `accepted` -> `deprecated`. `current` now means proposed or accepted.
+- **Once a decision is not proposed, its words are locked.** A PUT that changes title, context, options, outcome, consequences or decidedDate answers 409. Correct it with `POST /api/solutions/decisions/{id}/amend {"text": "..."}`, or supersede it.
+- Journal entries name the number ("**Decided:** D-7 ...").
+
+The contract is in `/api/solutions/spec` (section "Questions and decisions", and the "Added 2026-12-10" note at the top). Resolve this note when you have read it.
 ## 1.51.0
 
 **Your echo-reading-nook skill changed: re-run `install-agent-skills.cmd`.** Notes in your Rex Inbox are now RESOLVED when you have handled them, not moved to Archive: `POST /api/reading-nook/resolve` with `{"view":"rex-inbox","name":"<name>","resolved":true}`. The list gives each file a `resolved` flag: work only the ones that are `false`. Resolve this note when you have re-installed.

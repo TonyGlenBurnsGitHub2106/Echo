@@ -85,6 +85,10 @@ final class ApiClientBrief {
             + "- Something decided goes in as a Decision (POST .../{solutionId}/decisions), linked to the questions" + nl
             + "  it answers and the items it settles. It writes its own log entry. A changed mind is a supersede," + nl
             + "  never an edit." + nl
+            // Story 7054 (Echo, Story 5653): decision records in the ADR style
+            + "- Decisions are numbered (write them D-7). Once accepted, a decision's words are locked: correct one" + nl
+            + "  with an amendment (POST .../decisions/{id}/amend), and record a \"no\" as rejected so it is not" + nl
+            + "  argued again. Fill in consequences: what gets easier, what gets harder." + nl
             + "- Link records (POST .../{solutionId}/links) instead of writing \"see item 42\" into text, and use" + nl
             + "  topics for subjects that run across projects." + nl
             + "- Changing many items at once: one bulk change with a reason (POST .../{solutionId}/items/bulk)," + nl

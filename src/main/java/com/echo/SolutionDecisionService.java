@@ -143,9 +143,24 @@ public class SolutionDecisionService {
     public Decision supersede(SolutionCaller caller, int decisionId, DecisionDraft replacement, List<LinkRef> linkTo) {
         Decision old = decision(caller, decisionId);
         if (old.superseded()) throw new SolutionRuleException("That decision was already replaced by a newer one. Nothing was added.");
+        // Story 7054: a "no" and a decision that no longer applies are history, not something to replace.
+        if ("rejected".equals(old.statusCode()) || "deprecated".equals(old.statusCode()))
+            throw new SolutionRuleException(old.label() + " is " + old.statusCode() + ", so there is nothing in force to replace. Record a new decision instead. Nothing was added.");
         DecisionDraft d = new DecisionDraft(0, old.solutionId(), replacement.title(), replacement.context(), replacement.options(),
-            replacement.outcome(), "accepted", replacement.decidedDate(), decisionId);
+            replacement.outcome(), "accepted", replacement.decidedDate(), decisionId, replacement.consequences());
         return saveDecision(caller, d, linkTo);
+    }
+
+    /**
+     * Story 7054 (Echo, Story 5653): an amendment to a decision whose words are locked -- a typo or a late fact,
+     * appended with its date and who wrote it, never an edit. The journal records it. A proposal is edited instead.
+     */
+    public Decision amend(SolutionCaller caller, int decisionId, String text) {
+        decision(caller, decisionId);
+        if (text == null || text.isBlank()) throw new IllegalArgumentException("Write the amendment: what is corrected or added.");
+        Saved saved = repo.amendDecision(decisionId, text, caller.memberCode());
+        if (saved.id() <= 0) throw new SolutionNotFoundException("Decision");
+        return repo.findDecision(decisionId);
     }
 
     public void deleteDecision(SolutionCaller caller, int decisionId) {
@@ -254,13 +269,13 @@ public class SolutionDecisionService {
         return s;
     }
 
-    /** blankIsAll: a LIST filter -- blank is every decision, and "current" is every one not superseded. */
+    /** blankIsAll: a LIST filter -- blank is every decision, and "current" is every one proposed or accepted (Story 7054). */
     static String decisionStatus(String status, boolean blankIsAll) {
         String s = status == null ? "" : status.trim().toLowerCase();
         if (s.isEmpty() && blankIsAll) return null;
         if (blankIsAll && "current".equals(s)) return s;
         if (!SolutionDecisionModels.DECISION_STATUSES.contains(s))
-            throw new IllegalArgumentException("A decision's status is one of proposed, accepted, superseded.");
+            throw new IllegalArgumentException("A decision's status is one of proposed, accepted, rejected, deprecated, superseded.");
         return s;
     }
 

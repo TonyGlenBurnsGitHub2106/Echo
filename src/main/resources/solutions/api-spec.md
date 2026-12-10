@@ -41,6 +41,15 @@ working session; it is always current.
 > `decision` records, and `GET .../summary-age` says how old `statusSummary` is. See *Questions and
 > decisions* in section 4. Nothing else changed.
 
+> **Added 2026-12-10 -- Decision records (ADR style).** Every decision now has a `number` in its solution
+> (people write it `D-7`; never used twice), a `consequences` field, and `amendments`. Two more statuses:
+> `rejected` (decided against, kept so it is not argued again) and `deprecated` (no longer applies, nothing
+> replaces it). A decision's WORDS are locked once it is anything but `proposed`: change them and you get
+> 409 -- add an amendment (`POST .../decisions/{id}/amend`) or supersede it instead. Status moves are
+> limited: `proposed` to `accepted` or `rejected`, `accepted` to `deprecated`; each writes a journal entry.
+> `current` now means proposed or accepted. Journal entries name the number ("**Decided:** D-7 ...").
+> Search finds a number ("D-7"). See *Questions and decisions* in section 4.
+
 > **Added 2026-11-04 -- Kinds of topic, the premise switch, and waits.** A topic now has a `kind`:
 > `subject` (as before), `tag`, `part` (a piece of what the solution is made of -- a chapter, an account,
 > an environment -- with a kind of part, a status and a number) or `assumption` (something the plan rests
@@ -464,7 +473,7 @@ What a linked record shows (a link end, and a link target):
 | `term` | the term | the first 200 characters of its definition | never |
 | `topic` | its name | `Topic`, `Tag`, the part's kind of part (`Part` when it has none), `Assumption` or `Assumption, proved false`; then, when it has a summary, a vertical bar and the summary's first 200 characters | a part's status is a closed one, or an assumption was proved false |
 | `question` | its text | `Open question`, `Answered` or `Dropped` | it is answered or dropped |
-| `decision` | its title | `Proposed`, `Decided` or `Replaced`, then the decided date as `mm/dd/yyyy` when there is one | it was superseded |
+| `decision` | its title | `Proposed`, `Decided`, `Rejected`, `Deprecated` or `Replaced`, then the decided date as `mm/dd/yyyy` when there is one | it was superseded, rejected or deprecated |
 
 `recordDate` is when the record was last changed (when it was made, if never; a log entry's is when it
 was written; a decision's is its decided date, else when it was made). `linkedDate` is when the link was
@@ -762,16 +771,31 @@ A QUESTION is something the solution needs answered: its `text`, a `detail` and 
 should answer it). It is `open` until it is `answered` (by a decision, or by hand) or `dropped`.
 
 A DECISION is what was decided: a one-line `title`, the `context` (why it came up), the `options`
-weighed and the `outcome`, with a status: `proposed` (still to be agreed), `accepted`, or `superseded`.
-Recording one also writes a journal entry of type `decision` ("**Decided:** <title>", or "**Proposed:**
-<title>", then the outcome), linked to it, and the decision carries it as `logId` and
+weighed and the `outcome` (the decision itself), and the `consequences` (what gets easier, what gets
+harder, the follow-up it creates), with a status: `proposed` (still to be agreed), `accepted`, `rejected`
+(decided against: kept so it is not argued again), `deprecated` (no longer applies, nothing replaces it),
+or `superseded`. Each has a `number` in its solution, given when it is recorded and never used twice;
+people write it `D-7`. Recording one also writes a journal entry of type `decision` ("**Decided:** D-7
+<title>", "**Proposed:** D-7 <title>" or "**Rejected:** D-7 <title>", then the outcome), linked to it, and
+the decision carries it as `logId` and
 `logSequenceNumber`, so the log keeps its single "what happened, in order". When you decide something,
 RECORD IT HERE, not only in a log entry, and link it (`links`) to the questions it answers and the items
 it settles.
 
+A decision's WORDS are locked once it leaves `proposed` (added 2026-12-10): a `PUT` that changes its
+`title`, `context`, `options`, `outcome`, `consequences` or `decidedDate` answers 409 "D-7 is accepted, so
+its words are kept as they were written. Add an amendment for a correction, or replace it with a newer
+decision. Nothing was saved." (the same words sent back unchanged are fine). A typo or a late fact is an
+AMENDMENT: `POST .../amend` adds it below the decision with the date and your name, in `amendments`.
+
+A status moves only `proposed` -> `accepted` or `rejected`, and `accepted` -> `deprecated` (anything else
+answers 409 saying what it can do). Each move writes a journal entry ("**Accepted:** D-7 <title>",
+"**Rejected:** ...", "**Deprecated:** ..."), linked to the decision.
+
 A changed mind is never an edit of the outcome: `POST .../supersede` records a NEW accepted decision;
 the old one becomes `superseded`, pointing at the new one (`supersededById`), and the two are linked.
-You can never set `statusCode: "superseded"` yourself (400).
+Only a `proposed` or `accepted` decision can be superseded (a `rejected` or `deprecated` one answers 409:
+record a new decision instead). You can never set `statusCode: "superseded"` yourself (400).
 
 A decision CLOSES what it settles: `GET .../open-links` lists the linked questions still open and the
 linked items not closed; `POST .../settle` with the ones to close answers those questions BY the decision
@@ -795,11 +819,12 @@ and `status:<code>` (what matches your `search`, per status; a status with none 
 | `POST /api/solutions/questions/{questionId}/status` | `{statusCode}` -- `open`, `answered` (by hand: stamps `answeredDate`) or `dropped`. `open` and `dropped` clear the answer (`answeredByDecisionId`, `answeredDate`). Answers the question. |
 | `DELETE /api/solutions/questions/{questionId}` | the question and its links go; the decision that answered it and the journal entry it came from stay. Answers `{"ok":true,"deletedId":4}`. |
 | `POST /api/solutions/log/{logId}/question` | no body. The log entry (any type) becomes an open question, in place, asked by the entry's author: its first line with text (no `**` marks; over 300 characters, cut at its first sentence) is the question, the rest its detail (the whole entry when the line was cut). The entry is not changed; the two are linked. Answers the question. |
-| `GET /api/solutions/{id}/decisions` | the register, one page, proposed first, then accepted, then superseded, the most recently decided first: `{decisions, counts, offset, pageSize, total}`. Optional `status` (`proposed`, `accepted`, `superseded`, or `current` = not superseded; any other answers 400 "A decision's status is one of proposed, accepted, superseded."), `search` (title, context, options, outcome), `offset`, `pageSize`. Each `{id, solutionId, title, context, options, outcome, truncated, statusCode, decidedDate, decidedByCode, decidedByName, logId, logSequenceNumber, supersededById, supersededByTitle, supersedesId, supersedesTitle, answeredCount, linkCount, modifiedBy, createdDate, modifiedDate}`. In the list `outcome` is a 300-character preview, `context`, `options`, `supersedesId` and `supersedesTitle` are null, and `truncated: true` means the GET of one has more. `answeredCount` = questions it answered. Dates are date-times. |
-| `GET /api/solutions/decisions/{decisionId}` | the whole decision, with `supersedesId` / `supersedesTitle` when it replaced one |
-| `POST /api/solutions/{id}/decisions` | `{title, context, options, outcome, statusCode, decidedDate, links}` -- `title` required, at most 400 characters; line breaks in it become spaces. `statusCode` `accepted` (the default) or `proposed`. `decidedDate` a date; an accepted decision without one is dated now, a proposed one stays null. Decided by you. Writes its journal entry (see above). `links` as for a question. Answers the decision. |
-| `PUT /api/solutions/decisions/{decisionId}` | same fields except `links` (ignored), a merge: a field left out is kept; `""` clears `context`, `options` or `outcome`; `title` cannot be blanked. Accept a proposal with `{"statusCode":"accepted"}` (it is dated now if it had no date). Never touches its journal entry. Answers the decision. |
-| `POST /api/solutions/decisions/{decisionId}/supersede` | `{title, context, options, outcome, decidedDate, links}` -- the NEW decision (`title` required; `statusCode` is ignored, it is always `accepted`). It gets its own journal entry; the old one becomes `superseded` and the two are linked. Questions the old one answered stay answered by it. Answers the NEW decision. |
+| `GET /api/solutions/{id}/decisions` | the register, one page, proposed first, then by `number`, newest first (changed 2026-12-10): `{decisions, counts, offset, pageSize, total}`. Optional `status` (`proposed`, `accepted`, `rejected`, `deprecated`, `superseded`, or `current` = proposed or accepted; any other answers 400 "A decision's status is one of proposed, accepted, rejected, deprecated, superseded."), `search` (title, context, options, outcome, consequences; `D-7`, `d7` or `7` also finds number 7), `offset`, `pageSize`. Each `{id, solutionId, number, title, context, options, outcome, consequences, amendments, truncated, statusCode, decidedDate, decidedByCode, decidedByName, logId, logSequenceNumber, supersededById, supersededByTitle, supersededByNumber, supersedesId, supersedesTitle, supersedesNumber, answeredCount, linkCount, modifiedBy, createdDate, modifiedDate}`. In the list `outcome` is a 300-character preview; `context`, `options`, `consequences`, `amendments`, `supersedesId`, `supersedesTitle` and `supersedesNumber` are null, and `truncated: true` means the GET of one has more. `answeredCount` = questions it answered. Dates are date-times. |
+| `GET /api/solutions/decisions/{decisionId}` | the whole decision, with `consequences`, `amendments`, and `supersedesId` / `supersedesTitle` / `supersedesNumber` when it replaced one |
+| `POST /api/solutions/{id}/decisions` | `{title, context, options, outcome, consequences, statusCode, decidedDate, links}` -- `title` required, at most 400 characters; line breaks in it become spaces. `statusCode` `accepted` (the default), `proposed` or `rejected` (`deprecated` answers 409). `decidedDate` a date; an accepted or rejected decision without one is dated now, a proposed one stays null. It takes the solution's next `number`. Decided by you. Writes its journal entry (see above). `links` as for a question. Answers the decision. |
+| `PUT /api/solutions/decisions/{decisionId}` | same fields except `links` (ignored), a merge: a field left out is kept; `""` clears `context`, `options`, `outcome` or `consequences`; `title` cannot be blanked. The words change only while it is `proposed` (409 after, see above). Accept a proposal with `{"statusCode":"accepted"}` (dated now if it had no date), reject it with `"rejected"`, deprecate an accepted one with `"deprecated"`; each move writes a journal entry. The entry it was recorded with is never changed. Answers the decision. |
+| `POST /api/solutions/decisions/{decisionId}/supersede` | `{title, context, options, outcome, consequences, decidedDate, links}` -- the NEW decision (`title` required; `statusCode` is ignored, it is always `accepted`). It gets its own number and journal entry; the old one becomes `superseded` and the two are linked. Only a `proposed` or `accepted` decision can be superseded (409 otherwise). Questions the old one answered stay answered by it. Answers the NEW decision. |
+| `POST /api/solutions/decisions/{decisionId}/amend` | `{text}` (added 2026-12-10) -- an amendment to a decision whose words are locked (any status but `proposed`: a proposal answers 409, edit it instead). `text` required (400 when missing), at most 4,000 characters. Added to `amendments` below any earlier ones, headed "**mm/dd/yyyy, <your name>:**"; never edited or removed. Writes a journal entry "**Amended:** D-7 <title>" then the text, linked to the decision. Answers the decision. |
 | `GET /api/solutions/decisions/{decisionId}/open-links` | `[{kind, id, title, sub}]`, questions first: `kind` `question` (`sub` "Question") or `item` (`sub` "<project> \| <status name>") |
 | `POST /api/solutions/decisions/{decisionId}/settle` | `{questionIds:[...], itemIds:[...]}` -- close them: each question becomes `answered` by this decision, each item `done` (a not-started parent or project moves to in progress, as with the one-item status call). One journal entry of type `result`, "**Closed by the decision:** <title>" then one line per record. Answers `{decision, closed, stillOpen, logId, logSequenceNumber}`: `closed` and `stillOpen` are lists shaped like `open-links`; `logId` is the new entry. Duplicate ids are ignored. |
 | `DELETE /api/solutions/decisions/{decisionId}` | the questions it answered open again; the decision it superseded is `accepted` again; its links go; its journal entry (and any `result` entry from a settle) stays, and items it marked done stay done. Answers `{"ok":true,"deletedId":9}`. |
