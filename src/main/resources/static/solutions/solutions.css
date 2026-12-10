@@ -250,6 +250,9 @@ body.sl-arrangeable:not(.sl-arranging) .sl-arrange-only { display: none !importa
 .sl-modal .fld { margin-bottom: 12px; }
 .sl-modal .fld label { display: block; font-size: 12px; color: #4B5563; margin-bottom: 3px; font-weight: 600; }
 .sl-modal .fld input[type="text"], .sl-modal .fld textarea { width: 100%; box-sizing: border-box; padding: 8px 9px; border: 1px solid #C9CDD6; border-radius: 4px; font: inherit; font-size: 14px; }
+/* 2026-12-10: the dictation mic wraps each box in an inline .voice-mic-wrap, which shrank the item's
+   Title to its own width. The wrap fills the field, so every box lines up across the modal. */
+.sl-modal .fld > .voice-mic-wrap { display: block; width: 100%; }
 .sl-modal .fld textarea { min-height: 110px; resize: vertical; }
 .sl-modal .fld textarea.tall { min-height: 260px; font-family: Consolas, Menlo, monospace; font-size: 13px; }
 .sl-modal .row2 { display: flex; gap: 12px; flex-wrap: wrap; }

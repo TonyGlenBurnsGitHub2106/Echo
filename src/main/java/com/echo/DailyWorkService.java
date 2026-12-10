@@ -215,19 +215,29 @@ public class DailyWorkService {
 
     public int addNote(int entryId, NoteDraft draft, String user) {
         if (entryId <= 0) throw new IllegalArgumentException("invalid id");
-        if (draft == null || draft.text() == null || draft.text().isBlank())
-            throw new IllegalArgumentException("Write the note first.");
+        String text = textOrLabel(draft);
         LocalDate day = draft.noteDate() == null ? LocalDate.now() : draft.noteDate();
-        return repo.addNote(entryId, day, draft.text().trim(), user, positiveOrNull(draft.itemId()), label(draft.label()));
+        return repo.addNote(entryId, day, text, user, positiveOrNull(draft.itemId()), label(draft.label()));
+    }
+
+    /**
+     * Story 7066 (Tony, 2026-12-10: "if I put a label, but no note, then don't reject. Just save note as the label
+     * also."): the note's text, or its label when the text is blank. Refused only when both are blank.
+     */
+    static String textOrLabel(NoteDraft draft) {
+        String text = draft == null || draft.text() == null ? "" : draft.text().trim();
+        if (!text.isEmpty()) return text;
+        String lab = draft == null ? null : label(draft.label());
+        if (lab != null) return lab;
+        throw new IllegalArgumentException("Write the note, or give it a label.");
     }
 
     /** Story 6949: change one note (its day and text); false when it is not in Echo. */
     public boolean updateNote(int noteId, NoteDraft draft, String user) {
         if (noteId <= 0) throw new IllegalArgumentException("invalid id");
-        if (draft == null || draft.text() == null || draft.text().isBlank())
-            throw new IllegalArgumentException("Write the note first.");
+        String text = textOrLabel(draft);   // Story 7066
         if (draft.noteDate() == null) throw new IllegalArgumentException("A note needs its day.");
-        return repo.updateNote(noteId, draft.noteDate(), draft.text().trim(), user, label(draft.label()));
+        return repo.updateNote(noteId, draft.noteDate(), text, user, label(draft.label()));
     }
 
     /** Story 6949: a note's label, trimmed; blank = none (the page shows the note's first line). */

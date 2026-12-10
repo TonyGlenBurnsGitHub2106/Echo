@@ -366,9 +366,10 @@
             onOpen: function (sh) { sh.querySelector('#stNoteText').focus(); },
             onSave: async function (sh, warn) {
                 var text = sh.querySelector('#stNoteText').value.trim(), day = sh.querySelector('#stNoteDay').value;
-                if (!text) { warn('Write the note first.'); return false; }
-                if (!day) { warn('A note needs its day.'); return false; }
                 var label = sh.querySelector('#stNoteLabel').value.trim();
+                if (!text) text = label;   // Story 7066: a label alone is the note
+                if (!text) { warn('Write the note, or give it a label.'); return false; }
+                if (!day) { warn('A note needs its day.'); return false; }
                 var r = await window.LWAuth.apiPost('/api/daily-work/entries/' + mId + '/notes', { noteDate: day, text: text, label: label }, 'POST');
                 if (!r || !r.ok) { warn(fail(r, 'The note was not saved.')); return false; }
                 await load(null);
@@ -565,6 +566,17 @@
         // Story 7061: the story's reviews
         loadReviews();
         $('btnStNewReview').addEventListener('click', newReview);
+        // Story 7064: Ctrl+V with a picture on the clipboard, anywhere on the page but a box being typed in, saves it to
+        // the story's Files (Tony: screenshots go to the story's Files).
+        document.addEventListener('paste', function (e) {
+            var t = e.target, typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''));
+            if (typing || !window.DWFiles || !window.DWFiles.pasteEvent || !mId) return;
+            if (window.DWSheet && window.DWSheet.isOpen && window.DWSheet.isOpen()) return;
+            var has = e.clipboardData && Array.prototype.some.call(e.clipboardData.items || [], function (it) { return it.kind === 'file' && /^image\//.test(it.type); });
+            if (!has) return;
+            setTab('files');
+            window.DWFiles.pasteEvent(e);
+        });
         $('btnStLinkReview').addEventListener('click', linkReview);
         $('stReviews').addEventListener('click', function (e) {
             var u = e.target.closest('[data-rv-unlink]');

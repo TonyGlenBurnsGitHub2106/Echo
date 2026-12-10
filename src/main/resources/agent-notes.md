@@ -8,6 +8,10 @@
      When Echo starts on a new version it leaves each new version's section in the Rex Inbox nook (AgentNotes.java).
      tools\Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.60.0
+
+None. One small change for agents: `POST /api/daily-work/entries/{id}/notes` (and the note update) now accepts a note with a `label` and an empty `text`, and saves the label as the text. A note with neither is still refused, with "Write the note, or give it a label." The echo-daily-work skill says so; re-running install-agent-skills.cmd picks it up, but nothing breaks if you do not.
+
 ## 1.59.0
 
 **One step BEFORE you re-install your skills: set `LEO_URL`.** Leonardo's address is no longer written in Echo's public repository. Your leonardo-inbox and leonardo-chat skills (and `Wait-LeoChat.ps1`) now read it from a user environment variable, `LEO_URL`, the same way your keys live in `LEO_CLIENT` and `LEO_CLIENT_KEY`.

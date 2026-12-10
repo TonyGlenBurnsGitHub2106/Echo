@@ -820,7 +820,7 @@ class DailyWorkControllerSpec extends EchoWebSpec {
         where:
         scenario               | answer                                                                                                  || code | message
         'does not find it'     | false                                                                                                   || 404  | 'That note is no longer in Echo.'
-        'refuses the input'    | { throw new IllegalArgumentException('Write the note first.') }                                         || 400  | 'Write the note first.'
+        'refuses the input'    | { throw new IllegalArgumentException('Write the note, or give it a label.') }                                         || 400  | 'Write the note, or give it a label.'
         'refuses a repeat'     | { throw new SaveRefusedException('That note is already on this story for that day. Nothing was saved.') } || 409  | 'That note is already on this story for that day. Nothing was saved.'
     }
 
@@ -872,7 +872,7 @@ class DailyWorkControllerSpec extends EchoWebSpec {
 
         where:
         scenario               | thrown                                                                                          || code | message
-        'refuses the input'    | new IllegalArgumentException('Write the note first.')                                             || 400  | 'Write the note first.'
+        'refuses the input'    | new IllegalArgumentException('Write the note, or give it a label.')                                             || 400  | 'Write the note, or give it a label.'
         'refuses a repeat'     | new SaveRefusedException('That note is already on this story for that day. Nothing was saved.')  || 409  | 'That note is already on this story for that day. Nothing was saved.'
     }
 

@@ -153,7 +153,8 @@
             onSave: async function (sh, warn) {
                 var text = sh.querySelector('#dwnText').value.trim(), day = sh.querySelector('#dwnDay').value;
                 var label = sh.querySelector('#dwnLabel').value.trim();
-                if (!text) { warn('Write the note first. To remove it, use Delete.'); return false; }
+                if (!text && !label) { warn('Write the note, or give it a label. To remove it, use Delete.'); return false; }
+                if (!text) text = label;   // Story 7066: a label alone is the note
                 if (!day) { warn('A note needs its day.'); return false; }
                 if (text === String(n.text || '').trim() && day === n.noteDate && label === String(n.label || '').trim()) return true;
                 var r = await window.LWAuth.apiPost('/api/daily-work/notes/' + n.id, { noteDate: day, text: text, label: label }, 'PUT');

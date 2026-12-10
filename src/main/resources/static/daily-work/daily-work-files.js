@@ -196,6 +196,8 @@
             + '<div class="ef-tools" data-testid="entity-file-tools">'
             + '<div class="ed-pane-actions ef-actions">'
             +   '<button type="button" class="ed-btn primary" data-ef="add" data-testid="entity-file-add-btn">+ Add Files</button>'
+            // Story 7064 (Tony: "a way to paste screenshots to stories"): the picture on the clipboard, saved as a file
+            +   '<button type="button" class="ed-btn" data-ef="paste" data-testid="entity-file-paste-btn" title="Save the screenshot on the clipboard to this story (Ctrl+V on the page does the same)">Paste screenshot</button>'
             +   '<button type="button" class="ed-btn" data-ef="select" data-testid="entity-file-select-btn">Select</button>'
             +   '<button type="button" class="ed-btn" data-ef="categories" data-testid="entity-file-categories-btn">Categories</button>'
             + '</div>'
@@ -971,6 +973,55 @@
         if (failed.length) await Picasso.error('These did not upload:\n\n' + failed.join('\n'));
     }
 
+    // ---- Story 7064: screenshots pasted straight onto the story --------------------------------------
+    // Tony (2026-12-10): "I would like a way to paste screenshots to stories ... in Echo Daily Work", and they go
+    // to the story's Files. A pasted picture is saved like any upload (Staging), named for the moment it came in.
+
+    function stamp(d) {
+        function p(n) { return (n < 10 ? '0' : '') + n; }
+        return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + '-' + p(d.getMinutes()) + '-' + p(d.getSeconds());
+    }
+    function extOf(type) { var m = /^image\/(png|jpeg|gif|webp|bmp)$/.exec(type || ''); return m ? (m[1] === 'jpeg' ? 'jpg' : m[1]) : 'png'; }
+    /** The images among clipboard items or files, renamed "Screenshot <date time>.png". */
+    function asScreenshots(blobs) {
+        var now = new Date(), out = [];
+        blobs.forEach(function (b, i) {
+            var name = 'Screenshot ' + stamp(now) + (blobs.length > 1 ? ' (' + (i + 1) + ')' : '') + '.' + extOf(b.type);
+            out.push(new File([b], name, { type: b.type || 'image/png' }));
+        });
+        return out;
+    }
+    /** Ctrl+V on the page: the images in a paste event. Answers true when it took them. */
+    async function pasteEvent(e) {
+        var items = e.clipboardData ? Array.prototype.slice.call(e.clipboardData.items || []) : [];
+        var imgs = items.filter(function (it) { return it.kind === 'file' && /^image\//.test(it.type); })
+                        .map(function (it) { return it.getAsFile(); }).filter(Boolean);
+        if (!imgs.length) return false;
+        e.preventDefault();
+        await upload(asScreenshots(imgs));
+        return true;
+    }
+    /** The Paste screenshot button: reads the clipboard (the browser may ask once). */
+    async function pasteFromClipboard() {
+        if (!navigator.clipboard || !navigator.clipboard.read) {
+            await Picasso.message('This browser cannot read pictures from the clipboard here. Press Ctrl+V on the page instead.');
+            return;
+        }
+        var blobs = [];
+        try {
+            var items = await navigator.clipboard.read();
+            for (var i = 0; i < items.length; i++) {
+                var t = items[i].types.filter(function (x) { return /^image\//.test(x); })[0];
+                if (t) blobs.push(await items[i].getType(t));
+            }
+        } catch (err) {
+            await Picasso.message('The clipboard could not be read: ' + ((err && err.message) || 'not allowed') + '. Press Ctrl+V on the page instead.');
+            return;
+        }
+        if (!blobs.length) { await Picasso.message('There is no picture on the clipboard. Take a screenshot first (Windows + Shift + S), then paste.'); return; }
+        await upload(asScreenshots(blobs));
+    }
+
     /** After files arrive: say so, open Staging where they landed, flash them, redraw. */
     async function landed(done, newIds) {
         st.flash = new Set(newIds);
@@ -1364,6 +1415,7 @@
                     break;
                 }
                 case 'add':        openAddFiles(); break;
+                case 'paste':      pasteFromClipboard(); break;   // Story 7064
                 case 'select':     setSelecting(!st.selecting); break;
                 case 'categories': K().manageCategories({ onChange: reload }); break;
                 case 'dir':
@@ -1504,6 +1556,7 @@
 
     /** Story 6949: story.js drives the tab -- init once, show when the Files tab is picked, the story's name for dialogs. */
     window.DWFiles = {
+        pasteEvent: pasteEvent,   // Story 7064: Ctrl+V on the story page
         init: function () { Page.tabs.files.init(); },
         show: function () { return Page.tabs.files.show(); },
         openFile: function (id) { return Page.tabs.files.openFile(id); },

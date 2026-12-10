@@ -1238,6 +1238,24 @@ class DailyWorkServiceSpec extends EchoSpockBaseSpec {
         got == 41
     }
 
+    // Story 7066: a label alone is the note
+    def "addNote and updateNote should save the label as the text when the text is blank"() {
+        when:
+        service.addNote(6, new NoteDraft(null, LocalDate.of(2026, 12, 10), '   ', null, '  Sprint demo  '), 'tony')
+        service.updateNote(41, new NoteDraft(41, LocalDate.of(2026, 12, 10), '', null, 'Retro'), 'tony')
+
+        then:
+        1 * repo.addNote(6, LocalDate.of(2026, 12, 10), 'Sprint demo', 'tony', null, 'Sprint demo') >> 42
+        1 * repo.updateNote(41, LocalDate.of(2026, 12, 10), 'Retro', 'tony', 'Retro') >> true
+    }
+
+    def "addNote should keep the text when both text and label are given"() {
+        when:
+        service.addNote(6, new NoteDraft(null, LocalDate.of(2026, 12, 10), 'Called Jill', null, 'Calls'), 'tony')
+
+        then:
+        1 * repo.addNote(6, LocalDate.of(2026, 12, 10), 'Called Jill', 'tony', null, 'Calls') >> 43
+    }
     def "addNote should use today when the note has no day"() {
 
         when:
@@ -1262,9 +1280,9 @@ class DailyWorkServiceSpec extends EchoSpockBaseSpec {
         scenario            | id | draft                                || message
         'a zero id'         | 0  | new NoteDraft(null, null, 'N')       || 'invalid id'
         'a negative id'     | -3 | new NoteDraft(null, null, 'N')       || 'invalid id'
-        'no body'           | 6  | null                                 || 'Write the note first.'
-        'no text'           | 6  | new NoteDraft(null, null, null)      || 'Write the note first.'
-        'blank text'        | 6  | new NoteDraft(null, null, '   ')     || 'Write the note first.'
+        'no body'           | 6  | null                                 || 'Write the note, or give it a label.'
+        'no text'           | 6  | new NoteDraft(null, null, null)      || 'Write the note, or give it a label.'
+        'blank text'        | 6  | new NoteDraft(null, null, '   ')     || 'Write the note, or give it a label.'
     }
 
     @Unroll
@@ -1904,8 +1922,8 @@ class DailyWorkServiceSpec extends EchoSpockBaseSpec {
         where:
         scenario              | id | draft                                                      || message
         'the id is zero'      | 0  | new NoteDraft(null, LocalDate.of(2026, 12, 3), 'N')        || 'invalid id'
-        'there is no body'    | 41 | null                                                       || 'Write the note first.'
-        'the text is blank'   | 41 | new NoteDraft(null, LocalDate.of(2026, 12, 3), '   ')      || 'Write the note first.'
+        'there is no body'    | 41 | null                                                       || 'Write the note, or give it a label.'
+        'the text is blank'   | 41 | new NoteDraft(null, LocalDate.of(2026, 12, 3), '   ')      || 'Write the note, or give it a label.'
         'there is no day'     | 41 | new NoteDraft(null, null, 'N')                             || 'A note needs its day.'
     }
 

@@ -35,7 +35,7 @@ html, body { margin: 0; height: 100%; background: #F3F4F6; font-family: "Segoe U
     font: inherit; font-size: 14px; background: #fff; color: #111827;
 }
 .dw-fld textarea { resize: vertical; }
-#fldWorkDone { font-size: 15px; min-height: 52px; }
+#fldWorkDone { font-size: 15px; min-height: 6.6em; }   /* 2026-12-10, Tony: opens showing at least four lines */
 .dw-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
 .dw-row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0 12px; }
 .dw-req { color: #DC2626; font-weight: 700; }   /* Story 6949: a required field */

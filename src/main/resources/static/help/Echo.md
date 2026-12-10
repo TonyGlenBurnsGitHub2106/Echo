@@ -705,6 +705,11 @@ the note about it. Daily Work -> open a story -> **Notes** tab -> the paperclip 
   note or the file takes the link with it.
 
 - **+ Add Files** (or drop files from the desktop onto the tab) uploads them. They land in **Staging**.
+- **Screenshots paste straight onto the story** (since 12/10/2026, Story 7064). Take one (Windows + Shift + S),
+  open the story and press **Ctrl+V** anywhere on the page while you are not typing in a box: the picture is
+  saved to the story's files as **Screenshot <date time>.png**, in Staging, and the page shows the Files tab.
+  The **Paste screenshot** button beside + Add Files does the same with a tap. A paste inside a text box is
+  left alone, so pasting into a note still pastes text. With no picture on the clipboard, Echo says so.
   **Scan**, **Paste text** and **New text note** in the same box work too (fixed 12/07/2026, Story 7001: they
   used to say `picasso-capture.js could not be loaded`).
 - **File to** puts a file under a category, and so does tapping one of the category chips on its card.
@@ -773,6 +778,9 @@ day and its label. Leave the label blank and the line is the note's first line. 
 note down and read the rest; Echo remembers which ones you rolled down. Two or more notes on a story get
 **Open all**. The story form shows each note's label above it. Printed notes show the label in bold over
 the text.
+
+**A label with no note** (since 12/10/2026, Story 7066). A note with a label and nothing written saves: the
+label becomes its text too. Only a note with neither is refused.
 
 **Change or delete a note** (since 12/04/2026, Story 6949). Every note shows a pencil and an x on its
 right, in the Stories and Days views and on the story's Notes tab. The pencil opens the note in its own

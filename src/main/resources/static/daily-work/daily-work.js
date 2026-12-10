@@ -459,7 +459,9 @@
         var day = $('dwNmDate').value;
         var text = $('dwNmText').value.trim();
         $('dwNmWarn').textContent = '';
-        if (!text) { $('dwNmWarn').textContent = 'Write the note first.'; $('dwNmText').focus(); return; }
+        // Story 7066: a label alone is the note
+        if (!text) text = $('dwNmLabel').value.trim();
+        if (!text) { $('dwNmWarn').textContent = 'Write the note, or give it a label.'; $('dwNmText').focus(); return; }
         if (!day) { $('dwNmWarn').textContent = 'A note needs its day.'; $('dwNmDate').focus(); return; }
         mNoteSaving = true;
         $('dwNmSave').disabled = true;

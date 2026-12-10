@@ -6,6 +6,13 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.60.0 (2026-12-10)
+
+- Daily Work: paste a screenshot straight onto a story. Press **Ctrl+V** anywhere on the story's page (not in a text box), or tap **Paste screenshot** on its Files tab. The picture is saved to the story's files as "Screenshot <date time>.png".
+- Daily Work: a note with a label and nothing written now saves, using the label as its text.
+- Daily Work: the story's **Description** box opens four lines tall.
+- Solutions: the item window's **Title** (and Due date) now runs the full width of the window, lined up with Detail.
+
 ## 1.59.0 (2026-12-10)
 
 - Security fixes from a review of Echo's public code. Nothing changes in how you use Echo, with two small exceptions:

@@ -51,7 +51,7 @@ Dates are `yyyy-MM-dd`. `status` is open, resolved or all (default all). `top` c
 
 | Do | Call | Body |
 |---|---|---|
-| Log work on a story (a dated note) | `POST $E/api/daily-work/entries/{id}/notes` | `{"noteDate":"2026-12-07","text":"What was done","label":"Optional short label"}` |
+| Log work on a story (a dated note) | `POST $E/api/daily-work/entries/{id}/notes` | `{"noteDate":"2026-12-07","text":"What was done","label":"Optional short label"}` (since 1.60.0 a label alone is enough: it becomes the text) |
 | Start a story | `POST $E/api/daily-work/entries` | see below |
 | Edit a note | `PUT $E/api/daily-work/notes/{noteId}` | `{"noteDate","text","label"}` |
 | Add an action item | `POST $E/api/daily-work/entries/{id}/items` | `{"title":"Call billing","parentId":null,"dueDate":null,"day":"2026-12-07"}` |
