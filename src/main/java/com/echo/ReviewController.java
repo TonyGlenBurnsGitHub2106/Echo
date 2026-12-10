@@ -47,7 +47,9 @@ import java.util.function.Supplier;
  *   GET    /api/reviews/kinds                                the kinds of review and their round templates
  *   POST   /api/reviews/kinds  /  PUT /api/reviews/kinds/{id} {name, roundTemplate, active}
  *
- * Signed-in people only. Not on any agent's allowlist, and not in the agent contract (api-spec.md).
+ * Signed-in people, and (Story 7060, Tony 2026-12-10: "Echo lives on his server ... He should have full rights") an agent
+ * whose key allows /api/reviews/. The agent's reference is its echo-reviews skill (agent-skills), as Daily Work's is
+ * echo-daily-work; neither is in the Solutions contract (api-spec.md).
  */
 @RestController
 @RequestMapping("/api/reviews")

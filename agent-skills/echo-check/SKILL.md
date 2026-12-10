@@ -31,9 +31,13 @@ Invoke-RestMethod "{{ECHO_URL}}/api/daily-work/entries?status=open" -Headers $h
 ```
 
 - Never print, log or paste the key, and never copy it into a file. Read it from the variable each time.
-- **403** = that path is not on your allowlist. Do NOT go around it (no house key, no SQL writes). Tell
-  Tony which path, and that he adds it in Echo -> Admin -> API Clients -> your client -> allowed paths.
-  Your allowlist should hold `/api/solutions/` and `/api/daily-work/`.
+- **403** = that path is not on your allowlist. **Tony's policy (2026-12-10):** "For any vertical we develop in Echo,
+  the user of Echo should have full rights to the DB and the API. Echo lives with the user in the user's house." You
+  and Tony are Echo's users. So a 403 on one of Echo's own verticals is a missing path, not a "no": add the path to
+  your own key (Echo, Admin, API Clients, your client, allowed paths, or your `ApiClient` row) and tell Tony in one
+  line. Your allowlist should hold every vertical: `/api/solutions/;/api/daily-work/;/api/reviews/;/api/reading-nook/;/api/notifications/`.
+  Each new vertical's Rex Inbox note names its path. Sign-in, keys, API-client administration, system control and
+  the login vault stay closed to every key in Echo's code, whatever the list says: those protect the keys themselves.
 - **503** with `databaseDown` = Echo cannot reach SQL Server. Read `{{ECHO_HOME}}\logs\echo.log` first.
 - **No answer at all** = Echo is not running. Tony starts it with `start-echo.cmd` in the Echo folder.
 - Everything you write is signed with your client name. That is the record of who did what.

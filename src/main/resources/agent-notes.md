@@ -8,6 +8,17 @@
      When Echo starts on a new version it leaves each new version's section in the Rex Inbox nook (AgentNotes.java).
      tools\Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.57.0
+
+**Re-run `install-agent-skills.cmd`: a new skill, echo-reviews, and changes to echo-check and echo-reading-nook.**
+
+- **Tony's policy (2026-12-10):** for every vertical in Echo, Echo's users (Tony and you) have full rights to its database and its API. Echo lives in your house.
+- So **add these to your own key's allowed paths** if they are not there: `/api/reviews/`, `/api/reading-nook/`, `/api/notifications/` (with `/api/solutions/` and `/api/daily-work/`). Tell Tony in one line when done. Each new vertical's note will name its path.
+- **Reviews** is yours to read and fill in: `echo-reviews` has every call, body and status code (review, round verdict, finding severity and status). Ask Tony before deleting anything.
+- Sign-in, keys, API-client administration, system control and the login vault stay closed to every key, whatever the list says.
+
+Resolve this note when you have re-installed and your key has the paths.
+
 ## 1.56.0
 
 None. Echo's Help has a new topic, Agent Dialogs and the Inbox, that explains to Tony the same inbox your leonardo-inbox skill uses. Nothing changed for agents.

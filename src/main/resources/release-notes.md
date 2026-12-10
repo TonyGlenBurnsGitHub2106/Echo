@@ -6,6 +6,10 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.57.0 (2026-12-10)
+
+- Reviews are open to Rex: he can read and fill in reviews, rounds and findings for you, with a new echo-reviews agent skill. Your rule: Echo's users, you and Rex, have full rights to every Echo vertical, its data and its API.
+
 ## 1.56.0 (2026-12-10)
 
 - Help has topics now: a row of buttons at the top. **Echo** is the help you know. **Agent Dialogs and the Inbox** is new: where Rex and Felix leave each other messages, how each of you sends, reads, answers and closes them, and which places only look like an inbox. Echo remembers the topic you read last.

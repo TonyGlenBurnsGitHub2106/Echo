@@ -5,6 +5,7 @@
 |---|---|
 | "check Echo", "is Echo up", Echo, the work app | `echo-check` (always first for Echo) |
 | "check Daily Work", a story number (W-142), "my notes on X", "log work", "what did I do on ...", resolve | `echo-daily-work` |
+| Reviews, "fill in the review", a round, a finding, a verdict, R-12 | `echo-reviews` |
 | "query Echo", "look in the Echo DB", a count Echo's API does not give | `echo-db` (read; data changes with care; never code) |
 | Solutions, the tracker, a project or item, the runbook | `echo-solutions` |
 | "go to the Leonardo chat named X", "join the room", "wait in the chat" | `leonardo-chat` |
