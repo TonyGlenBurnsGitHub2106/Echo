@@ -145,6 +145,15 @@ signed release, or one whose version is not higher than the running jar's (unles
 the git clone only to the signed release's commit, so the scripts it runs came with that release.
 `-TrustNewKey` takes GitHub's key instead, for a real key change. `-Build` keeps the old unsigned pull.
 
+**Update times (12/09/2026, Leonardo Story 7045).** `Update-Echo.ps1` keeps a list of steps in memory
+(`Start-UpdateStep` / `Stop-UpdateStep`); `Install-EchoDatabase.ps1 -Timings` adds one per part of the database
+step. The whole is the wall clock from the Update button's `started` in `logs\update-state.json` (written by
+`EchoUpdater`, to the millisecond) or the PowerShell process start, to the end. In `finally`,
+`Save-EchoUpdateRun` (EchoCommon.ps1) writes the run and every step in ONE call, `stp_UpdateRun_Save` (steps as
+XML), and never throws. Tables `UpdateRun` / `UpdateRunStep` (+ `_LOG`, triggers). The page reads
+`GET /api/system/update/runs` (`stp_UpdateRun_List`, `stp_UpdateRunStep_ListForPage`,
+`stp_UpdateRun_StepAverages`), fenced from agents like all of `/api/system/`.
+
 **Files.** `echo.files.path` (default `EchoFiles` beside the jar), `EchoFiles\<solutionId>\<random>-<name>`,
 StorageCode `local`; a removed file moves to `EchoFiles\trash`. Downloads are always attachments; a web
 page is drawn in a sandboxed frame, as in LeonardoWeb.
@@ -339,7 +348,7 @@ Every page has the icon band across the top, exactly as in LeonardoWeb:
 | Logout (right) | Sign out |
 
 The main menu has the **Quick Launch** row, a **Solutions** section, a **Work** section (Daily Work),
-and an **Echo** section for housekeeping (Manage Quick Launch, API Clients, Update Echo, Release Notes, Settings, Help). Tap a section's heading to fold or
+and an **Echo** section for housekeeping (Manage Quick Launch, API Clients, Update Echo, Release Notes, Update Times, Settings, Help). Tap a section's heading to fold or
 open it; **Fold all** / **Open all** works them all at once. Echo remembers which sections you
 folded, in its database, so every browser you use sees the same menu.
 
@@ -946,9 +955,11 @@ header still says what is showing (for example "Days | Week of 11/30/2026 to 12/
 
 **Each story rolls up** to its title (a story with no title shows the first line of what you did), with
 the day of its last activity (Stories) or its time or "note" (Days), and how many notes it has. Tap it
-to see the rest. Echo remembers which ones you rolled down. **Fold all** steps through the levels: in
-the Days view, from all folded, **Open days** opens the days with the stories rolled up, **Open all**
-opens everything, **Fold all** folds it all again.
+to see the rest. Echo remembers which ones you rolled down. The **fold button** on the list's heading steps
+through the levels: in the Days view, from all folded, it opens the days with the stories rolled up, then
+opens everything, then folds it all again. Since 12/09/2026 (Story 7049) it is the To Do tab's double wedge:
+&#9662; opens the days, &#9662;&#9662; opens everything, &#9656;&#9656; folds everything to one line, and
+holding the pointer over it says what the next tap does.
 
 - Every story's title line has **Open**, **Edit** and **Resolve** (or **Reopen**), rolled up or not (since
   12/04/2026, Story 6949); on a phone they sit on their own line under the title. Tap the title itself to
@@ -1026,13 +1037,32 @@ Since 12/09/2026 (Echo 1.48.0, Story 7043), Echo has a Reading Nook, like Leonar
 - **Inbox** is for notes and files you want to read later. **+ Note** writes a note (with bold, lists and links,
   as in Daily Work) into the nook you are on. **Add files** puts files there.
 - **Archive** keeps what you have read. **Back to Inbox** returns one.
-- Each file has **View** (a sepia page; a Markdown note shows formatted), **To ...** buttons to move it to another
-  nook, and **Delete**, which asks first and moves it to the nook's trash folder, never off the disk. In View,
-  **Reader** opens it in the Echo Reader and **Download** saves it. A file that is not text downloads when you
-  tap it. **Print** makes a list of the nook you are on.
+- Each file has **View** (a sepia page; a Markdown note shows formatted), **Move**, **Copy**, **Rename** and
+  **Delete**. Delete asks first and moves the file to the **Trash** nook. In View: **Edit** (a note, in the same
+  sheet as + Note), **Print** (Echo's Print dialog: print, display, download or copy), **Reader** (the Echo
+  Reader) and **Download**. A file that is not text downloads when you tap it.
 - The nook you were on is remembered.
-- **Where the files are:** in the Echo folder, under `EchoFiles\reading-nook\` (inbox, notifications, archive,
-  trash). Echo's backup saves the database only, so like the other files in EchoFiles they are not in it.
+- **Where the files are:** in the Echo folder, under `EchoFiles\reading-nook\` (one folder per nook). Echo's backup
+  saves the database only, so like the other files in EchoFiles they are not in it.
+
+Since 12/09/2026 (Echo 1.49.0, Stories 7047 to 7049), the nook does what Leonardo's does, where it makes sense:
+
+- **Nooks of your own.** **+ Nook** adds one: a name and a line saying what goes there. On its own tab,
+  **Rename nook** changes them, and **Remove nook** takes away an empty one (its files are never lost with it).
+  They show on the main menu too, with their counts.
+- **The Rex Inbox** is a nook for Rex (your agent at work). Every Echo update leaves him a note there saying what
+  changed for him and which of his skills to use. He reads it and moves it to Archive.
+- **Trash.** Deleted files wait here. **Restore** puts one back in Inbox. **Empty Trash** asks twice, then sends
+  everything in it to the Windows Recycle Bin, so even that can be undone from there.
+- **Drag and drop.** Drag a file onto another nook's tab to move it there (on the phone: hold the file for half a
+  second, then drag). Drop files from Windows onto the page to add them to the nook you are on, or onto a tab
+  to add them to that nook.
+- **Several at once.** **Select** puts a box on every file: **Move**, **Download zip** or **Delete** the ones you
+  chose (in the Trash: **Restore**). Dragging a chosen file moves all the chosen ones.
+- **Search** looks through every nook, in file names and in the words of notes, and says which nook each is in.
+- **Print** prints the list of the nook you are on, or of the search, through Echo's Print dialog.
+- **Open folder** shows the nook's folder in Explorer.
+- Not brought over from Leonardo, because Echo has no place for them: e-mailing a file, and Leonardo Files.
 
 ### Starting with Windows
 
@@ -1077,6 +1107,25 @@ Main menu -> Echo -> Settings:
   those), and then the notification names them. Any update that fails leaves a notification saying why. The
   Update Echo card here shows a yellow warning, listing the files, whenever the folder has such changes, so you
   see them before you press Update.
+- **Update Times** (since 12/09/2026, Leonardo Story 7045). How long each update took, piece by piece. Open it
+  from the **Update Times** button beside Update Echo here, from the Update Echo window, or from the main menu:
+  Echo -> Update Times.
+  - **Where the time goes** sums up the last 10 finished updates: each step's average and longest time, with
+    the slowest step in bold.
+  - Below it, every update has a card, newest first. The header shows when it finished, the versions it went
+    from and to, how it ended (Done, Already up to date or Failed) and how long it took. Tap it to see every
+    step: when it started, how long it took, a bar for its share of the whole, and a detail (the size of the
+    download, how many database scripts ran).
+  - **Between the steps** is time no step accounts for. **The whole update** is timed on its own clock, from
+    the moment you press Update (or the window starts) to the end, so it shows if the whole ever takes longer
+    than its parts.
+  - The database step is broken into its parts (tables, procedures, triggers and so on), so you can see which
+    part is slow.
+  - Echo remembers which cards you opened. **Fold all** / **Open all** works them all; **Print** prints what the
+    page shows.
+  - A failed update is timed too, up to the step that failed, when the database can still be reached.
+  - Updates are timed from the second update after Echo 1.49.0 arrives: the first one still runs the old
+    update steps.
 - **Start with Windows** (since 12/08/2026, Story 7012). Whether Echo starts when you sign in to Windows,
   and how the last start went. See *Starting with Windows*.
 - **Page themes.** Opens the Page Themes window (see *Page themes*), or resets every page to Default.

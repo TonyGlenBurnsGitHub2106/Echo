@@ -13,12 +13,12 @@
     <link rel="apple-touch-icon" href="/icons/icon-192.png">
     <link rel="stylesheet" href="picasso-base.css?v=6">
     <link rel="stylesheet" href="/quick-launch/quick-launch.css?v=17">
-    <link rel="stylesheet" href="/settings/update-echo.css?v=1">
+    <link rel="stylesheet" href="/settings/update-echo.css?v=2">
     <script src="/picasso-voice.js?v=14" defer></script>
     <script src="/auth.js?v=38" defer></script>
     <script src="/picasso-nav.js?v=1" defer></script>
     <script src="/quick-launch/quick-launch.js?v=47" defer></script>
-    <script src="/settings/update-echo.js?v=2" defer></script>
+    <script src="/settings/update-echo.js?v=3" defer></script>
     <!-- Story 7015: What's new in Echo (folded), above Quick Launch, when an update brought notes you have not read -->
     <link rel="stylesheet" href="/release-notes/release-notes.css?v=2">
     <script src="/release-notes/release-notes-common.js?v=2" defer></script>
@@ -26,7 +26,7 @@
     <!-- Story 7012: a plain-words band when Echo runs but its database does not answer. -->
     <script src="/system/database-down.js?v=1" defer></script>
     <!-- Story 7043: the Reading Nook counts on the menu -->
-    <script src="/reading-nook/nook-count.js?v=1" defer></script>
+    <script src="/reading-nook/nook-count.js?v=2" defer></script>
     <style>
         /* ---- Login card -------------------------------------------------------- */
         #loginView {
@@ -216,9 +216,12 @@
             <!-- Story 7043: the Reading Nook; Notifications carries the unread count, like Leonardo's -->
             <div class="report-links" data-section="nook">
                 <h2>Reading Nook</h2>
+                <!-- Story 7047: nook-count.js redraws these from /api/reading-nook/nooks (the nooks you add come before Trash) -->
+                <div data-nook-links>
                 <a href="/reading-nook/reading-nook.html?view=inbox" data-testid="nav-nook-inbox">Inbox <span class="nav-count" data-nook-count="inbox"></span></a>
                 <a href="/reading-nook/reading-nook.html?view=notifications" data-testid="nav-nook-notifications">Notifications <span class="nav-count hot" data-nook-count="notifications"></span></a>
                 <a href="/reading-nook/reading-nook.html?view=archive" data-testid="nav-nook-archive">Archive</a>
+                </div>
             </div>
             <div class="report-links" data-section="echo">
                 <h2>Echo</h2>
@@ -227,6 +230,8 @@
                 <!-- Story 6935: opens the Update Echo modal in place here; from the Main menu elsewhere it lands on Settings with the modal open -->
                 <a href="/settings/settings.html?update=1" data-echo-update data-testid="nav-update-echo">Update Echo</a>
                 <a href="/release-notes/release-notes.html" data-testid="nav-release-notes">Release Notes (what each update brought)</a>
+                <!-- Leonardo Story 7045: how long each update took, piece by piece -->
+                <a href="/settings/update-times.html" data-testid="nav-update-times">Update Times (how long each update took)</a>
                 <a href="/settings/settings.html" data-testid="nav-settings">Settings (password, sign out everywhere, update Echo, about Echo)</a>
                 <a href="/help/help.html" data-testid="nav-help">Help</a>
             </div>

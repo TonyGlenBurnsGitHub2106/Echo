@@ -6,6 +6,20 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.49.0 (2026-12-09)
+- Reading Nook: add nooks of your own (+ Nook), rename them, and remove an empty one. They show on the main menu with their counts.
+- A Rex Inbox nook, where every Echo update leaves Rex a note saying what changed for him and which of his skills to use.
+- The Trash is a nook you can see. Delete moves a file there, Restore brings it back, and Empty Trash (it asks twice) sends everything in it to the Windows Recycle Bin.
+- Drag a file onto another nook's tab to move it (on the phone, hold the file, then drag). Drop files from Windows onto the page to add them.
+- Select to choose several files: move them, download them as one zip, or delete them.
+- Each file: Move, Copy, Rename, Delete, and in View: Edit (for notes), Print (Echo's own Print dialog), Reader and Download.
+- Search looks through every nook, in names and in the words of notes.
+- Print prints the nook's list (or the search) through Echo's Print dialog. Open folder shows the nook in Explorer.
+- Daily Work: the Stories tab's fold button is the same double wedge as on To Do, and says what the next tap does.
+- Update Times: every update is now timed, piece by piece. Main menu, Echo, Update Times (also a button on Settings' Update Echo card and in the Update Echo window) shows where the time goes over the last 10 updates, then each update with every step, how long it took, the time between the steps, and the whole update timed from the moment you press Update.
+- The database step is broken into its parts (tables, procedures, triggers and so on), so a slow part shows up.
+- Updates are timed from the second update after 1.49.0 arrives: the first one still runs the old update steps.
+
 ## 1.48.0 (2026-12-09)
 - A Reading Nook, like Leonardo's, with Inbox, Notifications and Archive. The main menu has a Reading Nook section, and Notifications shows how many you have not read, on the menu and on its new Quick Launch tile.
 - Update Echo no longer stops when files in the Echo folder were changed: it sets the changes aside (nothing is lost), updates, and leaves a notification listing every file and how to get it back. A failed update leaves a notification too.
