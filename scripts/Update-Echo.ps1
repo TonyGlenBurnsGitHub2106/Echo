@@ -111,6 +111,8 @@ function Write-UpdateState([string]$State, [string]$Message) {
         pid      = [string]$PID
         log      = $logName
         release  = $releaseTag
+        fromVersion = $fromVersion       # Leonardo Story 7073: the versions, for Settings -> Update Echo
+        toVersion   = $releaseVersion
     }
     [IO.File]::WriteAllText($statePath, ($s | ConvertTo-Json))
 }

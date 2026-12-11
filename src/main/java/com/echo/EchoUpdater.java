@@ -96,6 +96,8 @@ public class EchoUpdater {
         out.put("started", state.getOrDefault("started", ""));
         out.put("finished", state.getOrDefault("finished", ""));
         out.put("release", state.getOrDefault("release", ""));
+        out.put("fromVersion", state.getOrDefault("fromVersion", ""));   // Leonardo Story 7073 (empty from older update scripts)
+        out.put("toVersion", state.getOrDefault("toVersion", ""));
         boolean running = isRunning(state);
         if (!running && ("running".equals(out.get("state")) || "starting".equals(out.get("state")))) {
             out.put("state", "failed");

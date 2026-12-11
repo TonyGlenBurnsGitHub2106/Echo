@@ -85,10 +85,20 @@
 
     function summary(d) {
         if (!d) return '';
-        var cur = d.current && d.current.tag ? 'Running release ' + d.current.tag + ' (installed ' + stamp(d.current.installed) + ').'
+        // Leonardo Story 7073: the version comes first ("Running Echo 1.62.1 ..."), and a last update whose message
+        // names no version (written by an older update script) says which version it brought.
+        var ver = d.current && d.current.version ? 'Echo ' + d.current.version : '';
+        var cur = d.current && d.current.tag ? 'Running ' + (ver ? ver + ', release ' : 'release ') + d.current.tag + ' (installed ' + stamp(d.current.installed) + ').'
                                              : 'Running a copy built on this computer.';
         if (d.state === 'running' || d.state === 'starting') return cur + ' Updating now...';
-        if (d.state && d.state !== 'none') return cur + ' Last update (' + stamp(d.finished || d.started) + '): ' + d.message;
+        if (d.state && d.state !== 'none') {
+            var msg = String(d.message || '');
+            if (d.state === 'done' && !/version/i.test(msg)) {
+                var from = d.fromVersion ? 'from version ' + d.fromVersion + ' ' : '';
+                if (d.current && d.current.version) msg += ' It went ' + from + 'to version ' + d.current.version + '.';
+            }
+            return cur + ' Last update (' + stamp(d.finished || d.started) + '): ' + msg;
+        }
         return cur + ' No update has run from this Echo yet.';
     }
     function stateClass(d) {
@@ -121,6 +131,7 @@
 
     async function loadStatus() {
         var r = await window.LWAuth.apiGet('/api/system/update/status');
+        if (r && r.ok) await fillFromVersion(r.data);
         if (r && r.ok) paintStatus(r.data);
         else paintText(window.LWAuth.errorText(r, 'Reading the update status failed'), 'bad');
         return r;
@@ -181,6 +192,15 @@
         if (d.state === 'done' && before && after && before !== after) msg = 'Echo went from version ' + before + ' to version ' + after + ' and is running.';
         else if (d.state === 'uptodate' && after) msg = 'Echo is already up to date at version ' + after + '. Nothing was changed.';
         await window.Picasso.message(msg, { title: 'Update Echo' });
+    }
+    /** Leonardo Story 7073: an update made by an older update script did not record the version it came from; the
+     *  release notes know it (the version that ran here before this one). */
+    async function fillFromVersion(d) {
+        if (!d || d.state !== 'done' || d.fromVersion) return;
+        try {
+            var n = await window.LWAuth.apiGet('/api/system/release-notes');
+            if (n && n.ok && n.data && n.data.previous) d.fromVersion = String(n.data.previous);
+        } catch (e) { /* the message still names the version it went to */ }
     }
     /** Leonardo Story 7073: the running version (Settings -> About Echo), or '' when it cannot be read. */
     async function aboutVersion() {

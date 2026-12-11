@@ -1233,7 +1233,7 @@ Main menu -> Echo -> Settings:
 - **Update Echo.** Also on the main menu: Echo -> Update Echo (12/04/2026, Story 6935), and as an **Update Echo** tile on
   Quick Launch (the update adds it once; remove it and it stays removed). Either way
   it opens the **Update Echo** window: the version and release Echo is running, how the last update
-  went, **Update now**, **Refresh**, and the update log. **Update now** gets the newest Echo, backs up the
+  went (from which version to which, since 12/11/2026), **Update now**, **Refresh**, and the update log. **Update now** gets the newest Echo, backs up the
   database, updates it and restarts. Echo is away for a minute or so; the window waits, shows the
   log as it goes, then says how it went, naming the versions: "Echo went from version 1.61.0 to version 1.62.0"
   (since 12/11/2026, Leonardo Story 7073). Close the window any time; the update carries on. If Echo was already up to date it says so and changes

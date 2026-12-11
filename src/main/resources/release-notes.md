@@ -6,6 +6,10 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.62.1 (2026-12-11)
+
+- Update Echo: the window and the Settings card now start with the version Echo is running ("Running Echo 1.62.1, release ..."), and the last update says which version it went from and to, even when an older update wrote its message without them.
+
 ## 1.62.0 (2026-12-11)
 
 - Update Times: every column heading sorts. Time, Share of the whole, Average, Longest, Steps and In sort as numbers, largest first. Tap the same heading again to turn it around. The first column puts things back in the order they happened. Echo remembers the sort.
