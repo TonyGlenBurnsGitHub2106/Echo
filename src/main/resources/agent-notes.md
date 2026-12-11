@@ -8,6 +8,10 @@
      When Echo starts on a new version it leaves each new version's section in the Rex Inbox nook (AgentNotes.java).
      tools\Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.62.0
+
+None. Page changes to Update Times and the Update Echo window; the API is unchanged.
+
 ## 1.61.0
 
 None. A page change in Daily Work (a switch on the story form). To put a story first in To Do through the API, use the existing `PUT /api/daily-work/entries/todo-order` with `{"entryIds": [id]}`: the rest keep their order.

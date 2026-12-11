@@ -245,8 +245,8 @@ try {
             if (-not $ran -or -not $ran.version) { Write-EchoRelease $root $release }
             Stop-UpdateStep
             Write-Host "Echo is already up to date (release $($release.Tag))." -ForegroundColor Green
-            $outcome = 'uptodate'; $outcomeMessage = "Echo was already up to date (release $($release.Tag)). Nothing was changed."
-            Write-UpdateState 'uptodate' "Echo is already up to date (release $($release.Tag)). Nothing was changed."
+            $outcome = 'uptodate'; $outcomeMessage = "Echo was already up to date at version $($release.Version) (release $($release.Tag)). Nothing was changed."   # Leonardo Story 7073"
+            Write-UpdateState 'uptodate' "Echo is already up to date at version $($release.Version) (release $($release.Tag)). Nothing was changed."
         } else {
             Start-UpdateStep 'Download the program'
             $download = if ($sameProgram) { $null } else { Get-EchoReleaseJar -Root $root -Release $release }
@@ -294,8 +294,8 @@ try {
             if (-not $started) { throw 'Echo did not answer after the restart. See logs\echo.log.' }
             Write-EchoRelease $root $release
             Write-Host "Echo is up to date (release $($release.Tag))." -ForegroundColor Green
-            $outcome = 'done'; $outcomeMessage = "Echo was updated to release $($release.Tag) and is running."
-            Write-UpdateState 'done' "Echo is updated to release $($release.Tag) and running."
+            $outcome = 'done'; $outcomeMessage = "Echo went from version $fromVersion to version $($release.Version) and is running (release $($release.Tag))."   # Leonardo Story 7073"
+            Write-UpdateState 'done' "Echo went from version $fromVersion to version $($release.Version) and is running (release $($release.Tag))."
         }
     }
 } catch {

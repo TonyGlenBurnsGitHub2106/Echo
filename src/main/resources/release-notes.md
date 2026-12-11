@@ -6,6 +6,12 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.62.0 (2026-12-11)
+
+- Update Times: every column heading sorts. Time, Share of the whole, Average, Longest, Steps and In sort as numbers, largest first. Tap the same heading again to turn it around. The first column puts things back in the order they happened. Echo remembers the sort.
+- Update Times: the Took column is now Time, and every heading sits right over its numbers. A category's drill button says See steps.
+- Update Echo: the message at the end names the versions, for example "Echo went from version 1.61.0 to version 1.62.0 and is running."
+
 ## 1.61.0 (2026-12-11)
 
 - Daily Work: a story's Edit form (and a new story's) has a switch at the top, Put it at the top of To Do. Turn it on and Save, and the story goes first in To Do, ahead of everything else, while the rest keep their order. It is off each time the form opens.

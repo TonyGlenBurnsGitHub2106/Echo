@@ -67,3 +67,11 @@
 .ut-x { position: absolute; top: 10px; right: 10px; width: 34px; height: 34px; border: 1px solid #D1D5DB; border-radius: 50%; background: #fff;
         font-size: 18px; line-height: 1; color: #4B5563; cursor: pointer; }
 .ut-x:hover { background: #F3F4F6; }
+
+/* Leonardo Story 7073: a heading sits over its numbers, and every heading sorts */
+.ut-steps th.num { text-align: right; }
+.ut-steps th.ut-sortable { cursor: pointer; user-select: none; }
+.ut-steps th.ut-sortable:hover { color: #1F2937; text-decoration: underline; }
+.ut-steps th.ut-sortable:focus-visible { outline: 2px solid #2563EB; outline-offset: -2px; }
+.ut-steps th.ut-sorted { color: #1D4ED8; }
+.ut-arrow { font-size: 8pt; margin: 0 4px; }

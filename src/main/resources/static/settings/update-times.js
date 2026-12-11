@@ -82,21 +82,72 @@
         return out;
     }
     function view() { return vsGet('view') === 'steps' ? 'steps' : 'categories'; }
+
+    // ---- Leonardo Story 7073: every column sorts --------------------------------------------------------------------
+    // Tony: "sort the time it took as a number and share of the whole, descending or sort naturally, which would be the
+    // order in which things happened ... if that is already the sort then toggle ascending or descending." One sort per
+    // kind of table, remembered (echo.ut.sort.<kind> = "col:dir"): cat (an update's categories), avgcat (the category
+    // averages), steps (an update's steps, and a category's steps in the drill-down), avg (the step averages, and their
+    // drill-down). Keys are NUMBERS (milliseconds, counts, the order things happened), never the shown text. "natural" is
+    // the order things happened. Between the steps and the whole update always stay at the bottom.
+    var NUM_FIRST_DESC = { time: 1, share: 1, avg: 1, max: 1, steps: 1, 'in': 1 };
+    function getSort(kind) {
+        var v = String(vsGet('sort.' + kind) || '').split(':');
+        return { col: v[0] || 'natural', dir: v[1] === 'desc' ? 'desc' : 'asc' };
+    }
+    function sortRows(kind, rows) {
+        var s = getSort(kind);
+        return rows.slice().sort(function (a, b) {
+            var x = Number(a.k[s.col]), y = Number(b.k[s.col]);
+            if (isNaN(x)) x = 0;
+            if (isNaN(y)) y = 0;
+            var c = x - y;
+            if (s.dir === 'desc') c = -c;
+            return c || (a.k.natural - b.k.natural);
+        }).map(function (r) { return r.html; }).join('');
+    }
+    /** A column heading; on screen it sorts (click or Enter), shows its arrow when it is the sort. */
+    function th(kind, col, label, cls, forPrint) {
+        var c = cls ? ' class="' + cls + '"' : '';
+        if (forPrint || !col) return '<th' + c + '>' + label + '</th>';
+        var s = getSort(kind), on = s.col === col;
+        var arrow = on ? '<span class="ut-arrow" aria-hidden="true">' + (s.dir === 'desc' ? '&#9660;' : '&#9650;') + '</span>' : '';
+        return '<th class="' + (cls ? cls + ' ' : '') + 'ut-sortable' + (on ? ' ut-sorted' : '') + '" data-sort-kind="' + kind + '" data-sort-col="' + col + '"' +
+               ' tabindex="0" role="button" aria-sort="' + (on ? (s.dir === 'desc' ? 'descending' : 'ascending') : 'none') + '"' +
+               ' title="' + (col === 'natural' ? 'Sort in the order things happened' : 'Sort by this column') + (on ? '; tap again to reverse' : '') + '"' +
+               ' data-testid="ut-sort-' + kind + '-' + col + '">' + (cls && cls.indexOf('num') >= 0 ? arrow + label : label + arrow) + '</th>';
+    }
+    function onSort(e) {
+        var h = e.target.closest('th[data-sort-col]');
+        if (!h) return;
+        if (e.type === 'keydown') { if (e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); }
+        e.stopPropagation();
+        var kind = h.getAttribute('data-sort-kind'), col = h.getAttribute('data-sort-col'), s = getSort(kind);
+        var dir = s.col === col ? (s.dir === 'asc' ? 'desc' : 'asc') : (NUM_FIRST_DESC[col] ? 'desc' : 'asc');
+        vsSet('sort.' + kind, col + ':' + dir);
+        paint();
+        if ($('utDrill').classList.contains('open') && mLastDrill) mLastDrill();
+        var again = document.querySelector('[data-testid="ut-sort-' + kind + '-' + col + '"]');
+        if (again && e.type === 'keydown') again.focus();
+    }
+    var mLastDrill = null;
     function bar(ms, base, cls, forPrint) {
         return forPrint ? '' : '<td class="bar"><div class="ut-bar ' + (cls || '') + '" style="width:' + Math.min(100, Math.round((Number(ms) || 0) * 100 / Math.max(1, base))) + '%"></div></td>';
     }
     function catTable(r, forPrint) {
         var cats = categoriesOf(r), base = Math.max(1, r.wholeMs), biggest = null;
         cats.forEach(function (c) { if (c.steps.length && (!biggest || c.ms > biggest.ms)) biggest = c; });
-        return '<table class="ut-steps ut-cats" data-testid="ut-cat-table"><thead><tr><th>Category</th><th class="num">Took</th><th class="num">Steps</th>' +
-               (forPrint ? '' : '<th class="bar">Share of the whole</th><th class="go"></th>') + '</tr></thead><tbody>' +
-               cats.map(function (c) {
+        return '<table class="ut-steps ut-cats" data-testid="ut-cat-table"><thead><tr>' + th('cat', 'natural', 'Category', '', forPrint) +
+               th('cat', 'time', 'Time', 'num', forPrint) + th('cat', 'steps', 'Steps', 'num', forPrint) +
+               (forPrint ? '' : th('cat', 'share', 'Share of the whole', 'bar', false) + '<th class="go"></th>') + '</tr></thead><tbody>' +
+               sortRows('cat', cats.map(function (c, i) {
                    var drill = !forPrint && c.steps.length;
-                   return '<tr class="' + (c === biggest ? 'slowest' : '') + (drill ? ' ut-drillrow' : '') + '" data-cat="' + c.cat.key + '" data-testid="ut-cat-row">' +
+                   return { k: { natural: i, time: c.ms, share: c.ms, steps: c.steps.length },
+                            html: '<tr class="' + (c === biggest ? 'slowest' : '') + (drill ? ' ut-drillrow' : '') + '" data-cat="' + c.cat.key + '" data-testid="ut-cat-row">' +
                           '<td class="name">' + esc(c.cat.name) + '</td><td class="num">' + secs(c.ms) + '</td><td class="num">' + c.steps.length + '</td>' +
                           bar(c.ms, base, '', forPrint) +
-                          (forPrint ? '' : '<td class="go">' + (drill ? '<button type="button" class="ut-btn ut-small" data-drill="' + c.cat.key + '" data-testid="ut-cat-drill">Steps</button>' : '') + '</td>') + '</tr>';
-               }).join('') +
+                          (forPrint ? '' : '<td class="go">' + (drill ? '<button type="button" class="ut-btn ut-small" data-drill="' + c.cat.key + '" data-testid="ut-cat-drill">See steps</button>' : '') + '</td>') + '</tr>' };
+               })) +
                '<tr class="between" data-testid="ut-between-row"><td class="name">Between the steps</td><td class="num">' + secs(r.betweenMs) + '</td><td></td>' +
                  bar(r.betweenMs, base, 'between', forPrint) + (forPrint ? '' : '<td></td>') + '</tr>' +
                '<tr class="whole" data-testid="ut-whole-row"><td class="name">The whole update</td><td class="num">' + secs(r.wholeMs) + '</td><td class="num">' + (r.steps || []).length + '</td>' +
@@ -125,13 +176,16 @@
             var drill = !forPrint && key;
             return '<tr class="' + cls + (drill ? ' ut-drillrow' : '') + '"' + (key ? ' data-cat="' + key + '"' : '') + ' data-testid="ut-avg-cat-row"><td class="name">' + esc(name) + '</td>' +
                    '<td class="num">' + secs(avg) + '</td><td class="num">' + secs(max) + '</td><td class="num">' + inn + '</td>' + bar(avg, base, barCls, forPrint) +
-                   (forPrint ? '' : '<td class="go">' + (drill ? '<button type="button" class="ut-btn ut-small" data-drill-avg="' + key + '" data-testid="ut-avg-cat-drill">Steps</button>' : '') + '</td>') + '</tr>';
+                   (forPrint ? '' : '<td class="go">' + (drill ? '<button type="button" class="ut-btn ut-small" data-drill-avg="' + key + '" data-testid="ut-avg-cat-drill">See steps</button>' : '') + '</td>') + '</tr>';
         }
-        return '<table class="ut-steps ut-cats" data-testid="ut-avg-cat-table"><thead><tr><th>Category</th><th class="num">Average</th><th class="num">Longest</th><th class="num">In</th>' +
-               (forPrint ? '' : '<th class="bar">Share of the whole</th><th class="go"></th>') + '</tr></thead><tbody>' +
-               a.rows.map(function (r) {
-                   return line(r === biggest ? 'slowest' : '', r.cat.name, r.runs ? r.total / r.runs : 0, r.max, r.runs + ' of ' + a.n, '', r.runs ? r.cat.key : null);
-               }).join('') +
+        return '<table class="ut-steps ut-cats" data-testid="ut-avg-cat-table"><thead><tr>' + th('avgcat', 'natural', 'Category', '', forPrint) +
+               th('avgcat', 'avg', 'Average', 'num', forPrint) + th('avgcat', 'max', 'Longest', 'num', forPrint) + th('avgcat', 'in', 'In', 'num', forPrint) +
+               (forPrint ? '' : th('avgcat', 'share', 'Share of the whole', 'bar', false) + '<th class="go"></th>') + '</tr></thead><tbody>' +
+               sortRows('avgcat', a.rows.map(function (r, i) {
+                   var avg = r.runs ? r.total / r.runs : 0;
+                   return { k: { natural: i, avg: avg, share: avg, max: r.max, 'in': r.runs },
+                            html: line(r === biggest ? 'slowest' : '', r.cat.name, avg, r.max, r.runs + ' of ' + a.n, '', r.runs ? r.cat.key : null) };
+               })) +
                line('between', 'Between the steps', a.between.total / n, a.between.max, a.n + ' of ' + a.n, 'between', null) +
                line('whole', 'The whole update', a.whole.total / n, a.whole.max, a.n + ' of ' + a.n, 'whole', null) +
                '</tbody></table>';
@@ -150,13 +204,16 @@
         var c = categoriesOf(r).filter(function (x) { return x.cat.key === key; })[0];
         if (!c) return;
         var base = Math.max(1, c.ms);
+        mLastDrill = function () { drillRun(r, key); };   // Story 7073: a sort redraws it
         openDrill(c.cat.name + ': ' + secs(c.ms), dateTime(r.finished) + ', ' + versions(r) + '. ' + c.cat.note + '.',
-            '<table class="ut-steps" data-testid="ut-drill-table"><thead><tr><th class="num">#</th><th>Step</th><th class="when">Started</th><th class="num">Took</th>' +
-            '<th class="bar">Share of ' + esc(c.cat.name) + '</th><th class="detail">Detail</th></tr></thead><tbody>' +
-            c.steps.map(function (s) {
-                return '<tr data-testid="ut-drill-row"><td class="num">' + s.number + '</td><td class="name">' + esc(s.name) + '</td><td class="when">' + esc(timeOnly(s.started)) + '</td>' +
-                       '<td class="num">' + secs(s.ms) + '</td>' + bar(s.ms, base, '', false) + '<td class="detail">' + esc(s.detail || '') + '</td></tr>';
-            }).join('') +
+            '<table class="ut-steps" data-testid="ut-drill-table"><thead><tr>' + th('steps', 'natural', '#', 'num') + th('steps', 'natural', 'Step', '') +
+            th('steps', 'natural', 'Started', 'when') + th('steps', 'time', 'Time', 'num') +
+            th('steps', 'share', 'Share of ' + esc(c.cat.name), 'bar') + '<th class="detail">Detail</th></tr></thead><tbody>' +
+            sortRows('steps', c.steps.map(function (s) {
+                return { k: { natural: s.number, time: s.ms, share: s.ms },
+                         html: '<tr data-testid="ut-drill-row"><td class="num">' + s.number + '</td><td class="name">' + esc(s.name) + '</td><td class="when">' + esc(timeOnly(s.started)) + '</td>' +
+                       '<td class="num">' + secs(s.ms) + '</td>' + bar(s.ms, base, '', false) + '<td class="detail">' + esc(s.detail || '') + '</td></tr>' };
+            })) +
             '<tr class="whole"><td></td><td class="name">' + esc(c.cat.name) + ', all ' + c.steps.length + '</td><td class="when"></td><td class="num">' + secs(c.ms) + '</td>' +
             bar(c.ms, base, 'whole', false) + '<td class="detail">' + Math.round(c.ms * 100 / Math.max(1, r.wholeMs)) + '% of the whole update</td></tr></tbody></table>');
     }
@@ -164,13 +221,15 @@
         var c = CATS.filter(function (x) { return x.key === key; })[0];
         var steps = mAverages.filter(function (a) { return a.kind === 'step' && catOf(a.name) === c; });
         var total = steps.reduce(function (t, a) { return t + (a.avgMs || 0); }, 0);
+        mLastDrill = function () { drillAverage(key); };   // Story 7073: a sort redraws it
         openDrill(c.name + ': ' + secs(total) + ' on average', 'Each step\'s average over the last finished updates. ' + c.note + '.',
-            '<table class="ut-steps" data-testid="ut-drill-table"><thead><tr><th>Step</th><th class="num">Average</th><th class="num">Longest</th><th class="num">In</th>' +
-            '<th class="bar">Share of ' + esc(c.name) + '</th></tr></thead><tbody>' +
-            steps.map(function (a) {
-                return '<tr data-testid="ut-drill-row"><td class="name">' + esc(a.name) + '</td><td class="num">' + secs(a.avgMs) + '</td><td class="num">' + secs(a.maxMs) + '</td>' +
-                       '<td class="num">' + a.runCount + ' of ' + a.ofRuns + '</td>' + bar(a.avgMs, Math.max(1, total), '', false) + '</tr>';
-            }).join('') + '</tbody></table>');
+            '<table class="ut-steps" data-testid="ut-drill-table"><thead><tr>' + th('avg', 'natural', 'Step', '') + th('avg', 'avg', 'Average', 'num') +
+            th('avg', 'max', 'Longest', 'num') + th('avg', 'in', 'In', 'num') + th('avg', 'share', 'Share of ' + esc(c.name), 'bar') + '</tr></thead><tbody>' +
+            sortRows('avg', steps.map(function (a) {
+                return { k: { natural: mAverages.indexOf(a), avg: a.avgMs, share: a.avgMs, max: a.maxMs, 'in': a.runCount },
+                         html: '<tr data-testid="ut-drill-row"><td class="name">' + esc(a.name) + '</td><td class="num">' + secs(a.avgMs) + '</td><td class="num">' + secs(a.maxMs) + '</td>' +
+                       '<td class="num">' + a.runCount + ' of ' + a.ofRuns + '</td>' + bar(a.avgMs, Math.max(1, total), '', false) + '</tr>' };
+            })) + '</tbody></table>');
     }
 
     // ---- folds, remembered in the database ------------------------------------------------------------------------
@@ -207,16 +266,22 @@
         var base = whole ? whole.avgMs : Math.max.apply(null, avgs.map(function (a) { return a.avgMs; }).concat([1]));
         var slowest = null;
         avgs.forEach(function (a) { if (a.kind === 'step' && (!slowest || a.avgMs > slowest.avgMs)) slowest = a; });
-        return '<table class="ut-steps" data-testid="ut-avg-table"><thead><tr><th>Step</th><th class="num">Average</th><th class="num">Longest</th>' +
-               '<th class="num">In</th>' + (forPrint ? '' : '<th class="bar">Share of the whole</th>') + '</tr></thead><tbody>' +
-               avgs.map(function (a) {
-                   var cls = a.kind === 'step' ? (a === slowest ? 'slowest' : '') : a.kind;
-                   var pct = base ? Math.min(100, Math.round(a.avgMs * 100 / base)) : 0;
-                   return '<tr class="' + cls + '" data-testid="ut-avg-row"><td class="name">' + esc(a.name) + '</td>' +
-                          '<td class="num">' + secs(a.avgMs) + '</td><td class="num">' + secs(a.maxMs) + '</td>' +
-                          '<td class="num">' + a.runCount + ' of ' + a.ofRuns + '</td>' +
-                          (forPrint ? '' : '<td class="bar"><div class="ut-bar ' + (a.kind === 'step' ? '' : a.kind) + '" style="width:' + pct + '%"></div></td>') + '</tr>';
-               }).join('') + '</tbody></table>';
+        function row(a) {
+            var cls = a.kind === 'step' ? (a === slowest ? 'slowest' : '') : a.kind;
+            var pct = base ? Math.min(100, Math.round(a.avgMs * 100 / base)) : 0;
+            return '<tr class="' + cls + '" data-testid="ut-avg-row"><td class="name">' + esc(a.name) + '</td>' +
+                   '<td class="num">' + secs(a.avgMs) + '</td><td class="num">' + secs(a.maxMs) + '</td>' +
+                   '<td class="num">' + a.runCount + ' of ' + a.ofRuns + '</td>' +
+                   (forPrint ? '' : '<td class="bar"><div class="ut-bar ' + (a.kind === 'step' ? '' : a.kind) + '" style="width:' + pct + '%"></div></td>') + '</tr>';
+        }
+        // Story 7073: the steps sort; between the steps and the whole stay at the bottom.
+        return '<table class="ut-steps" data-testid="ut-avg-table"><thead><tr>' + th('avg', 'natural', 'Step', '', forPrint) +
+               th('avg', 'avg', 'Average', 'num', forPrint) + th('avg', 'max', 'Longest', 'num', forPrint) + th('avg', 'in', 'In', 'num', forPrint) +
+               (forPrint ? '' : th('avg', 'share', 'Share of the whole', 'bar', false)) + '</tr></thead><tbody>' +
+               sortRows('avg', avgs.map(function (a, i) { return { a: a, i: i }; }).filter(function (x) { return x.a.kind === 'step'; }).map(function (x) {
+                   return { k: { natural: x.i, avg: x.a.avgMs, share: x.a.avgMs, max: x.a.maxMs, 'in': x.a.runCount }, html: row(x.a) };
+               })) +
+               avgs.filter(function (a) { return a.kind !== 'step'; }).map(row).join('') + '</tbody></table>';
     }
     function paintAverages() {
         var host = $('utAverages');
@@ -249,13 +314,15 @@
         var slowest = null;
         (r.steps || []).forEach(function (s) { if (!slowest || s.ms > slowest.ms) slowest = s; });
         function bar(ms, cls) { return forPrint ? '' : '<td class="bar"><div class="ut-bar ' + (cls || '') + '" style="width:' + Math.min(100, Math.round(ms * 100 / base)) + '%"></div></td>'; }
-        return '<table class="ut-steps" data-testid="ut-step-table"><thead><tr><th class="num">#</th><th>Step</th><th class="when">Started</th>' +
-               '<th class="num">Took</th>' + (forPrint ? '' : '<th class="bar">Share of the whole</th>') + '<th class="detail">Detail</th></tr></thead><tbody>' +
-               (r.steps || []).map(function (s) {
-                   return '<tr class="' + (s === slowest ? 'slowest' : '') + '" data-testid="ut-step-row"><td class="num">' + s.number + '</td>' +
+        return '<table class="ut-steps" data-testid="ut-step-table"><thead><tr>' + th('steps', 'natural', '#', 'num', forPrint) + th('steps', 'natural', 'Step', '', forPrint) +
+               th('steps', 'natural', 'Started', 'when', forPrint) + th('steps', 'time', 'Time', 'num', forPrint) +
+               (forPrint ? '' : th('steps', 'share', 'Share of the whole', 'bar', false)) + '<th class="detail">Detail</th></tr></thead><tbody>' +
+               sortRows('steps', (r.steps || []).map(function (s) {   // Story 7073
+                   return { k: { natural: s.number, time: s.ms, share: s.ms },
+                            html: '<tr class="' + (s === slowest ? 'slowest' : '') + '" data-testid="ut-step-row"><td class="num">' + s.number + '</td>' +
                           '<td class="name">' + esc(s.name) + '</td><td class="when">' + esc(timeOnly(s.started)) + '</td>' +
-                          '<td class="num">' + secs(s.ms) + '</td>' + bar(s.ms) + '<td class="detail">' + esc(s.detail || '') + '</td></tr>';
-               }).join('') +
+                          '<td class="num">' + secs(s.ms) + '</td>' + bar(s.ms) + '<td class="detail">' + esc(s.detail || '') + '</td></tr>' };
+               })) +
                '<tr class="between" data-testid="ut-between-row"><td></td><td class="name">Between the steps</td><td class="when"></td>' +
                  '<td class="num">' + secs(r.betweenMs) + '</td>' + bar(r.betweenMs, 'between') + '<td class="detail">time no step accounts for</td></tr>' +
                '<tr class="whole" data-testid="ut-whole-row"><td></td><td class="name">The whole update</td><td class="when">' + esc(timeOnly(r.requested || r.processStart)) + '</td>' +
@@ -373,6 +440,9 @@
         var r = mRuns.filter(function (x) { return x.id === id; })[0];
         if (r) drillRun(r, key);
     }
+    // Story 7073: a column heading sorts, on the page and in the drill-down.
+    document.addEventListener('click', onSort, true);
+    document.addEventListener('keydown', onSort, true);
     $('utList').addEventListener('click', onDrill);
     $('utAverages').addEventListener('click', onDrill);
     $('utDrillX').addEventListener('click', closeDrill);

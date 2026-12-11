@@ -1235,7 +1235,8 @@ Main menu -> Echo -> Settings:
   it opens the **Update Echo** window: the version and release Echo is running, how the last update
   went, **Update now**, **Refresh**, and the update log. **Update now** gets the newest Echo, backs up the
   database, updates it and restarts. Echo is away for a minute or so; the window waits, shows the
-  log as it goes, then says how it went. Close the window any time; the update carries on. If Echo was already up to date it says so and changes
+  log as it goes, then says how it went, naming the versions: "Echo went from version 1.61.0 to version 1.62.0"
+  (since 12/11/2026, Leonardo Story 7073). Close the window any time; the update carries on. If Echo was already up to date it says so and changes
   nothing. If the new Echo will not start, the one you had is put back and started.
   Every update is signed by the person who published it, and Echo checks that signature before it
   changes anything. An update that is not signed, is signed by anyone else, or is not newer than the
@@ -1254,7 +1255,7 @@ Main menu -> Echo -> Settings:
     the other, never both, and Echo remembers which. **Categories** (the start) adds the steps up: **Download and
     pull** (getting the new program), **Stop and start Echo** (stopping it, starting it, waiting until it
     answers), **SQL** (the database backup and every database update step) and **Other steps**, then the time
-    between the steps and the whole update. Tap a category, or its **Steps** button, to see the steps inside it in
+    between the steps and the whole update. Tap a category, or its **See steps** button, to see the steps inside it in
     a window: each one's time, its share of the category, and its detail. On **Where the time goes**, the same tap
     shows each step's average. **Steps** shows every step on its own, as before. Print prints whichever you chose.
   - **Where the time goes** sums up the last 10 finished updates: each step's average and longest time, with
@@ -1270,6 +1271,12 @@ Main menu -> Echo -> Settings:
     part is slow.
   - Echo remembers which cards you opened. **Fold all** / **Open all** works them all; **Print** prints what the
     page shows.
+  - **Sorting** (since 12/11/2026, Leonardo Story 7073). Tap any column heading to sort by it: **Time**,
+    **Share of the whole**, **Average**, **Longest**, **Steps** and **In** sort by the number, largest first. Tap
+    the same heading again to turn it around. The first column (**Category**, **Step**, **#** or **Started**)
+    puts things back in the order they happened. The arrow shows the sort in use, and Echo remembers it.
+    **Between the steps** and **The whole update** always stay at the bottom. The column that says how long
+    something took is called **Time**, and each heading sits right over its numbers.
   - A failed update is timed too, up to the step that failed, when the database can still be reached.
   - Updates are timed from the second update after Echo 1.49.0 arrives: the first one still runs the old
     update steps.

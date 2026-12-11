@@ -158,6 +158,9 @@
         mBusy = true;
         q('[data-act="update"]').disabled = true;
         q('[data-act="refresh"]').disabled = true;
+        // Leonardo Story 7073 (Tony: "the confirmation message at the end should say we went from version 1.1.32 to
+        // 1.1.34"): the version before, read here, and the version after, read once Echo is back.
+        var before = await aboutVersion();
         var r = await window.LWAuth.apiPost('/api/system/update', null, 'POST');
         if (!r || !r.ok) {
             mBusy = false;
@@ -172,8 +175,19 @@
         paintStatus(d);
         q('[data-act="refresh"]').disabled = false;
         loadAbout();
-        if (d.state === 'failed') await window.Picasso.error(d.message, { title: 'Update Echo' });
-        else await window.Picasso.message(d.message, { title: 'Update Echo' });
+        if (d.state === 'failed') { await window.Picasso.error(d.message, { title: 'Update Echo' }); return; }
+        var after = await aboutVersion();
+        var msg = d.message;
+        if (d.state === 'done' && before && after && before !== after) msg = 'Echo went from version ' + before + ' to version ' + after + ' and is running.';
+        else if (d.state === 'uptodate' && after) msg = 'Echo is already up to date at version ' + after + '. Nothing was changed.';
+        await window.Picasso.message(msg, { title: 'Update Echo' });
+    }
+    /** Leonardo Story 7073: the running version (Settings -> About Echo), or '' when it cannot be read. */
+    async function aboutVersion() {
+        try {
+            var r = await window.LWAuth.apiGet('/api/system/about');
+            return r && r.ok && r.data && r.data.version ? String(r.data.version) : '';
+        } catch (e) { return ''; }
     }
 
     window.EchoUpdate = {
