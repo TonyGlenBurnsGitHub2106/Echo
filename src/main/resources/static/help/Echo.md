@@ -663,6 +663,9 @@ tab you chose is on the page; Echo remembers it.
   *Items* below). Each band has **Open**, **Edit** and **Resolve** (solid green when every item is closed),
   a double tick that checks or unchecks every item (it asks twice, in red, since 12/08/2026, Story 7020:
   there is no undo), and **+ Item**. Tap a band's grey bar to roll it up.
+  To put a story first, turn on **Put it at the top of To Do** at the top of its Edit form (or a new story's)
+  and Save: it goes ahead of everything else and the rest keep their order. The switch is off each time the
+  form opens (since 12/11/2026, Story 7072).
   The **double wedge** at the right of the tools line steps through the levels (since 12/08/2026, Story 7018):
   from all folded, one tap opens the stories with their items folded, the next opens everything, the next folds
   it all again. It shows what the next tap does.

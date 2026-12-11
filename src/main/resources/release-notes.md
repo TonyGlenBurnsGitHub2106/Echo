@@ -6,6 +6,10 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.61.0 (2026-12-11)
+
+- Daily Work: a story's Edit form (and a new story's) has a switch at the top, Put it at the top of To Do. Turn it on and Save, and the story goes first in To Do, ahead of everything else, while the rest keep their order. It is off each time the form opens.
+
 ## 1.60.2 (2026-12-10)
 
 - Daily Work: the Stories and Days tabs roll their filters up with the same caret the To Do tab has, at the front of the list's tools beside + Log work. Rolled up, the line says what is filtered. The Filters button in the page header is gone.

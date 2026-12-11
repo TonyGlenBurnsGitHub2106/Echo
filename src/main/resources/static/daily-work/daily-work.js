@@ -544,7 +544,7 @@
     function hasTyping() {
         if (!mEditing) return false;
         readRows();
-        return JSON.stringify(draft()) !== mBaseline;
+        return JSON.stringify(draft()) !== mBaseline || $('fldToTop').checked;   // Story 7072
     }
 
     /** Edit mode shows the form and hides the list, the filters and Print; leaving it does the reverse. */
@@ -580,6 +580,7 @@
         $('fldStory').value = '';
         $('fldMinutes').value = '';
         $('fldFollowUp').checked = false;
+        $('fldToTop').checked = false;   // Story 7072: off every time the form opens
         fillContacts();
         fillTeams('');
         fillKinds('');
@@ -692,6 +693,13 @@
             ? await window.LWAuth.apiPost('/api/daily-work/entries/' + mEditId, body, 'PUT')
             : await window.LWAuth.apiPost('/api/daily-work/entries', body, 'POST');
         if (!r || !r.ok) { warn(fail(r, 'The story was not saved.')); return; }
+        // Story 7072: the switch overrides any order: the story takes the first place in To Do and
+        // every other story keeps its order after it (the same door Arrange uses).
+        var savedId = mEditId || (r.data && r.data.id);
+        if ($('fldToTop').checked && savedId) {
+            var t = await window.LWAuth.apiPost('/api/daily-work/entries/todo-order', { entryIds: [savedId] }, 'PUT');
+            if (!t || !t.ok) await window.Picasso.error(fail(t, 'The story was saved, but it could not be put at the top of To Do.'));
+        }
         // A routine save shows nothing: the story appears in the list. The save may have given a
         // contact its team (the proc learns it), so the lookups are read again before the next pick.
         await loadLookups();

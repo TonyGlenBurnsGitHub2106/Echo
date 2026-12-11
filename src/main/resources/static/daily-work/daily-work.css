@@ -398,3 +398,12 @@ a.dw-act { text-decoration: none; }
 
 /* Story 7049: the Stories header's fold control is the To Do tab's double wedge (.dwi-foldall in daily-work-items.css) */
 #btnFoldAll.dwi-foldall { padding: 6px 10px; min-width: 44px; font-size: 17px; line-height: 1; letter-spacing: -1px; }
+
+/* Story 7072: the "Put it at the top of To Do" switch on the story form */
+.dw-toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: #374151; margin-bottom: 12px; cursor: pointer; user-select: none; }
+.dw-toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.dw-toggle-track { position: relative; width: 36px; height: 20px; border-radius: 10px; background: #cbd5e1; transition: background .15s; flex: none; }
+.dw-toggle-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: left .15s; }
+.dw-toggle input:checked + .dw-toggle-track { background: #16a34a; }
+.dw-toggle input:checked + .dw-toggle-track::after { left: 18px; }
+.dw-toggle input:focus-visible + .dw-toggle-track { outline: 2px solid #2563eb; outline-offset: 2px; }
