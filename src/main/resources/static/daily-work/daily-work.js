@@ -798,7 +798,7 @@
             : (f.queue ? ['Open stories'] : [(f.status === 'resolved' ? 'Resolved stories' : 'All stories'), f.span.label]);
         if (f.q) bits.push('"' + f.q + '"');
         if (f.followUp) bits.push('follow-ups');
-        $('dwFilterSummary').textContent = bits.join(' | ');
+        $('dwFilterSummary').textContent = 'Filtered: ' + bits.join(' | ');
         $('dwListTitle').textContent = f.view === 'days' ? 'Days' : 'Stories';
     }
 
@@ -1687,7 +1687,13 @@
             mSearchTimer = setTimeout(function () { loadList(); }, 300);
         });
         if (window.Picasso.rollup) {
-            window.Picasso.rollup.attach({ key: KEY_TOOLS, pane: $('dwHeadTools'), toggle: $('btnTools') });
+            // 2026-12-10: the To Do caret in the list card's tools. Rolled up, the line says what is filtered, as To Do's does.
+            var paintRolled = function (collapsed) {
+                $('dwFilterSummary').hidden = !collapsed;
+                $('btnTools').title = collapsed ? 'Show the filters' : 'Roll up the filters';
+            };
+            window.Picasso.rollup.attach({ key: KEY_TOOLS, pane: $('dwHeadTools'), toggle: $('btnTools'), onChange: paintRolled });
+            paintRolled(window.Picasso.rollup.isCollapsed(KEY_TOOLS));
         }
 
         $('dwList').addEventListener('click', function (e) {

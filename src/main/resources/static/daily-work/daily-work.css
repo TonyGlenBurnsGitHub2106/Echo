@@ -110,7 +110,8 @@ html, body { margin: 0; height: 100%; background: #F3F4F6; font-family: "Segoe U
 
 /* ---- Story 6934: the header's roll-up (the filters), the two views, notes and links ---- */
 .dw-tools-toggle { display: inline-flex; align-items: center; gap: 6px; max-width: 60%; overflow: hidden; white-space: nowrap; }
-.dw-filter-summary { color: #CBD5E1; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+.dw-filter-summary { color: #6B7280; font-size: 13px; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }   /* 2026-12-10: now in the list card, as To Do's "Filtered:" line */
+.dw-filter-summary[hidden] { display: none; }
 .dw-headtools { flex: 0 0 auto; background: #fff; border-bottom: 1px solid #D9DCE3; }
 .dw-headtools.ef-tools-collapsed { display: none; }
 .dw-headtools[hidden], .ct-header button[hidden], .dw-fld[hidden] { display: none; }   /* Story 6936: .dw-fld[hidden] */

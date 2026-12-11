@@ -8,6 +8,10 @@
      When Echo starts on a new version it leaves each new version's section in the Rex Inbox nook (AgentNotes.java).
      tools\Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.60.2
+
+None. A page change in Daily Work; the API is unchanged.
+
 ## 1.60.1
 
 None. A button was removed from the Solutions page; the API is unchanged.

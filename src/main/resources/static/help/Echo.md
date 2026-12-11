@@ -672,7 +672,7 @@ tab you chose is on the page; Echo remembers it.
   **Arrange** puts the stories and the items in a new order: tap it (every row shrinks to one line), drag a
   story or an item by its grip, tap **Done arranging**. The order stays from day to day until you change it;
   a new story joins at the bottom.
-- **Stories** and **Days** are the lists below, with their filters under **Filters** in the header.
+- **Stories** and **Days** are the lists below. Their filters roll up with the caret at the front of the list's tools, the same one To Do has.
 - **Reports**: see *Daily Work reports* below.
 
 **A story's own page.** Every story opens on a page of its own: tap its **title** on the To Do, Stories or
@@ -974,8 +974,10 @@ Echo remembers the last report you chose. On the To Do tab, the header's **Print
 **The Days tab opens with every day folded except today** (since 12/04/2026, Story 6949), each time you
 choose it. Open any day with a tap; it stays open until you leave the tab.
 
-**The filters** are in the header's roll-up: tap **Filters** to show or hide them. Rolled up, the
-header still says what is showing (for example "Days | Week of 11/30/2026 to 12/06/2026").
+**The filters** roll up with the caret at the front of the list's tools, beside + Log work, the same caret the
+To Do tab has (since 12/10/2026; it used to be a **Filters** button in the page header). Rolled up, the line says
+what is showing (for example "Filtered: Days | Week of 11/30/2026 to 12/06/2026"). Echo remembers whether you left
+them open.
 
 - **View**: **Stories** shows one card per story, the most recently worked first, with all its notes
   in order. **Days** shows what you did each day: the stories with a note dated that day (checking an item off

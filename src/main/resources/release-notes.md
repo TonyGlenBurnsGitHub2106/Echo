@@ -6,6 +6,10 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.60.2 (2026-12-10)
+
+- Daily Work: the Stories and Days tabs roll their filters up with the same caret the To Do tab has, at the front of the list's tools beside + Log work. Rolled up, the line says what is filtered. The Filters button in the page header is gone.
+
 ## 1.60.1 (2026-12-10)
 
 - Solutions: an item's row no longer has the double-tick button that checked or unchecked all its sub-items. It was too easy to touch by accident. Tapping the item's own tick still offers Check all / Uncheck all.
