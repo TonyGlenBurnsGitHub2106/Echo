@@ -3,6 +3,9 @@
 
 /* Content fills the page (house rule): no centered column. */
 .rv-page .dw-wrap { max-width: none; margin: 0; }
+/* Story 7091: the Files tab printed as a table */
+.rv-print-files { width: 100%; border-collapse: collapse; font-size: 13px; }
+.rv-print-files th, .rv-print-files td { text-align: left; padding: 4px 6px; border-bottom: 1px solid #E5E7EB; }
 
 .rv-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; background: #F8FAFC; border-bottom: 1px solid #E5E7EB; }
 /* Story 7057: the filters sit in one row on a wide screen and two to a row on a phone (a Picasso dropdown is full

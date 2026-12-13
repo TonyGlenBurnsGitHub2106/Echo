@@ -39,6 +39,7 @@ in Echo (Admin, API Clients, or the `ApiClient` row) and tell Tony in one line t
 | Find one | `GET $E/api/reviews?q=431&status=all` (title, subject key, description, findings; `R-12` alone finds review 12) |
 | By person or kind | `GET $E/api/reviews?contactId=7&kindId=1&status=all` |
 | One review, whole | `GET $E/api/reviews/{id}` answers `{review, rounds, findings, links}` |
+| Its files (Echo 1.64.0) | `GET $E/api/reviews/{id}/files` (every file); `GET $E/api/reviews/files/{fileId}/content` (the bytes) |
 | Related reviews | `GET $E/api/reviews/{id}/related` (same subject, same person's work, same area, with `reason`) |
 | A Daily Work story's reviews | `GET $E/api/reviews/story/{entryId}` (W-142 is entryId 142; every status) |
 | Findings across every review | `GET $E/api/reviews/findings?q=charset&status=live&severity=must` (status `live` = open or disputed, or `open`, `fixed`, `wontfix`, `disputed`, `all`) |
@@ -59,7 +60,10 @@ in Echo (Admin, API Clients, or the `ApiClient` row) and tell Tony in one line t
 | Change a finding | `PUT $E/api/reviews/findings/{id}` | the same body |
 | A finding's status | `PUT $E/api/reviews/findings/{id}/status` | `{"status": "fixed"}` |
 | Add a link | `POST $E/api/reviews/{id}/links` | `{"url": "...", "name": "PR 431"}` |
-| Remove | `DELETE $E/api/reviews/links/{linkId}`, `/findings/{id}`, `/rounds/{roundId}` (last round only), `/api/reviews/{id}` | ask Tony first |
+| Add a file (Echo 1.64.0) | `POST $E/api/reviews/{id}/files` | multipart: `file`, optional `title`, `notes` (lands in Staging) |
+| File it | `PUT $E/api/reviews/{id}/files/{fileId}/filing` | `{"categoryName": "Specs", "documentDate": "2026-12-13", "important": false}` (or `{"staging": true}`) |
+| A file's title or notes | `PUT $E/api/reviews/files/{fileId}` | `{"title": "...", "notes": "..."}` |
+| Remove | `DELETE $E/api/reviews/links/{linkId}`, `/findings/{id}`, `/rounds/{roundId}` (last round only), `/files/{fileId}` (to the trash folder), `/api/reviews/{id}` (its files too) | ask Tony first |
 
 New and changed records answer the record (a new round answers the whole review page). A refusal is 400 with the
 reason in `error`: say it to Tony in his words, do not retry blindly.

@@ -27,6 +27,7 @@ import spock.lang.Unroll
 class ReviewControllerSpec extends EchoWebSpec {
 
     @SpringBean ReviewService service = Mock()
+    @SpringBean ReviewFileService files = Mock()   // Story 7091: a deleted review's files go to the trash
 
     static final String BODY = '{"title":"Retry cap","subjectKey":"CB-1","kindId":1,"authorContactId":3}'
     static final String FINDING = '{"severity":"must","location":"A.java:1","what":"Cap it","why":"It looped"}'

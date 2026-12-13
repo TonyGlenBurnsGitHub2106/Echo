@@ -28,7 +28,17 @@
     };
     var SL = window.SolutionsCommon, $ = SL.$, esc = SL.esc;
 
-    var VS = 'echo.dw.files.';
+    // Story 7091 (Tony, 2026-12-13: "reviews needs a 'files' group like other things in echo have"): the same tab on a
+    // review's page. A page sets window.DWFilesConfig BEFORE this script loads; with none, everything is Daily Work's.
+    var CFG = window.DWFilesConfig || {};
+    var OWNER_API = CFG.ownerApi || '/api/daily-work/entries/';     // + id + '/files...'
+    var FILE_API = CFG.fileApi || '/api/daily-work/files/';          // + fileId ...
+    var CATEGORY_API = CFG.categoryApi || '/api/daily-work/file-categories';
+    var NOUN = CFG.noun || 'story';                                  // "this story" / "this review"
+    var NOTE_LINKS = CFG.noteLinks !== false;                        // Story 7002: files on notes (Daily Work only)
+    function ownerFiles() { return OWNER_API + Page.id + '/files'; }
+
+    var VS = CFG.viewStatePrefix || 'echo.dw.files.';
     var VS_GROUP = VS + 'group', VS_SORT = VS + 'sort', VS_DESC = VS + 'desc', VS_TOOLS = VS + 'tools',
         VS_ROWS = VS + 'rows', VS_VIEW = VS + 'view';
     var PAGE_SIZE = 100;
@@ -82,9 +92,9 @@
         if (_kit) return _kit;
         var F = window.FileKit;
         var k = F.kit({
-            api: '/api/daily-work/file-categories',
+            api: CATEGORY_API,
             noun: 'category', nounPlural: 'file categories',
-            title: 'Daily Work file categories', pickTitle: 'File to',
+            title: CFG.categoriesTitle || 'Daily Work file categories', pickTitle: 'File to',
             examples: 'Specs, Test results, Screenshots', maxLen: 100,
             usesLabel: 'Files filed here',
             moveOnDelete: false,
@@ -173,7 +183,7 @@
 
     function listUrl(offset) {
         var p = prefs();
-        return '/api/daily-work/entries/' + Page.id + '/files/filed'
+        return ownerFiles() + '/filed'
              + '?group=' + encodeURIComponent(p.group)
              + '&sort=' + encodeURIComponent(p.sort)
              + '&desc=' + (p.desc ? 'true' : 'false')
@@ -197,7 +207,7 @@
             + '<div class="ed-pane-actions ef-actions">'
             +   '<button type="button" class="ed-btn primary" data-ef="add" data-testid="entity-file-add-btn">+ Add Files</button>'
             // Story 7064 (Tony: "a way to paste screenshots to stories"): the picture on the clipboard, saved as a file
-            +   '<button type="button" class="ed-btn" data-ef="paste" data-testid="entity-file-paste-btn" title="Save the screenshot on the clipboard to this story (Ctrl+V on the page does the same)">Paste screenshot</button>'
+            +   '<button type="button" class="ed-btn" data-ef="paste" data-testid="entity-file-paste-btn" title="Save the screenshot on the clipboard to this ' + NOUN + ' (Ctrl+V on the page does the same)">Paste screenshot</button>'
             +   '<button type="button" class="ed-btn" data-ef="select" data-testid="entity-file-select-btn">Select</button>'
             +   '<button type="button" class="ed-btn" data-ef="categories" data-testid="entity-file-categories-btn">Categories</button>'
             + '</div>'
@@ -594,6 +604,7 @@
 
     // Story 7002: which notes each file is linked to (a file linked to a note is still the story's, with everything here).
     async function loadNoteLinks() {
+        if (!NOTE_LINKS) { st.noteOf = {}; return; }   // Story 7091: a review has no notes to link files to
         var r = await SL.get('/api/daily-work/entries/' + Page.id + '/note-files');
         var map = {};
         ((r && r.ok && r.data) || []).forEach(function (x) { (map[x.fileId] = map[x.fileId] || []).push(x); });
@@ -888,7 +899,7 @@
             visibleIds.forEach(function (id) { shown[id] = true; });
             var next = 0;
             var all = cats.map(function (c) { return shown[c.id] ? visibleIds[next++] : c.id; });
-            return window.LWAuth.apiPost('/api/daily-work/file-categories/reorder', { ids: all });
+            return window.LWAuth.apiPost(CATEGORY_API + '/reorder', { ids: all });
         }).then(function (r) {
             if (!r || !r.ok) { SL.toast(SL.failText(r, 'Could not save the new order.')); reload(); return; }
             K().invalidateCategories();
@@ -906,7 +917,7 @@
         if (choice.staging) body.staging = true;
         else if (choice.categoryId) body.categoryId = choice.categoryId;
         else body.categoryName = choice.categoryName;
-        return SL.post('/api/daily-work/entries/' + Page.id + '/files/file', body).then(function (r) {
+        return SL.post(ownerFiles() + '/file', body).then(function (r) {
             if (!r || !r.ok) { SL.toast(SL.failText(r, 'Could not file those files.')); return false; }
             if (body.categoryName) K().invalidateCategories();
             var label = choice.staging ? 'Staging'
@@ -932,7 +943,7 @@
         var next = !f.important;
         btn.classList.toggle('on', next);
         btn.disabled = true;
-        SL.put('/api/daily-work/entries/' + Page.id + '/files/' + f.id + '/important', { important: next }).then(function (r) {
+        SL.put(ownerFiles() + '/' + f.id + '/important', { important: next }).then(function (r) {
             btn.disabled = false;
             if (!r || !r.ok) { btn.classList.toggle('on', !next); SL.toast(SL.failText(r, 'Could not change it.')); return; }
             SL.toast(next ? 'Marked important' : 'No longer marked important');
@@ -961,7 +972,7 @@
                 var form = new FormData();
                 form.append('file', files[i]);
                 SL.status(label(i));
-                var r = await window.LWAuth.apiPostForm('/api/daily-work/entries/' + Page.id + '/files', form);
+                var r = await window.LWAuth.apiPostForm(ownerFiles(), form);
                 if (!r || !r.ok) { failed.push(files[i].name + ' -- ' + SL.failText(r, 'could not be uploaded')); continue; }
                 done++;
                 if (r.data && r.data.id) newIds.push(r.data.id);
@@ -1045,11 +1056,11 @@
         if (!ED || !ED.openFileSourcePicker) { $('fileInput').click(); return; }
         ED.openFileSourcePicker(0, reload, {
             title:      'Add Files',
-            uploadHint: 'Pick files from your phone or PC -- they are saved in the Daily Work files folder with this story.',
+            uploadHint: 'Pick files from your phone or PC -- they are saved in the Daily Work files folder with this ' + NOUN + '.',
             typedPath:  false,
             upload:     function () { $('fileInput').click(); },
             files:      function (files) { return upload(files); },
-            where:      'this story',
+            where:      'this ' + NOUN,
             nook:       function () { },   // Story 6949: Echo has no Reading Nook
             library:    function () { }    // nor a Leonardo Files library
         });
@@ -1063,7 +1074,7 @@
     }
 
     async function fetchBlob(id) {
-        var r = await window.LWAuth.apiGetForBlob('/api/daily-work/files/' + id + '/content');
+        var r = await window.LWAuth.apiGetForBlob(FILE_API + id + '/content');
         return (r && r.ok && r.blob) ? r.blob : null;
     }
 
@@ -1085,7 +1096,7 @@
      *  attachment with the session, exactly as it reads a Leonardo File. */
     function openReader(f) {
         var e = ext(f);
-        var url = '/reader/reader.html?src=' + encodeURIComponent('/api/daily-work/files/' + f.id + '/content')
+        var url = '/reader/reader.html?src=' + encodeURIComponent(FILE_API + f.id + '/content')
                 + '&type=' + encodeURIComponent(e) + '&title=' + encodeURIComponent(f.title || f.originalFileName || 'File');
         window.open(url, '_blank');
     }
@@ -1107,7 +1118,7 @@
             st.rows = st.rows.concat(r.data.rows || []);
             st.hasMore = !!r.data.hasMore;
         }
-        if (!byId(id)) { SL.toast('That file is no longer on this story.'); return; }
+        if (!byId(id)) { SL.toast('That file is no longer on this ' + NOUN + '.'); return; }
         drawList();
         await openView(id);
     }
@@ -1180,7 +1191,7 @@
     // ---- open the folder on this computer ------------------------------------------------------
 
     async function openFolder(id) {
-        var r = await SL.post('/api/daily-work/files/' + id + '/open-folder', {});
+        var r = await SL.post(FILE_API + id + '/open-folder', {});
         if (!r || !r.ok) { SL.toast(SL.failText(r, 'The folder could not be opened.')); return; }
         SL.toast('Opened in Explorer on the computer: ' + r.data.folder);
     }
@@ -1193,7 +1204,7 @@
         var f = byId(id);
         if (!f) return;
         // The list carries a notes preview only; read the whole file first so saving never cuts the notes.
-        var r = await SL.get('/api/daily-work/files/' + id);
+        var r = await SL.get(FILE_API + id);
         if (!r || !r.ok) { SL.toast(SL.failText(r, 'Could not load that file.')); return; }
         var full = r.data;
         mEditId = id;
@@ -1222,12 +1233,12 @@
     async function saveEdit() {
         var title = $('fTitle').value.trim();
         if (!title) { SL.warn('fileWarn', 'A file needs a title.'); return; }
-        var r = await SL.put('/api/daily-work/files/' + mEditId, { title: title, notes: $('fNotes').value });
+        var r = await SL.put(FILE_API + mEditId, { title: title, notes: $('fNotes').value });
         if (!r || !r.ok) { SL.warn('fileWarn', SL.failText(r, 'The file could not be saved.')); return; }
         var catName = $('fCategory').value.trim();
         var filing = { documentDate: $('fDocDate').value || '', important: $('fImportant').checked };
         if (catName) filing.categoryName = catName; else filing.staging = true;
-        var fr = await SL.put('/api/daily-work/entries/' + Page.id + '/files/' + mEditId + '/filing', filing);
+        var fr = await SL.put(ownerFiles() + '/' + mEditId + '/filing', filing);
         if (!fr || !fr.ok) { SL.warn('fileWarn', SL.failText(fr, 'The title was saved, but the filing could not be.')); return; }
         if (catName) K().invalidateCategories();
         SL.close('fileOverlay');
@@ -1239,10 +1250,10 @@
         if (!f) return;
         var ok = await window.Picasso.confirmDelete(f.originalFileName + ', ' + size(f.sizeBytes) + ', ' + (f.categoryName || 'Staging')
                 + (f.currentVersion > 1 ? ', with its ' + (f.currentVersion - 1) + ' earlier version' + (f.currentVersion > 2 ? 's' : '') : '')
-                + '.\n\nIt comes off ' + (Page.name || 'this story') + '. Its file moves to the trash folder inside the Daily Work files folder, where you can still find it.',
+                + '.\n\nIt comes off ' + (Page.name || 'this ' + NOUN) + '. Its file moves to the trash folder inside the Daily Work files folder, where you can still find it.',
             { title: 'Delete File: ' + f.title + '?' });
         if (!ok) return;
-        var r = await SL.del('/api/daily-work/files/' + id);
+        var r = await SL.del(FILE_API + id);
         if (!r || !r.ok) { SL.toast(SL.failText(r, 'The file could not be removed.')); return; }
         await Promise.all([load(), Page.reload()]);
     }
@@ -1273,7 +1284,7 @@
 
     async function fileVersions(fileId, host) {
         host.innerHTML = '';
-        var r = await SL.get('/api/daily-work/files/' + fileId + '/versions');
+        var r = await SL.get(FILE_API + fileId + '/versions');
         if (!r || !r.ok || !r.data || !host.isConnected) return;
         var d = r.data;
         host.innerHTML = '<div class="sl-fv-versions" data-testid="file-view-versions">' +
@@ -1291,7 +1302,7 @@
     }
 
     async function downloadVersion(versionId, name) {
-        var r = await window.LWAuth.apiGetForBlob('/api/daily-work/files/versions/' + versionId + '/content');
+        var r = await window.LWAuth.apiGetForBlob(FILE_API + 'versions/' + versionId + '/content');
         if (!r || !r.ok || !r.blob) { window.Picasso.error('That version could not be downloaded.'); return; }
         var url = URL.createObjectURL(r.blob);
         var a = document.createElement('a'); a.href = url; a.download = name || 'file';
@@ -1312,7 +1323,7 @@
         var fd = new FormData();
         fd.append('file', file);
         if ($('nvNote').value.trim()) fd.append('changeNote', $('nvNote').value.trim());
-        var r = await window.LWAuth.apiPostForm('/api/daily-work/files/' + mVersionFile + '/versions', fd);
+        var r = await window.LWAuth.apiPostForm(FILE_API + mVersionFile + '/versions', fd);
         if (!r || !r.ok) { SL.warn('nvWarn', SL.failText(r, 'The new version was not saved.')); return; }
         SL.close('newVersionOverlay');
         mLoading = load(); await mLoading; await openView(mVersionFile);

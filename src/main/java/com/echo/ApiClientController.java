@@ -46,8 +46,18 @@ public class ApiClientController {
         this.baseUrl = baseUrl;
     }
 
-    /** Second lock: whatever an allowlist says, a client principal never administers clients. */
+    /**
+     * Story 7091: ONE guard, so the two locks always run in this order. As two @ModelAttribute methods their order was
+     * the JVM's method order, which is not fixed: new classes elsewhere flipped it, and a client got "stepup" instead of
+     * "forbidden" (still a 403, still refused). The client lock comes first: a client is never asked for a password.
+     */
     @ModelAttribute
+    void guard(jakarta.servlet.http.HttpServletRequest req) {
+        refuseClients();
+        requireStepUp(req);
+    }
+
+    /** Second lock: whatever an allowlist says, a client principal never administers clients. */
     void refuseClients() {
         if (ApiClientPrincipal.currentIsClient()) throw new SolutionForbiddenException("API clients are managed by the house.");
     }
@@ -57,7 +67,6 @@ public class ApiClientController {
      * the server, not only by the page. Reads do not. The house's own service key (a script on this machine) does not:
      * it is already as strong as reading this computer's settings file.
      */
-    @ModelAttribute
     void requireStepUp(jakarta.servlet.http.HttpServletRequest req) {
         if ("GET".equalsIgnoreCase(req.getMethod()) || "HEAD".equalsIgnoreCase(req.getMethod())) return;
         org.springframework.security.core.Authentication a = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();

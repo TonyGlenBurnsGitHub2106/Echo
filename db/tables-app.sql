@@ -1364,3 +1364,128 @@ BEGIN
     );
 END;
 GO
+-- ---- Story 7091 (2026-12-13): a review's Files tab, as Daily Work stories have ----
+-- Tony: "reviews needs a 'files' group like other things in echo have." Review's own tables (never Daily Work's),
+-- copied from the DailyWorkFile* tables: ReviewFile, ReviewFileVersion, ReviewFileFiling and ReviewFileCategory
+-- (Reviews' own category list). The bytes go to the Daily Work files folder (Echo -> Settings), under reviews\.
+IF OBJECT_ID('dbo.ReviewFileCategory') IS NULL
+BEGIN
+    CREATE TABLE dbo.ReviewFileCategory (
+        ReviewFileCategoryID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_ReviewFileCategory PRIMARY KEY CLUSTERED,
+        CategoryName  NVARCHAR(100) NOT NULL,
+        ColorHex      VARCHAR(7)    NULL,
+        SortOrder     INT           NOT NULL CONSTRAINT DF_ReviewFileCategory_SortOrder DEFAULT (0),
+        CreatedDate   DATETIME      NOT NULL CONSTRAINT DF_ReviewFileCategory_CreatedDate DEFAULT (GETDATE()),
+        ModifiedDate  DATETIME      NULL
+    );
+    CREATE UNIQUE INDEX UX_ReviewFileCategory_Name ON dbo.ReviewFileCategory (CategoryName);
+END;
+GO
+IF OBJECT_ID('dbo.ReviewFileCategory_LOG') IS NULL
+BEGIN
+    CREATE TABLE dbo.ReviewFileCategory_LOG (
+        ReviewFileCategory_LOGID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_ReviewFileCategory_LOG PRIMARY KEY CLUSTERED,
+        LogCreatedDate DATETIME NOT NULL CONSTRAINT DF_ReviewFileCategory_LOG_LCD DEFAULT (GETDATE()),
+        IsInsertion    BIT      NOT NULL CONSTRAINT DF_ReviewFileCategory_LOG_INS DEFAULT (0),
+        DeletedDate    DATETIME NULL,
+        ReviewFileCategoryID INT NULL, CategoryName NVARCHAR(100) NULL, ColorHex VARCHAR(7) NULL, SortOrder INT NULL,
+        CreatedDate DATETIME NULL, ModifiedDate DATETIME NULL
+    );
+END;
+GO
+IF OBJECT_ID('dbo.ReviewFile') IS NULL
+BEGIN
+    CREATE TABLE dbo.ReviewFile (
+        ReviewFileID      INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_ReviewFile PRIMARY KEY CLUSTERED,
+        ReviewID     INT NOT NULL CONSTRAINT FK_ReviewFile_Review REFERENCES dbo.Review (ReviewID),
+        FileTitle            NVARCHAR(300)  NOT NULL,
+        OriginalFileName     NVARCHAR(300)  NOT NULL,
+        StoredFolder         NVARCHAR(400)  NOT NULL,
+        StoredFileName       NVARCHAR(400)  NOT NULL,
+        ContentType          NVARCHAR(200)  NULL,
+        FileSizeBytes        BIGINT         NOT NULL CONSTRAINT DF_ReviewFile_Size DEFAULT (0),
+        FileNotes            NVARCHAR(MAX)  NULL,   -- Story 6957: no length cap (was 1000)
+        CurrentVersionNumber INT            NOT NULL CONSTRAINT DF_ReviewFile_Version DEFAULT (1),
+        UploadedBy           NVARCHAR(100)  NULL,
+        CreatedBy            NVARCHAR(100)  NULL,
+        CreatedDate          DATETIME       NOT NULL CONSTRAINT DF_ReviewFile_CreatedDate DEFAULT (GETDATE()),
+        ModifiedBy           NVARCHAR(100)  NULL,
+        ModifiedDate         DATETIME       NULL
+    );
+    CREATE INDEX IX_ReviewFile_Review ON dbo.ReviewFile (ReviewID);
+END;
+GO
+IF OBJECT_ID('dbo.ReviewFile_LOG') IS NULL
+BEGIN
+    CREATE TABLE dbo.ReviewFile_LOG (
+        ReviewFile_LOGID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_ReviewFile_LOG PRIMARY KEY CLUSTERED,
+        LogCreatedDate DATETIME NOT NULL CONSTRAINT DF_ReviewFile_LOG_LCD DEFAULT (GETDATE()),
+        IsInsertion    BIT      NOT NULL CONSTRAINT DF_ReviewFile_LOG_INS DEFAULT (0),
+        DeletedDate    DATETIME NULL,
+        ReviewFileID INT NULL, ReviewID INT NULL, FileTitle NVARCHAR(300) NULL, OriginalFileName NVARCHAR(300) NULL,
+        StoredFolder NVARCHAR(400) NULL, StoredFileName NVARCHAR(400) NULL, ContentType NVARCHAR(200) NULL, FileSizeBytes BIGINT NULL,
+        FileNotes NVARCHAR(MAX) NULL, CurrentVersionNumber INT NULL, UploadedBy NVARCHAR(100) NULL,
+        CreatedBy NVARCHAR(100) NULL, CreatedDate DATETIME NULL, ModifiedBy NVARCHAR(100) NULL, ModifiedDate DATETIME NULL
+    );
+END;
+GO
+IF OBJECT_ID('dbo.ReviewFileVersion') IS NULL
+BEGIN
+    CREATE TABLE dbo.ReviewFileVersion (
+        ReviewFileVersionID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_ReviewFileVersion PRIMARY KEY CLUSTERED,
+        ReviewFileID  INT NOT NULL CONSTRAINT FK_ReviewFileVersion_File REFERENCES dbo.ReviewFile (ReviewFileID),
+        VersionNumber    INT            NOT NULL,
+        OriginalFileName NVARCHAR(300)  NOT NULL,
+        StoredFolder     NVARCHAR(400)  NOT NULL,
+        StoredFileName   NVARCHAR(400)  NOT NULL,
+        ContentType      NVARCHAR(200)  NULL,
+        FileSizeBytes    BIGINT         NOT NULL CONSTRAINT DF_ReviewFileVersion_Size DEFAULT (0),
+        ChangeNote       NVARCHAR(500)  NULL,
+        UploadedBy       NVARCHAR(100)  NULL,
+        UploadedDate     DATETIME       NULL,
+        CreatedDate      DATETIME       NOT NULL CONSTRAINT DF_ReviewFileVersion_CreatedDate DEFAULT (GETDATE())
+    );
+    CREATE UNIQUE INDEX UX_ReviewFileVersion_Number ON dbo.ReviewFileVersion (ReviewFileID, VersionNumber);
+END;
+GO
+IF OBJECT_ID('dbo.ReviewFileVersion_LOG') IS NULL
+BEGIN
+    CREATE TABLE dbo.ReviewFileVersion_LOG (
+        ReviewFileVersion_LOGID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_ReviewFileVersion_LOG PRIMARY KEY CLUSTERED,
+        LogCreatedDate DATETIME NOT NULL CONSTRAINT DF_ReviewFileVersion_LOG_LCD DEFAULT (GETDATE()),
+        IsInsertion    BIT      NOT NULL CONSTRAINT DF_ReviewFileVersion_LOG_INS DEFAULT (0),
+        DeletedDate    DATETIME NULL,
+        ReviewFileVersionID INT NULL, ReviewFileID INT NULL, VersionNumber INT NULL, OriginalFileName NVARCHAR(300) NULL,
+        StoredFolder NVARCHAR(400) NULL, StoredFileName NVARCHAR(400) NULL, ContentType NVARCHAR(200) NULL, FileSizeBytes BIGINT NULL,
+        ChangeNote NVARCHAR(500) NULL, UploadedBy NVARCHAR(100) NULL, UploadedDate DATETIME NULL, CreatedDate DATETIME NULL
+    );
+END;
+GO
+IF OBJECT_ID('dbo.ReviewFileFiling') IS NULL
+BEGIN
+    CREATE TABLE dbo.ReviewFileFiling (
+        ReviewFileFilingID   INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_ReviewFileFiling PRIMARY KEY CLUSTERED,
+        ReviewFileID         INT NOT NULL CONSTRAINT FK_ReviewFileFiling_File REFERENCES dbo.ReviewFile (ReviewFileID),
+        ReviewFileCategoryID INT NULL CONSTRAINT FK_ReviewFileFiling_Category REFERENCES dbo.ReviewFileCategory (ReviewFileCategoryID),
+        DocumentDate            DATE          NULL,
+        IsImportant             BIT           NOT NULL CONSTRAINT DF_ReviewFileFiling_Important DEFAULT (0),
+        FiledDate               DATETIME      NULL,
+        CreatedDate             DATETIME      NOT NULL CONSTRAINT DF_ReviewFileFiling_CreatedDate DEFAULT (GETDATE()),
+        ModifiedBy              NVARCHAR(100) NULL,
+        ModifiedDate            DATETIME      NULL
+    );
+    CREATE UNIQUE INDEX UX_ReviewFileFiling_File ON dbo.ReviewFileFiling (ReviewFileID);
+END;
+GO
+IF OBJECT_ID('dbo.ReviewFileFiling_LOG') IS NULL
+BEGIN
+    CREATE TABLE dbo.ReviewFileFiling_LOG (
+        ReviewFileFiling_LOGID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_ReviewFileFiling_LOG PRIMARY KEY CLUSTERED,
+        LogCreatedDate DATETIME NOT NULL CONSTRAINT DF_ReviewFileFiling_LOG_LCD DEFAULT (GETDATE()),
+        IsInsertion    BIT      NOT NULL CONSTRAINT DF_ReviewFileFiling_LOG_INS DEFAULT (0),
+        DeletedDate    DATETIME NULL,
+        ReviewFileFilingID INT NULL, ReviewFileID INT NULL, ReviewFileCategoryID INT NULL, DocumentDate DATE NULL,
+        IsImportant BIT NULL, FiledDate DATETIME NULL, CreatedDate DATETIME NULL, ModifiedBy NVARCHAR(100) NULL, ModifiedDate DATETIME NULL
+    );
+END;
+GO

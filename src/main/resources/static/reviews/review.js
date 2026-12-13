@@ -7,6 +7,7 @@
  *   Findings  the cycle: each finding once, with its status in every round it lived through.
  *   Details   the review's own fields.
  *   Links     its links, and the reviews related to it (same subject, same person's work, same area).
+ *   Files     its files (Story 7091): Daily Work's Files tab (daily-work-files.js) on Reviews' own doors and tables.
  * The folds are remembered per review; so is the tab.
  */
 (function () {
@@ -34,6 +35,14 @@
         Array.prototype.forEach.call(document.querySelectorAll('[data-pane]'), function (p) { p.hidden = p.getAttribute('data-pane') !== t; });
         RV.vsSet(KEY_TAB, t);
         if (t === 'links') drawRelated();
+        if (t === 'files' && window.DWFiles && mId) window.DWFiles.show();   // Story 7091: the Files tab draws when it is picked
+    }
+
+    // Story 7091: the Files tab's label carries the count
+    async function countFiles() {
+        var r = await RV.api('GET', '/api/reviews/' + mId + '/files/counts');
+        var n = r && r.ok && r.data ? r.data.total || 0 : 0;
+        document.querySelector('[data-tab="files"]').textContent = 'Files' + (n ? ' (' + n + ')' : '');
     }
 
     async function load() {
@@ -58,6 +67,7 @@
         var x = D.review;
         document.title = RV.num(x) + ' ' + x.title + ' \u2014 Echo';
         $('rvTitle').textContent = RV.num(x) + ' ' + x.title;
+        if (window.DWFiles) window.DWFiles.setName(RV.num(x) + ' ' + x.title);   // Story 7091: names the review in the file dialogs
         // Story 7061: the story it counts toward, one tap back to it from any tab
         $('rvStatusLine').innerHTML = RV.statusChip(x.status) +
             (x.dailyWorkEntryId ? ' <a class="rv-story-chip" href="/daily-work/story.html?id=' + x.dailyWorkEntryId + '" data-testid="review-story-chip" title="Open the Daily Work story this review counts toward">W-' +
@@ -263,7 +273,8 @@
         var x = D.review;
         var first = await window.Picasso.confirmDelete('Delete review: ' + RV.num(x) + ' ' + x.title + '?\n\n' +
             'Its ' + x.roundCount + (x.roundCount === 1 ? ' round' : ' rounds') + ', ' + D.findings.length + ' findings and ' + D.links.length +
-            ' links go with it. Notes it left on a Daily Work story stay there.\n\nThis cannot be undone.');
+            ' links go with it' + (window.DWFiles && window.DWFiles.total() ? ', and its ' + window.DWFiles.total() + (window.DWFiles.total() === 1 ? ' file' : ' files') + ' (moved to the trash folder)' : '') +   // Story 7091
+            '. Notes it left on a Daily Work story stay there.\n\nThis cannot be undone.');
         if (!first) return;
         var second = await window.Picasso.confirmDelete('Are you sure? ' + RV.num(x) + ' and everything in it will be gone.');
         if (!second) return;
@@ -294,10 +305,24 @@
         var t = tab(), x = D.review, html;
         if (t === 'rounds') html = D.rounds.length ? D.rounds.map(function (r) { return RV.roundHtml(x, r, D.findings); }).join('<hr>') : '<p>No rounds yet.</p>';
         else if (t === 'findings') html = '<h3>' + esc(RV.num(x) + ' ' + x.title) + ': the cycle</h3>' + $('rvCycle').innerHTML;
+        else if (t === 'files') html = await filesPrintHtml(x);   // Story 7091
         else if (t === 'details') html = '<h3>' + esc(RV.num(x) + ' ' + x.title) + '</h3><dl class="st-details">' + $('rvDetails').innerHTML + '</dl>';
         else html = '<h3>' + esc(RV.num(x) + ' ' + x.title) + ': links</h3>' + D.links.map(function (l) { return '<p>' + esc(l.name || '') + ' ' + esc(l.url) + '</p>'; }).join('') + '<h4>Related reviews</h4>' + $('rvRelated').innerHTML;
         $('rvPrint').innerHTML = '<div class="rv-printed">' + html + '</div>';
         window.Picasso.printThisPage({ selector: '#rvPrint', title: RV.num(x) + ' ' + x.title + (t === 'rounds' ? '' : ' - ' + t.charAt(0).toUpperCase() + t.slice(1)) });
+    }
+
+    // Story 7091: the Files tab prints the review's files as a table
+    async function filesPrintHtml(x) {
+        var r = await RV.api('GET', '/api/reviews/' + mId + '/files');
+        var rows = (r && r.ok && r.data) || [];
+        var kb = function (b) { return b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; };
+        return '<h3>' + esc(RV.num(x) + ' ' + x.title) + ': files</h3><p>' + rows.length + (rows.length === 1 ? ' file' : ' files') + '</p>' +
+            (rows.length ? '<table class="rv-print-files"><thead><tr><th>Title</th><th>File</th><th>Size</th><th>Added</th></tr></thead><tbody>' +
+                rows.map(function (f) {
+                    return '<tr><td>' + esc(f.title) + '</td><td>' + esc(f.originalFileName) + '</td><td>' + kb(f.sizeBytes || 0) + '</td><td>' +
+                        esc(String(f.createdDate || '').slice(0, 10)) + '</td></tr>';
+                }).join('') + '</tbody></table>' : '');
     }
 
     async function onClick(e) {
@@ -360,6 +385,22 @@
         $('btnDelete').addEventListener('click', deleteReview);
         $('btnAddLink').addEventListener('click', addLink);
         $('btnPrint').addEventListener('click', function (e) { e.preventDefault(); print(); });
+        // Story 7091: the Files tab (Daily Work's Files tab on Reviews' own doors and tables)
+        if (window.DWFiles && mId) {
+            window.DWFilesHost = { reload: function () { countFiles(); return Promise.resolve(); } };
+            window.DWFiles.init();
+            countFiles();
+            // Ctrl+V with a picture on the clipboard, anywhere but a box being typed in, saves it to the review's Files
+            document.addEventListener('paste', function (e) {
+                var tg = e.target, typing = tg && (tg.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName || ''));
+                if (typing || !window.DWFiles.pasteEvent) return;
+                if (window.DWSheet && window.DWSheet.isOpen && window.DWSheet.isOpen()) return;
+                var has = e.clipboardData && Array.prototype.some.call(e.clipboardData.items || [], function (it) { return it.kind === 'file' && /^image\//.test(it.type); });
+                if (!has) return;
+                setTab('files');
+                window.DWFiles.pasteEvent(e);
+            });
+        }
         // Story 7057 (Tony: "after I open it, the Details tab should be first"): a review opens on Details, or on Findings
         // when it was opened to show one finding. The last tab is no longer carried from one review to the next.
         setTab(mFlash ? 'findings' : 'details');

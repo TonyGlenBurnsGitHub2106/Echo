@@ -1035,7 +1035,7 @@ Keep a review of someone's work: a pull request, a design, a test plan or a docu
 form for a new review and for editing: the title, the kind, whose work it is, the team, a second reviewer, the
 ticket or PR number (Subject key), a link to the work, and a Daily Work story if you want the review counted there.
 
-A review opens on its own page with four tabs, and always opens on **Details**, the first (since 12/10/2026, Story
+A review opens on its own page with five tabs, and always opens on **Details**, the first (since 12/10/2026, Story
 7057; when you open it to show one finding, it opens on Findings):
 
 - **Details**: everything about the review. **Edit** opens the same form.
@@ -1048,6 +1048,12 @@ A review opens on its own page with four tabs, and always opens on **Details**, 
 - **Findings**: the cycle. Each finding once, with its status in every round it lived through. Tap one to answer it.
 - **Links**: links to the PR, the ticket or the build, and the reviews related to this one (same subject, same
   person's work, or the same area).
+- **Files** (since 12/13/2026, Story 7091): the review's files, the same Files tab a Daily Work story has. Upload or
+  drop files, or paste a screenshot with Ctrl+V anywhere on the page. A new file lands in **Staging**. File it under a
+  category (Reviews keep their own list), mark it Important, give it a document date. View, Reader, Download, Print,
+  Open folder, New version (the old one is kept) and Delete (the file goes to a trash folder) are on each file. The
+  tab's name says how many files there are. The files are kept in the Daily Work files folder (Echo, Settings), in a
+  **reviews** folder. Deleting a review moves its files to the trash folder too.
 
 On the Reviews page the filters (search, status, person, kind, severity) and the **Templates** and **+ New review**
 buttons are under **Filters** in the header. They start rolled up, and the button says what the filters are set to

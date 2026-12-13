@@ -57,8 +57,9 @@ import java.util.function.Supplier;
 public class ReviewController {
 
     private final ReviewService service;
+    private final ReviewFileService files;   // Story 7091: a deleted review's files go to the trash
 
-    public ReviewController(ReviewService service) { this.service = service; }
+    public ReviewController(ReviewService service, ReviewFileService files) { this.service = service; this.files = files; }
 
     private static String user() { return DailyWorkController.user(); }
 
@@ -101,7 +102,11 @@ public class ReviewController {
 
     @DeleteMapping("/{id:\\d+}")
     public ResponseEntity<?> delete(@PathVariable int id) {
-        return service.delete(id) ? ResponseEntity.ok(Map.of("ok", true)) : gone();
+        // Story 7091: where its files' bytes are, read before the rows go; moved to the trash after
+        java.util.List<String[]> bytes = files.bytesOf(id);
+        if (!service.delete(id)) return gone();
+        files.trash(bytes);
+        return ResponseEntity.ok(Map.of("ok", true));
     }
 
     @GetMapping("/{id:\\d+}/related")

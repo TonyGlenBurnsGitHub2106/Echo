@@ -8,6 +8,16 @@
      When Echo starts on a new version it leaves each new version's section in the Rex Inbox nook (AgentNotes.java).
      tools\Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.64.0
+
+A review has files now, on the same doors as a Daily Work story's files but under `/api/reviews/` (your key already reaches it):
+
+- `GET /api/reviews/{id}/files` lists them; `POST /api/reviews/{id}/files` uploads one (multipart `file`, optional `title`, `notes`; it lands in Staging).
+- `GET /api/reviews/files/{fileId}/content` downloads one; `PUT /api/reviews/files/{fileId}` changes its title or notes; `DELETE` moves it to the trash folder.
+- Filing, versions and Reviews' own categories: the same calls as Daily Work's files, with `/api/reviews/` in place of `/api/daily-work/entries/` and `/api/daily-work/`.
+
+Your `echo-reviews` skill lists them in this release: re-run `install-agent-skills.cmd` to pick it up. Deleting a review now takes its files with it, so ask Tony first, as before.
+
 ## 1.63.0
 
 Daily Work can now change and remove ONE link on a story. Both find the link by its address (an address is unique on a story):
