@@ -8,6 +8,15 @@
      When Echo starts on a new version it leaves each new version's section in the Rex Inbox nook (AgentNotes.java).
      tools\Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.63.0
+
+Daily Work can now change and remove ONE link on a story. Both find the link by its address (an address is unique on a story):
+
+- `PUT /api/daily-work/entries/{id}/links` with `{"oldUrl":"...","url":"...","name":"Optional"}`: changes it in place (404 = not on the story, 409 = the new address is already there).
+- `DELETE /api/daily-work/entries/{id}/links?url=<the address, URL-encoded>`: takes it off (404 = already gone).
+
+Your `echo-daily-work` skill lists them in this release: re-run `install-agent-skills.cmd` to pick it up.
+
 ## 1.62.1
 
 None. The Update Echo window shows versions; the API is unchanged.

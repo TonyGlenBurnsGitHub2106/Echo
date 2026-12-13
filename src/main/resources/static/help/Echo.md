@@ -861,6 +861,10 @@ pair with the same name works the same way.
 (`\\server\share`), a bare site name. Only `javascript:`, `vbscript:` and `data:` addresses are refused, because
 they run code when tapped.
 
+**Edit or delete a link** (since 12/13/2026, Story 7090). Each link on the **Links** tab has a pencil (Edit) and a
+cross (Delete) on its right. Edit opens the same box as **+ Add link**, filled in, with a **Delete** button too.
+Delete asks first and names the link. (The old **Edit links** button at the top of the tab is gone.)
+
 **Bullets, bold and indents** (since 12/05/2026, Story 6958). Every box where you write a note, an item's
 detail or What I did has a small toolbar over it: **B** (bold), **I** (italic), bullets, a numbered list,
 outdent, indent and a link. Select some words first to format just those.

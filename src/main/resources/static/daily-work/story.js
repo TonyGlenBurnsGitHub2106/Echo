@@ -16,7 +16,8 @@
     var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     var mId = +(new URLSearchParams(window.location.search).get('id') || 0);
     var mStory = null;
-    var mItemsMounted = false;   // Story 6949: the Checklist tab is the Solutions-style items view (daily-work-items.js)
+    var mLinks = [];   // Story 7090: the story's links as drawn, for each row's Edit / Delete
+    var mItemsMounted = false;  // Story 6949: the Checklist tab is the Solutions-style items view (daily-work-items.js)
 
     function $(id) { return document.getElementById(id); }
     function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -281,11 +282,17 @@
 
         // Links
         var links = e.webLinks || [];
+        mLinks = links;   // Story 7090: the rows' Edit / Delete read the link from here by its place
         $('stLinkCount').textContent = links.length ? '(' + links.length + ')' : '';
         document.querySelector('[data-tab="links"]').textContent = 'Links' + (links.length ? ' (' + links.length + ')' : '');
         $('stLinks').innerHTML = (e.storyRef ? '<div class="st-link"><span class="st-dt">Jira</span> ' + esc(e.storyRef) + '</div>' : '') +
-            (links.length ? links.map(function (l) {
-                return '<div class="st-link">&#128279; <a href="' + esc(window.DWSheet.hrefFor(l.url)) + '" target="_blank" rel="noopener">' + esc(l.name || l.url) + '</a></div>';   // Story 6954
+            (links.length ? links.map(function (l, i) {
+                // Story 6954; Story 7090: each link has its own Edit and Delete (Tony: "Each link should have editing and deleting options")
+                return '<div class="st-link" data-testid="story-link">&#128279; <a href="' + esc(window.DWSheet.hrefFor(l.url)) + '" target="_blank" rel="noopener">' + esc(l.name || l.url) + '</a>' +
+                    '<span class="dw-note-tools">' +
+                    '<button type="button" class="dw-note-tool" data-link-edit="' + i + '" title="Edit this link" aria-label="Edit this link" data-testid="story-link-edit">&#9998;</button>' +
+                    '<button type="button" class="dw-note-tool" data-link-delete="' + i + '" title="Delete this link" aria-label="Delete this link" data-testid="story-link-delete">&#10005;</button>' +
+                    '</span></div>';
             }).join('') : (e.storyRef ? '' : '<div class="dw-empty">No links yet. + Add link adds one.</div>'));
 
         // Details
@@ -418,25 +425,49 @@
      * Currently I have to edit, then scroll data and then add the link." ... "the name field should focus first."
      * ... "It should not validate what the link starts with."): name and address, Save, done.
      */
-    function addLink() {
+    /**
+     * Story 7090: the same sheet adds a link (no link given) or edits one (Add and Edit are one form). An edit sends
+     * the link's old address, which is how the server knows which link it is.
+     */
+    function addLink(link) {
+        var editing = !!(link && link.url);
         window.DWSheet.open({
             badge: 'Link',
-            title: 'Add a link to W-' + mId + ' ' + titleOf(mStory),
+            title: (editing ? 'Edit a link on W-' : 'Add a link to W-') + mId + ' ' + titleOf(mStory),
             html: '<label class="dw-nm-label" for="stLinkName">Name (optional)</label>' +
-                '<input type="text" id="stLinkName" class="dw-nm-input" maxlength="200" autocomplete="off" data-testid="story-link-name" placeholder="What it is: Spec, Jira, the test plan ...">' +
+                '<input type="text" id="stLinkName" class="dw-nm-input" maxlength="200" autocomplete="off" data-testid="story-link-name" placeholder="What it is: Spec, Jira, the test plan ..."' +
+                ' value="' + esc(editing ? link.name || '' : '') + '">' +
                 '<label class="dw-nm-label" for="stLinkUrl">Address</label>' +
-                '<input type="text" id="stLinkUrl" class="dw-nm-input" maxlength="1000" autocomplete="off" data-testid="story-link-url" placeholder="https://..., a share, any link">',
+                '<input type="text" id="stLinkUrl" class="dw-nm-input" maxlength="1000" autocomplete="off" data-testid="story-link-url" placeholder="https://..., a share, any link"' +
+                ' value="' + esc(editing ? link.url : '') + '">',
+            extraHtml: editing ? '<button type="button" class="dw-btn danger" data-act="delete" data-testid="story-link-sheet-delete">Delete</button>' : '',
             onOpen: function (sh) { sh.querySelector('#stLinkName').focus(); },
+            onExtra: async function (b) {
+                if (b.getAttribute('data-act') !== 'delete') return;
+                if (await deleteLink(link)) window.DWSheet.close();
+            },
             onSave: async function (sh, warn) {
                 var url = sh.querySelector('#stLinkUrl').value.trim();
                 if (!url) { warn('Give the link its address.'); sh.querySelector('#stLinkUrl').focus(); return false; }
-                var r = await window.LWAuth.apiPost('/api/daily-work/entries/' + mId + '/links',
-                    { url: url, name: sh.querySelector('#stLinkName').value.trim() || null }, 'POST');
-                if (!r || !r.ok) { warn(fail(r, 'The link was not added.')); return false; }
+                var body = { url: url, name: sh.querySelector('#stLinkName').value.trim() || null };
+                if (editing) body.oldUrl = link.url;
+                var r = await window.LWAuth.apiPost('/api/daily-work/entries/' + mId + '/links', body, editing ? 'PUT' : 'POST');
+                if (!r || !r.ok) { warn(fail(r, editing ? 'The link was not changed.' : 'The link was not added.')); return false; }
                 await load(null);
                 return true;
             }
         });
+    }
+
+    /** Story 7090: take one link off the story, after asking (the prompt names the link). */
+    async function deleteLink(link) {
+        var ok = await window.Picasso.confirmDelete('Delete link: ' + (link.name ? link.name + ' (' + link.url + ')' : link.url) +
+            '?\n\nIt comes off W-' + mId + '. This cannot be undone.');
+        if (!ok) return false;
+        var r = await window.LWAuth.apiPost('/api/daily-work/entries/' + mId + '/links?url=' + encodeURIComponent(link.url), null, 'DELETE');
+        if (!r || !r.ok) { await window.Picasso.error(fail(r, 'The link was not deleted.')); return false; }
+        await load(null);
+        return true;
     }
 
     async function toggleFlag() {
@@ -585,8 +616,14 @@
         $('btnStRead').addEventListener('click', read);   // Story 6958
         $('btnStEdit').addEventListener('click', edit);
         $('btnStEdit2').addEventListener('click', edit);
-        $('btnStLinks').addEventListener('click', edit);
-        $('btnStAddLink').addEventListener('click', addLink);   // Story 6954
+        // Story 7090: the page-level Edit links button is gone (Tony: "I don't need that page level edit links button");
+        // each link row has its own Edit and Delete.
+        $('btnStAddLink').addEventListener('click', function () { addLink(null); });   // Story 6954
+        $('stLinks').addEventListener('click', function (e) {
+            var ed = e.target.closest('[data-link-edit]'), del = e.target.closest('[data-link-delete]');
+            if (ed) { var l = mLinks[+ed.getAttribute('data-link-edit')]; if (l) addLink(l); }
+            else if (del) { var d = mLinks[+del.getAttribute('data-link-delete')]; if (d) deleteLink(d); }
+        });
         $('btnStNote').addEventListener('click', addNote);
         window.DWNotes.wireFolds($('stNotes'));   // Story 6949: a tap on a note's label rolls it down
         $('btnStNotesAll').addEventListener('click', function () {   // Open all / Fold all

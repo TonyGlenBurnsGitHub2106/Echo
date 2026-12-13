@@ -483,6 +483,75 @@ class DailyWorkServiceSpec extends EchoSpockBaseSpec {
         1 * repo.save(0, { EntryDraft d -> d.contactIds().size() == 50 }, 'tony') >> 1
     }
 
+    // ---- one link: edit and delete (Story 7090) --------------------------------------------------
+
+    def "updateLink should trim both addresses and the name and pass them on"() {
+
+        when:
+        boolean ok = service.updateLink(7, ' https://old ', new WebLink(' https://new ', '  Spec  '), 'tony')
+
+        then:
+        1 * repo.updateLink(7, 'https://old', 'https://new', 'Spec', 'tony') >> true
+        ok
+    }
+
+    def "updateLink should send no name when the name is blank"() {
+
+        when:
+        service.updateLink(7, 'https://old', new WebLink('https://new', '   '), 'tony')
+
+        then:
+        1 * repo.updateLink(7, 'https://old', 'https://new', null, 'tony') >> true
+    }
+
+    @Unroll
+    def "updateLink should refuse #scenario and touch nothing"() {
+
+        when:
+        service.updateLink(id, oldUrl, link, 'tony')
+
+        then:
+        IllegalArgumentException err = thrown()
+        err.message == message
+        0 * repo._
+
+        where:
+        scenario               | id | oldUrl        | link                                    || message
+        'a bad story id'       | 0  | 'https://old' | new WebLink('https://new', null)        || 'invalid id'
+        'no old address'       | 7  | '  '          | new WebLink('https://new', null)        || 'Say which link to change.'
+        'no new address'       | 7  | 'https://old' | new WebLink('  ', null)                 || 'The link needs its address.'
+        'no link at all'       | 7  | 'https://old' | null                                    || 'The link needs its address.'
+        'a javascript address' | 7  | 'https://old' | new WebLink('javascript:alert(1)', null) || 'A link cannot be a javascript:, vbscript: or data: address.'
+        'a tab in the address' | 7  | 'https://old' | new WebLink('https://a\tb', null)       || 'A link cannot hold a tab or a line break.'
+    }
+
+    def "deleteLink should trim the address and pass it on"() {
+
+        when:
+        boolean ok = service.deleteLink(7, ' https://old ', 'tony')
+
+        then:
+        1 * repo.deleteLink(7, 'https://old', 'tony') >> true
+        ok
+    }
+
+    @Unroll
+    def "deleteLink should refuse #scenario and touch nothing"() {
+
+        when:
+        service.deleteLink(id, url, 'tony')
+
+        then:
+        IllegalArgumentException err = thrown()
+        err.message == message
+        0 * repo._
+
+        where:
+        scenario         | id | url           || message
+        'a bad story id' | 0  | 'https://old' || 'invalid id'
+        'no address'     | 7  | null          || 'Say which link to take off.'
+    }
+
     // ---- save: links ---------------------------------------------------------------------------
 
     @Unroll

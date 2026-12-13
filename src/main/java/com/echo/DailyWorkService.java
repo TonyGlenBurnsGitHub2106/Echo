@@ -200,17 +200,48 @@ public class DailyWorkService {
     /** Story 6954: add one link (the Links tab's + Add link). Any address; a name is optional. Returns its id. */
     public int addLink(int entryId, WebLink link, String user) {
         if (entryId <= 0) throw new IllegalArgumentException("invalid id");
-        String u = link == null || link.url() == null ? "" : link.url().trim();
+        String u = cleanLinkUrl(link == null ? null : link.url());
+        return repo.addLink(entryId, u, cleanLinkName(link.name()), user);
+    }
+
+    /**
+     * Story 7090 (Tony: "Each link should have editing and deleting options"): change one link on a story. The link
+     * is known by its old address (unique on a story). False when it is no longer there.
+     */
+    public boolean updateLink(int entryId, String oldUrl, WebLink link, String user) {
+        if (entryId <= 0) throw new IllegalArgumentException("invalid id");
+        String old = oldUrl == null ? "" : oldUrl.trim();
+        if (old.isEmpty()) throw new IllegalArgumentException("Say which link to change.");
+        String u = cleanLinkUrl(link == null ? null : link.url());
+        return repo.updateLink(entryId, old, u, cleanLinkName(link.name()), user);
+    }
+
+    /** Story 7090: take one link off a story (the page asks first). False when it was already gone. */
+    public boolean deleteLink(int entryId, String url, String user) {
+        if (entryId <= 0) throw new IllegalArgumentException("invalid id");
+        String u = url == null ? "" : url.trim();
+        if (u.isEmpty()) throw new IllegalArgumentException("Say which link to take off.");
+        return repo.deleteLink(entryId, u, user);
+    }
+
+    /** Story 6954 / 7090: a link's address, checked the same way for an add and an edit. */
+    static String cleanLinkUrl(String url) {
+        String u = url == null ? "" : url.trim();
         if (u.isEmpty()) throw new IllegalArgumentException("The link needs its address.");
         if (u.length() > MAX_LINK_URL) throw new IllegalArgumentException("A link is longer than " + MAX_LINK_URL + " characters.");
         refuseScript(u);
         if (u.contains("\t") || u.contains("\n") || u.contains("\r"))
             throw new IllegalArgumentException("A link cannot hold a tab or a line break.");
-        String n = link.name() == null ? null : link.name().replaceAll("[\\t\\r\\n]+", " ").trim();
+        return u;
+    }
+
+    /** Story 6954 / 7090: a link's optional name (null when blank). */
+    static String cleanLinkName(String name) {
+        String n = name == null ? null : name.replaceAll("[\\t\\r\\n]+", " ").trim();
         if (n != null && n.isEmpty()) n = null;
         if (n != null && n.length() > MAX_LINK_NAME)
             throw new IllegalArgumentException("A link name is longer than " + MAX_LINK_NAME + " characters.");
-        return repo.addLink(entryId, u, n, user);
+        return n;
     }
 
     public int addNote(int entryId, NoteDraft draft, String user) {

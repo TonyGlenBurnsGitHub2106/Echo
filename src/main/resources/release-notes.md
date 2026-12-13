@@ -6,6 +6,10 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.63.0 (2026-12-13)
+
+- Daily Work: on a story's Links tab every link has its own Edit (the pencil) and Delete (the cross). Edit opens the same box as + Add link, filled in, with a Delete in it too. Delete asks first. The Edit links button at the top of the tab is gone.
+
 ## 1.62.1 (2026-12-11)
 
 - Update Echo: the window and the Settings card now start with the version Echo is running ("Running Echo 1.62.1, release ..."), and the last update says which version it went from and to, even when an older update wrote its message without them.

@@ -47,6 +47,8 @@ import java.util.function.Supplier;
  *   DELETE /api/daily-work/entries/{id}
  *   POST   /api/daily-work/entries/{id}/notes {noteDate, text, itemId?}  one note (Story 6935 / 6936)
  *   POST   /api/daily-work/entries/{id}/links {url, name?}   one link, any address (Story 6954)
+ *   PUT    /api/daily-work/entries/{id}/links {oldUrl, url, name?}   change one link (Story 7090)
+ *   DELETE /api/daily-work/entries/{id}/links?url=            take one link off (Story 7090)
  *   Story 6936 -- a story's checklist, and resolving it (?status=open|resolved|all on GET /entries):
  *   PUT    /api/daily-work/entries/{id}/resolved {resolved, resolution?}
  *   GET    /api/daily-work/items?entryIds              the checklist items of those stories
@@ -175,6 +177,33 @@ public class DailyWorkController {
         if (id <= 0) return ResponseEntity.badRequest().body(Map.of("error", "invalid id"));
         return answer(() -> Map.of("id", service.addLink(id, link, user())));
     }
+
+    /** Story 7090: change one link on a story, body {oldUrl, url, name}. The link is known by its old address. */
+    @PutMapping("/entries/{id}/links")
+    public ResponseEntity<?> updateLink(@PathVariable int id, @RequestBody(required = false) LinkChange req) {
+        return linkAnswer(() -> service.updateLink(id, req == null ? null : req.oldUrl(),
+            req == null ? null : new DailyWorkModels.WebLink(req.url(), req.name()), user()));
+    }
+
+    /** Story 7090: take one link off a story (the page asks first), ?url=the link's address. */
+    @DeleteMapping("/entries/{id}/links")
+    public ResponseEntity<?> deleteLink(@PathVariable int id, @RequestParam(name = "url", required = false) String url) {
+        return linkAnswer(() -> service.deleteLink(id, url, user()));
+    }
+
+    private ResponseEntity<?> linkAnswer(Supplier<Boolean> work) {   // Story 7090
+        try {
+            if (!work.get()) return ResponseEntity.status(404).body(Map.of("error", "That link is no longer on the story."));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
+        } catch (SaveRefusedException ex) {
+            return ResponseEntity.status(409).body(Map.of("error", ex.getMessage()));
+        }
+        return ResponseEntity.ok(Map.of("ok", true));
+    }
+
+    /** Story 7090: the body of PUT /entries/{id}/links. */
+    public record LinkChange(String oldUrl, String url, String name) { }
 
     /** Story 6949: change one note, body {noteDate, text}. */
     @PutMapping("/notes/{noteId}")

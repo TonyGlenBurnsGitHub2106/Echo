@@ -57,6 +57,8 @@ Dates are `yyyy-MM-dd`. `status` is open, resolved or all (default all). `top` c
 | Add an action item | `POST $E/api/daily-work/entries/{id}/items` | `{"title":"Call billing","parentId":null,"dueDate":null,"day":"2026-12-07"}` |
 | Tick / untick an item | `PUT $E/api/daily-work/items/{itemId}/status` | `{"status":"done","day":"2026-12-07"}` (open, inprogress, blocked, done, skipped) |
 | Add a link | `POST $E/api/daily-work/entries/{id}/links` | `{"url":"https://...","name":"Optional"}` |
+| Change a link (Echo 1.63.0) | `PUT $E/api/daily-work/entries/{id}/links` | `{"oldUrl":"the address now","url":"https://...","name":"Optional"}` |
+| Remove a link (Echo 1.63.0) | `DELETE $E/api/daily-work/entries/{id}/links?url=<address, URL-encoded>` | none |
 | Flag for follow-up | `PUT $E/api/daily-work/entries/{id}/follow-up` | `{"followUp":true}` |
 | Resolve (only when Tony says) | `PUT $E/api/daily-work/entries/{id}/resolved` | `{"resolved":true,"resolution":"Optional line"}` |
 | Reopen | same | `{"resolved":false}` |

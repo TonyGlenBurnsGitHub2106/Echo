@@ -26,6 +26,10 @@
 .st-note-text { font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 2px; }
 .st-note.done .st-note-text { color: #1E7B34; }
 .st-link { padding: 6px 0; font-size: 14px; overflow-wrap: anywhere; }
+/* Story 7090: each link has its own Edit / Delete, on the right of its row */
+.st-link { display: flex; align-items: center; gap: 6px; }
+.st-link a { flex: 1 1 auto; min-width: 0; }
+.st-link .dw-note-tools { flex: 0 0 auto; margin-left: auto; }
 .st-link a { color: #0A66C2; }
 .st-dt { font-weight: 700; color: #4B5563; margin-right: 6px; }
 .st-details { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 18px; margin: 0; }

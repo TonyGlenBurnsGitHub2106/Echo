@@ -181,6 +181,29 @@ public class JdbcDailyWorkRepository implements DailyWorkRepository {
     }
 
     @Override
+    public boolean updateLink(int entryId, String oldUrl, String url, String name, String user) {   // Story 7090
+        try {
+            Map<String, Object> r = jdbc.queryForMap(
+                "EXEC dbo.stp_DailyWorkEntryLink_Save @prmDailyWorkEntryID=?, @prmOldLinkUrl=?, @prmLinkUrl=?, @prmLinkName=?, @prmUser=?",
+                entryId, oldUrl, url, name, user);
+            return intVal(r.get("Changed")) > 0;
+        } catch (DataAccessException ex) {
+            throw SaveRefusedException.translate(ex);
+        }
+    }
+
+    @Override
+    public boolean deleteLink(int entryId, String url, String user) {   // Story 7090
+        try {
+            Map<String, Object> r = jdbc.queryForMap(
+                "EXEC dbo.stp_DailyWorkEntryLink_Delete @prmDailyWorkEntryID=?, @prmLinkUrl=?, @prmUser=?", entryId, url, user);
+            return intVal(r.get("Deleted")) > 0;
+        } catch (DataAccessException ex) {
+            throw SaveRefusedException.translate(ex);
+        }
+    }
+
+    @Override
     public int addNote(int entryId, LocalDate noteDate, String text, String user, Integer itemId, String label) {   // Story 6935 / 6936 / 6949
         try {
             Map<String, Object> r = jdbc.queryForMap(

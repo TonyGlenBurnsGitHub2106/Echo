@@ -54,6 +54,12 @@ public interface DailyWorkRepository {
     /** Story 6954: one link, last on the story. Returns its id. */
     int addLink(int entryId, String url, String name, String user);
 
+    /** Story 7090: change one link, known by its old address; false when it is no longer on the story. */
+    boolean updateLink(int entryId, String oldUrl, String url, String name, String user);
+
+    /** Story 7090: take one link off a story, known by its address; false when it was already gone. */
+    boolean deleteLink(int entryId, String url, String user);
+
     /** Story 6949: change one note's day and text; false when it is not in Echo. */
     boolean updateNote(int noteId, LocalDate noteDate, String text, String user, String label);
 

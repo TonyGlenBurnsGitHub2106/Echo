@@ -846,6 +846,59 @@ class DailyWorkControllerSpec extends EchoWebSpec {
         1 * service.deleteNote(41, 'tony') >> false
     }
 
+    // ---- PUT / DELETE /entries/{id}/links (Story 7090) -------------------------------------------
+
+    def "update link should pass the story, the old address, the new link and the writer"() {
+
+        when:
+        mvc.perform(json(asUser(put('/api/daily-work/entries/7/links')), '{"oldUrl":"https://old","url":"https://new","name":"Spec"}'))
+            .andExpect(status().isOk())
+            .andExpect(content().json('{"ok":true}', true))
+
+        then:
+        1 * service.updateLink(7, 'https://old', { WebLink l -> l.url() == 'https://new' && l.name() == 'Spec' }, 'tony') >> true
+    }
+
+    @Unroll
+    def "update link should answer #code when the service #scenario"() {
+
+        when:
+        mvc.perform(json(asUser(put('/api/daily-work/entries/7/links')), '{"oldUrl":"https://old","url":"https://new"}'))
+            .andExpect(status().is(code))
+            .andExpect(content().json('{"error":"' + message + '"}', true))
+
+        then:
+        1 * service.updateLink(7, 'https://old', _, 'tony') >> { answer instanceof Closure ? answer.call() : answer }
+
+        where:
+        scenario            | answer                                                                                   || code | message
+        'does not find it'  | false                                                                                    || 404  | 'That link is no longer on the story.'
+        'refuses the input' | { throw new IllegalArgumentException('The link needs its address.') }                   || 400  | 'The link needs its address.'
+        'refuses a repeat'  | { throw new SaveRefusedException('That link is already on the story. Nothing was saved.') } || 409 | 'That link is already on the story. Nothing was saved.'
+    }
+
+    def "delete link should pass the story, the address and the writer"() {
+
+        when:
+        mvc.perform(asUser(delete('/api/daily-work/entries/7/links').param('url', '\\\\server\\share\\spec.docx')))
+            .andExpect(status().isOk())
+            .andExpect(content().json('{"ok":true}', true))
+
+        then:
+        1 * service.deleteLink(7, '\\\\server\\share\\spec.docx', 'tony') >> true
+    }
+
+    def "delete link should answer 404 when the link is already gone"() {
+
+        when:
+        mvc.perform(asUser(delete('/api/daily-work/entries/7/links').param('url', 'https://gone')))
+            .andExpect(status().isNotFound())
+            .andExpect(content().json('{"error":"That link is no longer on the story."}', true))
+
+        then:
+        1 * service.deleteLink(7, 'https://gone', 'tony') >> false
+    }
+
     // ---- POST /entries/{id}/notes (Story 6935) --------------------------------------------------
 
     def "add note should pass the day, the text and the writer and answer the new id"() {
