@@ -749,7 +749,8 @@ tinted panel with a blue bar down its left side, so you can see where its text s
 **Start a story.** Tap **+ New Story** (it said **+ Add new** before 12/08/2026). The story opens in its own window over the list (since 12/04/2026,
 Story 6935); it closes only by **Save**, **Cancel** or its **x** (a tap outside does nothing). Give it a **Title** (a few words, the line the list shows) or say
 what needs to be done in **Description** (it said **What did you do?** before 12/08/2026: it is what the story is
-about, not work done; work done goes in notes), fill in **Who for**, **Team** and **Kind of work** (each marked
+about, not work done; work done goes in notes; it holds any length, since 12/14/2026, Story 7093, it stopped at
+1000 characters before), fill in **Who for**, **Team** and **Kind of work** (each marked
 with a red star), and tap **Save**. A story will not save without those three (since 12/04/2026,
 Story 6949): Echo names what is missing. The rest is optional:
 

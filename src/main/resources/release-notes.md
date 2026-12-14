@@ -6,6 +6,10 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.64.1 (2026-12-14)
+
+- Daily Work: a story's Description holds any length now. It stopped at 1000 characters before.
+
 ## 1.64.0 (2026-12-13)
 
 - Reviews: a review has a Files tab, the same as a Daily Work story's. Upload or drop files (or paste a screenshot with Ctrl+V), file them under categories of Reviews' own, mark them Important, give them a document date, view them, open them in the Reader, download, print, keep earlier versions, and delete (the file goes to a trash folder). The tab shows how many files the review has.

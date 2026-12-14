@@ -243,7 +243,7 @@ class DailyWorkServiceSpec extends EchoSpockBaseSpec {
     }
 
     @Unroll
-    def "save should #outcome when workDone is #scenario"() {
+    def "save should save when workDone is #scenario"() {
 
         given:
         String workDone = getReplicatedString('w', length) + pad
@@ -253,16 +253,15 @@ class DailyWorkServiceSpec extends EchoSpockBaseSpec {
         try { service.save(0, new EntryDraft(null, workDone, null, null, null, null, null, null, null, null), 'tony') }
         catch (IllegalArgumentException ex) { err = ex }
 
-        then:
-        (saved ? 1 : 0) * repo.save(*_) >> 1
-        (err == null) == saved
-        err == null || err.message == 'What you did is longer than 1000 characters. Put the rest in Notes.'
+        then: 'Story 7093: the Description has no length cap'
+        1 * repo.save(*_) >> 1
+        err == null
 
         where:
-        scenario                          | length | pad    || saved | outcome
-        '1000 characters'                 | 1000   | ''     || true  | 'save'
-        '1000 characters plus spaces'     | 1000   | '   '  || true  | 'save'
-        '1001 characters'                 | 1001   | ''     || false | 'refuse'
+        scenario                          | length | pad
+        '1000 characters'                 | 1000   | ''
+        '1001 characters'                 | 1001   | ''
+        '50000 characters plus spaces'    | 50000  | '   '
     }
 
     // ---- save: story, minutes, ids, notes ------------------------------------------------------

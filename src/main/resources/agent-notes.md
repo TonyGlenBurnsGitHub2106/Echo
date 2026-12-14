@@ -8,6 +8,10 @@
      When Echo starts on a new version it leaves each new version's section in the Rex Inbox nook (AgentNotes.java).
      tools\Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.64.1
+
+A Daily Work story's description (`workDone`) has no length cap now: the 1000-character limit is gone, so `POST` / `PUT` on `/api/daily-work/entries` no longer refuse a long one. No skill changes.
+
 ## 1.64.0
 
 A review has files now, on the same doors as a Daily Work story's files but under `/api/reviews/` (your key already reaches it):

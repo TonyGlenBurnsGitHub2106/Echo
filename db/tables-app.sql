@@ -647,7 +647,7 @@ BEGIN
     CREATE TABLE dbo.DailyWorkEntry (
         DailyWorkEntryID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_DailyWorkEntry PRIMARY KEY CLUSTERED,
         WorkDate         DATETIME       NOT NULL CONSTRAINT DF_DailyWorkEntry_WorkDate DEFAULT (GETDATE()),
-        WorkDone         NVARCHAR(1000) NOT NULL,
+        WorkDone         NVARCHAR(MAX)  NOT NULL,
         StoryRef         NVARCHAR(400)  NULL,
         TeamID           INT            NULL CONSTRAINT FK_DailyWorkEntry_Team REFERENCES dbo.Team (TeamID),
         DailyWorkKindID  INT            NULL CONSTRAINT FK_DailyWorkEntry_Kind REFERENCES dbo.DailyWorkKind (DailyWorkKindID),
@@ -669,11 +669,17 @@ BEGIN
         LogCreatedDate DATETIME NOT NULL CONSTRAINT DF_DailyWorkEntry_LOG_LCD DEFAULT (GETDATE()),
         IsInsertion    BIT      NOT NULL CONSTRAINT DF_DailyWorkEntry_LOG_INS DEFAULT (0),
         DeletedDate    DATETIME NULL,
-        DailyWorkEntryID INT NULL, WorkDate DATETIME NULL, WorkDone NVARCHAR(1000) NULL, StoryRef NVARCHAR(400) NULL,
+        DailyWorkEntryID INT NULL, WorkDate DATETIME NULL, WorkDone NVARCHAR(MAX) NULL, StoryRef NVARCHAR(400) NULL,
         TeamID INT NULL, DailyWorkKindID INT NULL, MinutesSpent INT NULL, IsFollowUp BIT NULL, Notes NVARCHAR(MAX) NULL,
         CreatedBy NVARCHAR(100) NULL, CreatedDate DATETIME NULL, ModifiedBy NVARCHAR(100) NULL, ModifiedDate DATETIME NULL
     );
 END;
+GO
+-- Story 7093 (Story 5653): a story's Description has no length cap (Tony, 2026-12-14: "it will not allow a
+-- description greater then 1000 characters. The descrition should be a varchar(max)"). Widens WorkDone and its
+-- _LOG mirror where an earlier install made them NVARCHAR(1000). Widening keeps every row.
+IF COL_LENGTH('dbo.DailyWorkEntry', 'WorkDone') = 2000 ALTER TABLE dbo.DailyWorkEntry ALTER COLUMN WorkDone NVARCHAR(MAX) NOT NULL;
+IF COL_LENGTH('dbo.DailyWorkEntry_LOG', 'WorkDone') = 2000 ALTER TABLE dbo.DailyWorkEntry_LOG ALTER COLUMN WorkDone NVARCHAR(MAX) NULL;
 GO
 IF OBJECT_ID('dbo.DailyWorkEntryContact') IS NULL
 BEGIN

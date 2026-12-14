@@ -7,7 +7,7 @@ GO
 CREATE PROCEDURE dbo.stp_DailyWorkEntry_Save
     @prmDailyWorkEntryID INT,                     -- 0 = a new entry
     @prmWorkDate         DATETIME       = NULL,   -- NULL = now
-    @prmWorkDone         NVARCHAR(1000),
+    @prmWorkDone         NVARCHAR(MAX),      -- Story 7093: no length cap
     @prmStoryRef         NVARCHAR(400)  = NULL,
     @prmTeamID           INT            = NULL,
     @prmDailyWorkKindID  INT            = NULL,
@@ -69,7 +69,7 @@ Date        Developer    Description
 SET NOCOUNT ON
 SET XACT_ABORT ON
 
-DECLARE @workDone NVARCHAR(1000) = LTRIM(RTRIM(ISNULL(@prmWorkDone, N'')))
+DECLARE @workDone NVARCHAR(MAX) = LTRIM(RTRIM(ISNULL(@prmWorkDone, N'')))
 DECLARE @title    NVARCHAR(200)  = NULLIF(LTRIM(RTRIM(ISNULL(@prmTitle, N''))), N'')
 DECLARE @story    NVARCHAR(400)  = NULLIF(LTRIM(RTRIM(ISNULL(@prmStoryRef, N''))), N'')
 DECLARE @notes    NVARCHAR(MAX)  = NULLIF(LTRIM(RTRIM(ISNULL(@prmNotes, N''))), N'')

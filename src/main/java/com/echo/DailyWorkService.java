@@ -33,7 +33,6 @@ import java.util.Optional;
 @Service
 public class DailyWorkService {
 
-    static final int MAX_WORK_DONE = 1000;
     static final int MAX_TITLE = 200;          // Story 6933
     static final int MAX_STORY_REF = 400;
     static final int MAX_NAME      = 100;
@@ -113,8 +112,7 @@ public class DailyWorkService {
         if (workDone.isEmpty() && title == null) throw new IllegalArgumentException("Give it a title or say what you did.");
         if (title != null && title.length() > MAX_TITLE)
             throw new IllegalArgumentException("The title is longer than " + MAX_TITLE + " characters. Put the rest in What did you do.");
-        if (workDone.length() > MAX_WORK_DONE)
-            throw new IllegalArgumentException("What you did is longer than " + MAX_WORK_DONE + " characters. Put the rest in Notes.");
+        // Story 7093: the Description (workDone) has no length cap.
         String story = blankToNull(d.storyRef());
         if (story != null && story.length() > MAX_STORY_REF)
             throw new IllegalArgumentException("The story is longer than " + MAX_STORY_REF + " characters.");
