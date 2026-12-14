@@ -67,7 +67,16 @@ $version = [string]$pom.project.version
 if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "pom.xml's <version> is '$version'; it must look like 1.2.0." }
 Set-EchoWebDefaults
 # Windows PowerShell hands a JSON array on as ONE object: unroll it, so each release is tested on its own
-$published = @((Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases?per_page=100" -Headers @{ 'User-Agent' = 'Echo-Publish' }) | ForEach-Object { $_ })
+# Story 7093: ask with the GitHub sign-in, so GitHub's 60-an-hour limit for anonymous calls cannot stop a publish.
+$askDir = 'C:\temp\claude\echo-release'
+New-Item -ItemType Directory -Force -Path $askDir | Out-Null
+$askEarly = Join-Path $askDir 'credential-request.txt'
+[IO.File]::WriteAllText($askEarly, "protocol=https`nhost=github.com`n`n")
+$credEarly = & cmd /c "git credential fill < `"$askEarly`""
+$tokenEarly = (@($credEarly | Where-Object { $_ -like 'password=*' }) | Select-Object -First 1) -replace '^password=', ''
+$listHeaders = @{ 'User-Agent' = 'Echo-Publish' }
+if ($tokenEarly) { $listHeaders['Authorization'] = "token $tokenEarly" }
+$published = @((Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases?per_page=100" -Headers $listHeaders) | ForEach-Object { $_ })
 $taken = $published | Where-Object { [string]$_.body -match "(?m)^version: $([regex]::Escape($version))\s*$" } | Select-Object -First 1
 if ($taken) {
     throw "Echo $version is already published ($($taken.tag_name)). Every update needs a version of its own: raise <version> in pom.xml (new features: the middle number, fixes only: the last), commit and push, then publish again."
