@@ -609,10 +609,12 @@ function Set-EchoWebDefaults {
 }
 
 # The newest published release: Tag, Commit, Sha256 and the echo.jar download address.
-function Get-EchoLatestRelease([string]$Repo) {
+# Story 7093: a token (the publisher's GitHub sign-in) lifts GitHub's 60-an-hour limit on anonymous calls.
+function Get-EchoLatestRelease([string]$Repo, [string]$Token = '') {
     Set-EchoWebDefaults
-    $r = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/latest" -TimeoutSec 30 `
-            -Headers @{ 'User-Agent' = 'Echo-Update'; 'Accept' = 'application/vnd.github+json' }
+    $hdr = @{ 'User-Agent' = 'Echo-Update'; 'Accept' = 'application/vnd.github+json' }
+    if ($Token) { $hdr['Authorization'] = "token $Token" }
+    $r = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/latest" -TimeoutSec 30 -Headers $hdr
     $asset = @($r.assets | Where-Object { $_.name -eq 'echo.jar' }) | Select-Object -First 1
     if (-not $asset) { throw "Release $($r.tag_name) has no echo.jar on it." }
     $body = [string]$r.body

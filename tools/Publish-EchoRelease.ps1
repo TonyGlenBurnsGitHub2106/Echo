@@ -151,7 +151,7 @@ $null = Invoke-RestMethod -Method Patch -Uri "https://api.github.com/repos/$repo
             -Body (@{ draft = $false; make_latest = 'true' } | ConvertTo-Json) -ContentType 'application/json'
 
 # ---- check it the way the updater will see it -------------------------------------------------
-$latest = Get-EchoLatestRelease $repo
+$latest = Get-EchoLatestRelease $repo $token
 if ($latest.Tag -ne $tag -or $latest.Sha256 -ne $sha) { throw "Published, but the newest release reads back as $($latest.Tag) / $($latest.Sha256)." }
 # Story 5653 / Story 5765 (audit fence-4): and its signature checks out the way an installed Echo will check it.
 if (-not (Test-EchoReleaseSignature $latest $repoPublic)) { throw "Published, but release $tag does not read back with a good signature. Installed Echos will refuse it." }
