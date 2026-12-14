@@ -28,6 +28,7 @@ Date        Developer    Description
 2026-12-04  Felix        Story 6936: ResolvedDate, Resolution, ItemCount, ItemOpenCount (the checklist, any depth).
 2026-12-04  Felix        Story 6947: TodoRank (the To Do tab's standing order).
 2026-12-04  Felix        Story 6949: ItemOpenCount counts every item not done or skipped.
+2026-12-14  Felix        Story 7094: AssigneeContactID, AssigneeName.
 
 */
 CREATE VIEW dbo.vw_DailyWorkEntry
@@ -53,6 +54,8 @@ SELECT e.DailyWorkEntryID,
        e.ResolvedDate,
        e.Resolution,
        e.TodoRank,
+       e.AssigneeContactID,
+       a.ContactName AS AssigneeName,
        ISNULL(isum.ItemCount, 0) AS ItemCount,
        ISNULL(isum.ItemOpenCount, 0) AS ItemOpenCount,
        STUFF((SELECT NCHAR(9) + CAST(c.ContactID AS NVARCHAR(12)) + N':' + c.ContactName
@@ -82,5 +85,6 @@ OUTER APPLY (SELECT COUNT(*) AS ItemCount, SUM(CASE WHEN i.StatusCode NOT IN ('d
              FROM dbo.DailyWorkItem i WHERE i.DailyWorkEntryID = e.DailyWorkEntryID) isum
 LEFT JOIN dbo.Team t          ON t.TeamID = e.TeamID
 LEFT JOIN dbo.DailyWorkKind k ON k.DailyWorkKindID = e.DailyWorkKindID
+LEFT JOIN dbo.Contact a       ON a.ContactID = e.AssigneeContactID   -- Story 7094
 
 GO

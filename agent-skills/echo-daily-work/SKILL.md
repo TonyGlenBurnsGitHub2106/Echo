@@ -75,6 +75,11 @@ each find-or-create). Then one call makes the story and its first note together:
 
 It answers `{"id": 143}`, so the story is W-143.
 
+**Assignee (Echo 1.65.0).** `assigneeId` is the contact the story is assigned to (from `lookups` contacts).
+Leave it out to leave the assignee as it is (a new story then has none), send `0` for no one. A story read
+carries `assigneeId` and `assigneeName`. The page starts a new story as Tony Burns's; when you start one for
+Tony, send his contact's id.
+
 **Never PUT a whole story to add a note.** A PUT of `entries/{id}` with `noteItems` REPLACES the story's
 notes with that set. Use `POST .../notes` to add one.
 

@@ -21,7 +21,7 @@ Date        Developer    Description
 
 CREATE TRIGGER dbo.trg_DailyWorkEntry_Delete ON dbo.DailyWorkEntry AFTER DELETE AS
 BEGIN SET NOCOUNT ON;
-    INSERT INTO dbo.DailyWorkEntry_LOG (IsInsertion, DeletedDate, DailyWorkEntryID, WorkDate, WorkDone, StoryRef, TeamID, DailyWorkKindID, MinutesSpent, IsFollowUp, Notes, CreatedBy, CreatedDate, ModifiedBy, ModifiedDate, Title, ResolvedDate, Resolution, TodoRank)
-    SELECT 0, GETDATE(), DailyWorkEntryID, WorkDate, WorkDone, StoryRef, TeamID, DailyWorkKindID, MinutesSpent, IsFollowUp, Notes, CreatedBy, CreatedDate, ModifiedBy, ModifiedDate, Title, ResolvedDate, Resolution, TodoRank FROM Deleted; END;
+    INSERT INTO dbo.DailyWorkEntry_LOG (IsInsertion, DeletedDate, DailyWorkEntryID, WorkDate, WorkDone, StoryRef, TeamID, DailyWorkKindID, MinutesSpent, IsFollowUp, Notes, CreatedBy, CreatedDate, ModifiedBy, ModifiedDate, Title, ResolvedDate, Resolution, TodoRank, AssigneeContactID)
+    SELECT 0, GETDATE(), DailyWorkEntryID, WorkDate, WorkDone, StoryRef, TeamID, DailyWorkKindID, MinutesSpent, IsFollowUp, Notes, CreatedBy, CreatedDate, ModifiedBy, ModifiedDate, Title, ResolvedDate, Resolution, TodoRank, AssigneeContactID FROM Deleted; END;
 
 GO

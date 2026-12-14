@@ -8,6 +8,10 @@
      When Echo starts on a new version it leaves each new version's section in the Rex Inbox nook (AgentNotes.java).
      tools\Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.65.0
+
+A Daily Work story has an assignee: `assigneeId` (a contact id) on `POST` / `PUT /api/daily-work/entries`, and `assigneeId` / `assigneeName` on every story read. Leave it out to leave it as it is; `0` = no one. Your `echo-daily-work` skill says so in this release: re-run `install-agent-skills.cmd` to pick it up.
+
 ## 1.64.1
 
 A Daily Work story's description (`workDone`) has no length cap now: the 1000-character limit is gone, so `POST` / `PUT` on `/api/daily-work/entries` no longer refuse a long one. No skill changes.

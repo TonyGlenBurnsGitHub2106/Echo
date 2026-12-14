@@ -124,7 +124,8 @@ public class JdbcDailyWorkRepository implements DailyWorkRepository {
             e.kindId(), e.kindName(), e.minutesSpent(), e.followUp(), e.notes(), e.notesPreview(), e.notesCut(),
             e.contacts(), e.links(), e.createdBy(), e.createdDate(), e.modifiedBy(), e.modifiedDate(), e.title(),
             e.webLinks(), notes, e.noteCount(), e.lastActivity(), e.resolvedDate(), e.resolution(), e.itemCount(),
-            e.itemOpenCount(), listItems(List.of(id)), e.todoRank()));   // Story 6936: and its checklist
+            e.itemOpenCount(), listItems(List.of(id)), e.todoRank(),   // Story 6936: and its checklist
+            e.assigneeId(), e.assigneeName()));   // Story 7094
     }
 
     @Override
@@ -151,10 +152,12 @@ public class JdbcDailyWorkRepository implements DailyWorkRepository {
             Map<String, Object> r = jdbc.queryForMap(
                 "EXEC dbo.stp_DailyWorkEntry_Save @prmDailyWorkEntryID=?, @prmWorkDate=?, @prmWorkDone=?,"
                     + " @prmStoryRef=?, @prmTeamID=?, @prmDailyWorkKindID=?, @prmMinutesSpent=?, @prmIsFollowUp=?,"
-                    + " @prmNotes=?, @prmContactIDs=?, @prmLinks=?, @prmUser=?, @prmTitle=?, @prmNoteItems=?",
+                    + " @prmNotes=?, @prmContactIDs=?, @prmLinks=?, @prmUser=?, @prmTitle=?, @prmNoteItems=?,"
+                    + " @prmAssigneeContactID=?",
                 id, d.workDate() == null ? null : Timestamp.valueOf(d.workDate()), d.workDone(), d.storyRef(),
                 d.teamId(), d.kindId(), d.minutesSpent(), d.isFollowUp(), d.notes(), contactIds, links, user, d.title(),
-                notesXml(d.noteItems()));
+                notesXml(d.noteItems()),
+                d.assigneeId() == null ? -1 : d.assigneeId());   // Story 7094: -1 = leave the assignee as it is
             return intVal(r.get("DailyWorkEntryID"));
         } catch (DataAccessException ex) {
             throw SaveRefusedException.translate(ex);
@@ -407,7 +410,8 @@ public class JdbcDailyWorkRepository implements DailyWorkRepository {
             ts(r.get("LastActivity")) != null ? ts(r.get("LastActivity")) : ts(r.get("WorkDate")),
             ts(r.get("ResolvedDate")), strOrNull(r.get("Resolution")),   // Story 6936
             intVal(r.get("ItemCount")), intVal(r.get("ItemOpenCount")), null,
-            intOrNull(r.get("TodoRank")));   // Story 6947
+            intOrNull(r.get("TodoRank")),   // Story 6947
+            intOrNull(r.get("AssigneeContactID")), strOrNull(r.get("AssigneeName")));   // Story 7094
     }
 
     /** "12:Jill\t7:Ron" -> [(12, Jill), (7, Ron)]. A malformed item is skipped. */

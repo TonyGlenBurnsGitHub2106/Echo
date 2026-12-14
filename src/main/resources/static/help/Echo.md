@@ -754,6 +754,10 @@ about, not work done; work done goes in notes; it holds any length, since 12/14/
 with a red star), and tap **Save**. A story will not save without those three (since 12/04/2026,
 Story 6949): Echo names what is missing. The rest is optional:
 
+- **Assignee**: who the story is assigned to. A new story starts as **Tony Burns**'s. Pick anyone else, or type a
+  new name and tap **+ Add assignee** (it becomes a contact, so it can be picked in Who for too); **No one**
+  clears it. The story's View and its own page show it, and the list's search finds stories by it (since
+  12/14/2026, Story 7094).
 - **Who for**: pick a contact, as many as you like; each one shows as a chip (tap its x to take it off).
   Someone new? Type the name in the dropdown's box and tap **+ Add contact**.
 - **Team**: fills itself from the first contact you pick who has a team, unless you already chose one.

@@ -524,3 +524,17 @@ BEGIN
     END CATCH
 END
 GO
+-- Story 7094 (2026-12-14): a new Daily Work story is assigned to Tony Burns unless changed, so that contact must
+-- exist. Seeded ONCE (the extended property marks it done): renamed or retired later, it is never put back.
+IF NOT EXISTS (SELECT 1 FROM sys.extended_properties WHERE class = 0 AND name = N'Seed_Contact_DefaultAssignee')
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM dbo.Contact WHERE ContactName = N'Tony Burns')
+        INSERT INTO dbo.Contact (ContactName) VALUES (N'Tony Burns')
+    BEGIN TRY
+        EXEC sys.sp_addextendedproperty @name = N'Seed_Contact_DefaultAssignee', @value = N'Story 7094, 2026-12-14'
+    END TRY
+    BEGIN CATCH
+        PRINT 'Could not mark the default assignee seed as done: ' + ERROR_MESSAGE()
+    END CATCH
+END
+GO

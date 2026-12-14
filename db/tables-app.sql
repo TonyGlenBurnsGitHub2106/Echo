@@ -845,6 +845,16 @@ GO
 IF COL_LENGTH('dbo.DailyWorkEntry_LOG', 'TodoRank') IS NULL
     ALTER TABLE dbo.DailyWorkEntry_LOG ADD TodoRank INT NULL;
 GO
+-- ---- Story 7094 (2026-12-14): who a story is assigned to ----
+-- Tony: "put an assignee dropdown, that defaults to Tony Burns, but is a picasso.js style where I can add any
+-- assignee I want to it". A person is a contact, so the assignee is a ContactID (+ Add makes a new contact).
+IF COL_LENGTH('dbo.DailyWorkEntry', 'AssigneeContactID') IS NULL
+    ALTER TABLE dbo.DailyWorkEntry ADD AssigneeContactID INT NULL
+        CONSTRAINT FK_DailyWorkEntry_Assignee REFERENCES dbo.Contact (ContactID);
+GO
+IF COL_LENGTH('dbo.DailyWorkEntry_LOG', 'AssigneeContactID') IS NULL
+    ALTER TABLE dbo.DailyWorkEntry_LOG ADD AssigneeContactID INT NULL;
+GO
 -- ---- Story 6949 (2026-12-04): Daily Work items get what a Solutions item has, on Daily Work's own tables ----
 -- Tony: "I want these features all in echo ... For each you can have notes, view modal, copy, etc." and, on
 -- sharing Solutions' schema, "projects and stories are not the same thing and I do not want those to share

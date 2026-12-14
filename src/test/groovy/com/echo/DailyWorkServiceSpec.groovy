@@ -264,6 +264,43 @@ class DailyWorkServiceSpec extends EchoSpockBaseSpec {
         '50000 characters plus spaces'    | 50000  | '   '
     }
 
+    // ---- save: the assignee (Story 7094) ------------------------------------------------------
+
+    @Unroll
+    def "save should send assignee #sentAs when the page sends #scenario"() {
+
+        given:
+        EntryDraft sent = null
+        EntryDraft d = new EntryDraft(null, 'w', null, null, null, null, null, null, null, null, 'T', null, null, assignee)
+
+        when:
+        service.save(0, d, 'tony')
+
+        then:
+        1 * repo.save(0, _, 'tony') >> { args -> sent = args[1]; 1 }
+        sent.assigneeId() == sentAs
+
+        where:
+        scenario                      | assignee || sentAs
+        'nothing (leave it as it is)' | null     || null
+        'no one (0)'                  | 0        || 0
+        'a negative id'               | -4       || 0
+        'a contact'                   | 12       || 12
+    }
+
+    def "save should leave the assignee alone when the draft is the older kind with no assignee"() {
+
+        given:
+        EntryDraft sent = null
+
+        when:
+        service.save(0, new EntryDraft(null, 'w', null, null, null, null, null, null, null, null, 'T', null, null), 'tony')
+
+        then:
+        1 * repo.save(0, _, 'tony') >> { args -> sent = args[1]; 1 }
+        sent.assigneeId() == null
+    }
+
     // ---- save: story, minutes, ids, notes ------------------------------------------------------
 
     @Unroll

@@ -218,6 +218,14 @@
     function fillContacts() { fill($('fldContact'), mLookups.contacts, 'Pick a contact', ''); }
     function fillTeams(value) { fill($('fldTeam'), mLookups.teams, 'No team', value); }
     function fillKinds(value) { fill($('fldKind'), mLookups.kinds, 'Any', value); }
+    // Story 7094: the assignee is a contact. A new story starts as Tony Burns's (Tony: "defaults to Tony Burns").
+    var DEFAULT_ASSIGNEE = 'Tony Burns';
+    function fillAssignee(value) { fill($('fldAssignee'), mLookups.contacts, 'No one', value); }
+    function defaultAssigneeId() {
+        for (var i = 0; i < mLookups.contacts.length; i++)
+            if (mLookups.contacts[i].name.toLowerCase() === DEFAULT_ASSIGNEE.toLowerCase()) return mLookups.contacts[i].id;
+        return '';
+    }
 
     function contactById(id) {
         for (var i = 0; i < mLookups.contacts.length; i++) if (mLookups.contacts[i].id === id) return mLookups.contacts[i];
@@ -584,6 +592,7 @@
         fillContacts();
         fillTeams('');
         fillKinds('');
+        fillAssignee(defaultAssigneeId());   // Story 7094
         setWhen(new Date());
         paintChips();
         paintNotes();
@@ -616,6 +625,9 @@
         (e.contacts || []).forEach(function (c) { if (!contactById(c.id)) mLookups.contacts.push({ id: c.id, name: c.name, teamId: null, teamName: null }); });
         fillTeams(e.teamId || '');
         fillKinds(e.kindId || '');
+        // Story 7094: an assignee made inactive still shows on an old story.
+        if (e.assigneeId && !contactById(e.assigneeId)) mLookups.contacts.push({ id: e.assigneeId, name: e.assigneeName || ('Contact ' + e.assigneeId), teamId: null, teamName: null });
+        fillAssignee(e.assigneeId || '');
         $('fldStory').value = e.storyRef || '';
         $('fldMinutes').value = e.minutesSpent == null ? '' : String(e.minutesSpent);
         $('fldFollowUp').checked = !!e.followUp;
@@ -655,6 +667,7 @@
             storyRef: $('fldStory').value,
             teamId: $('fldTeam').value ? +$('fldTeam').value : null,
             kindId: $('fldKind').value ? +$('fldKind').value : null,
+            assigneeId: $('fldAssignee').value ? +$('fldAssignee').value : 0,   // Story 7094: 0 = no one
             minutesSpent: minutes === '' ? null : Math.round(+minutes),
             followUp: $('fldFollowUp').checked,
             contactIds: mPicked.slice(),
@@ -1276,6 +1289,7 @@
                 { label: 'Notes', type: 'html', html: notes },
                 { label: 'Web links', type: 'html', html: linksOf(e).map(function (l) { return linkHtml(l.url, l.name || l.url); }).join('<br>') },
                 { label: 'Who for', value: (e.contacts || []).map(function (c) { return c.name; }).join(', ') },
+                { label: 'Assignee', value: e.assigneeName || '' },   // Story 7094
                 { label: 'Team', value: e.teamName || '' },
                 { label: 'Kind of work', value: e.kindName || '' },
                 { label: 'Jira', type: 'html', html: storyHtml(e.storyRef) },
@@ -1630,6 +1644,14 @@
             if (!c) return;
             fillContacts();
             pickContact(c.id);
+            fillAssignee($('fldAssignee').value);   // Story 7094: the new contact can be the assignee too
+        });
+        // Story 7094: + Add assignee makes a new contact (with no team) and picks it.
+        $('fldAssignee').addEventListener('ps-add', async function (e) {
+            var c = await addNamed('contacts', e.detail && e.detail.text, null);
+            if (!c) return;
+            fillAssignee(c.id);
+            fillContacts();
         });
         $('fldTeam').addEventListener('ps-add', async function (e) {
             var t = await addNamed('teams', e.detail && e.detail.text);

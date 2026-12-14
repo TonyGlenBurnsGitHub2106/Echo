@@ -135,6 +135,11 @@
                         <textarea id="fldWorkDone" rows="4" data-testid="dw-work-done"
                                   placeholder="What needs to be done, or the issue (work done goes in notes)"></textarea>
                     </div>
+                    <!-- Story 7094: who the story is assigned to; a new story starts as Tony Burns's. -->
+                    <div class="dw-fld">
+                        <label for="fldAssignee">Assignee</label>
+                        <select id="fldAssignee" data-testid="dw-assignee" data-ps-add="Add assignee" data-ps-placeholder="Pick an assignee"></select>
+                    </div>
                     <!-- Story 6949: Who for, Team and Kind of work are required, so they sit together, out of More. -->
                     <div class="dw-row3">
                         <div class="dw-fld">
@@ -286,6 +291,6 @@
 <script src="/solutions/solutions-common.js?v=13"></script>
 <script src="daily-work-items.js?v=13"></script>
 <script src="daily-work-copy.js?v=1"></script>
-<script src="daily-work.js?v=29"></script>
+<script src="daily-work.js?v=30"></script>
 </body>
 </html>

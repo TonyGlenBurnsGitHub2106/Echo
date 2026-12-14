@@ -179,7 +179,8 @@ public class DailyWorkService {
 
         EntryDraft clean = new EntryDraft(d.workDate(), workDone, story, positiveOrNull(d.teamId()),
             positiveOrNull(d.kindId()), d.minutesSpent(), d.isFollowUp(), blankToNull(d.notes()), contacts,
-            webLinks == null ? links : webLinks.stream().map(WebLink::url).toList(), title, webLinks, notes);
+            webLinks == null ? links : webLinks.stream().map(WebLink::url).toList(), title, webLinks, notes,
+            d.assigneeId() == null ? null : Math.max(d.assigneeId(), 0));   // Story 7094: null = leave it, 0 = no one
         return repo.save(Math.max(id, 0), clean, user);
     }
 

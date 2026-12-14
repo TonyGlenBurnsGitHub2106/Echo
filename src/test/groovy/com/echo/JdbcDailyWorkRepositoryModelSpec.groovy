@@ -127,6 +127,15 @@ class JdbcDailyWorkRepositoryModelSpec extends EchoSpockBaseSpec {
         e.modifiedDate() == made
     }
 
+    def "entryOf should read the assignee when the row carries one, and none when it does not"() {   // Story 7094
+
+        expect:
+        JdbcDailyWorkRepository.entryOf([DailyWorkEntryID: 9, WorkDone: 'W', AssigneeContactID: 12, AssigneeName: 'Tony Burns']).assigneeId() == 12
+        JdbcDailyWorkRepository.entryOf([DailyWorkEntryID: 9, WorkDone: 'W', AssigneeContactID: 12, AssigneeName: 'Tony Burns']).assigneeName() == 'Tony Burns'
+        JdbcDailyWorkRepository.entryOf([DailyWorkEntryID: 9, WorkDone: 'W']).assigneeId() == null
+        JdbcDailyWorkRepository.entryOf([DailyWorkEntryID: 9, WorkDone: 'W']).assigneeName() == null
+    }
+
     def "entryOf should read nulls, false and empty lists when the optional columns are missing"() {
 
         given:

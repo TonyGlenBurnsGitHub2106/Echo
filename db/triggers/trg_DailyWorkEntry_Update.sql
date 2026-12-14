@@ -21,7 +21,7 @@ Date        Developer    Description
 
 CREATE TRIGGER dbo.trg_DailyWorkEntry_Update ON dbo.DailyWorkEntry AFTER UPDATE AS
 BEGIN SET NOCOUNT ON;
-    INSERT INTO dbo.DailyWorkEntry_LOG (IsInsertion, DailyWorkEntryID, WorkDate, WorkDone, StoryRef, TeamID, DailyWorkKindID, MinutesSpent, IsFollowUp, Notes, CreatedBy, CreatedDate, ModifiedBy, ModifiedDate, Title, ResolvedDate, Resolution, TodoRank)
-    SELECT 0, DailyWorkEntryID, WorkDate, WorkDone, StoryRef, TeamID, DailyWorkKindID, MinutesSpent, IsFollowUp, Notes, CreatedBy, CreatedDate, ModifiedBy, ModifiedDate, Title, ResolvedDate, Resolution, TodoRank FROM Inserted; END;
+    INSERT INTO dbo.DailyWorkEntry_LOG (IsInsertion, DailyWorkEntryID, WorkDate, WorkDone, StoryRef, TeamID, DailyWorkKindID, MinutesSpent, IsFollowUp, Notes, CreatedBy, CreatedDate, ModifiedBy, ModifiedDate, Title, ResolvedDate, Resolution, TodoRank, AssigneeContactID)
+    SELECT 0, DailyWorkEntryID, WorkDate, WorkDone, StoryRef, TeamID, DailyWorkKindID, MinutesSpent, IsFollowUp, Notes, CreatedBy, CreatedDate, ModifiedBy, ModifiedDate, Title, ResolvedDate, Resolution, TodoRank, AssigneeContactID FROM Inserted; END;
 
 GO

@@ -75,7 +75,8 @@ SELECT TOP (@top)
        v.DailyWorkEntryID, v.WorkDate, v.WorkDone, v.Title, v.StoryRef, v.TeamID, v.TeamName,
        v.DailyWorkKindID, v.KindName, v.MinutesSpent, v.IsFollowUp, v.NotesPreview, v.NotesCut,
        v.ContactList, v.LinkList, v.LinkNameList, v.NoteCount, v.LastNoteDate, v.LastActivity, v.CreatedBy, v.CreatedDate, v.ModifiedBy, v.ModifiedDate,
-       v.ResolvedDate, v.Resolution, v.ItemCount, v.ItemOpenCount, v.TodoRank
+       v.ResolvedDate, v.Resolution, v.ItemCount, v.ItemOpenCount, v.TodoRank,
+       v.AssigneeContactID, v.AssigneeName   -- Story 7094
 FROM   dbo.vw_DailyWorkEntry v
 WHERE  (@num IS NOT NULL AND v.DailyWorkEntryID = @num)   -- Story 6936: a story number finds that story, whatever the filters
    OR  ((   ((@prmFromDate IS NULL OR v.WorkDate >= CAST(@prmFromDate AS DATETIME)) AND (@to IS NULL OR v.WorkDate < @to))
@@ -92,7 +93,7 @@ WHERE  (@num IS NOT NULL AND v.DailyWorkEntryID = @num)   -- Story 6936: a story
   AND  (@prmContactID IS NULL OR EXISTS (SELECT 1 FROM dbo.DailyWorkEntryContact x
                                         WHERE x.DailyWorkEntryID = v.DailyWorkEntryID AND x.ContactID = @prmContactID))
   AND  NOT EXISTS (SELECT 1 FROM @words w
-                   WHERE N'W-' + CAST(v.DailyWorkEntryID AS NVARCHAR(12)) + N' ' + ISNULL(v.Title, N'') + N' ' + ISNULL(v.WorkDone, N'') + N' ' + ISNULL(v.StoryRef, N'') + N' ' + ISNULL(v.TeamName, N'') + N' '
+                   WHERE N'W-' + CAST(v.DailyWorkEntryID AS NVARCHAR(12)) + N' ' + ISNULL(v.Title, N'') + N' ' + ISNULL(v.WorkDone, N'') + N' ' + ISNULL(v.StoryRef, N'') + N' ' + ISNULL(v.TeamName, N'') + N' ' + ISNULL(v.AssigneeName, N'') + N' '
                          + ISNULL(v.KindName, N'') + N' ' + ISNULL(v.ContactList, N'') + N' ' + ISNULL(v.LinkList, N'')
                          NOT LIKE N'%' + REPLACE(REPLACE(REPLACE(w.Word, N'[', N'[[]'), N'%', N'[%]'), N'_', N'[_]') + N'%'
                      -- Story 6936: a word on one of the story's checklist items counts too

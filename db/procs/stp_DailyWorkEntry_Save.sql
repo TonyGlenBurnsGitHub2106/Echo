@@ -18,9 +18,11 @@ CREATE PROCEDURE dbo.stp_DailyWorkEntry_Save
     @prmLinks            NVARCHAR(MAX)  = NULL,   -- one link per line: the URL, or the URL, a TAB and its name (Story 6934)
     @prmUser             NVARCHAR(100)  = NULL,
     @prmTitle            NVARCHAR(200)  = NULL,   -- Story 6933: the short line a rolled-up row shows
-    @prmNoteItems        NVARCHAR(MAX)  = NULL    -- Story 6934: the dated notes, the whole set, as
+    @prmNoteItems        NVARCHAR(MAX)  = NULL,   -- Story 6934: the dated notes, the whole set, as
                                                  -- <notes><n id="7" d="20261203">text</n>...</notes>;
                                                  -- NULL = leave the notes as they are
+    @prmAssigneeContactID INT           = -1      -- Story 7094: who it is assigned to; -1 = leave it as it is
+                                                 -- (a new entry: none), NULL or 0 = no one
 AS
 
 /*
@@ -91,6 +93,12 @@ END
 IF @prmTeamID IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.Team WHERE TeamID = @prmTeamID)
 BEGIN
     RAISERROR('That team is not in Echo. Nothing was saved.', 16, 1)
+    RETURN
+END
+-- Story 7094: the assignee is a contact in Echo.
+IF ISNULL(@prmAssigneeContactID, 0) > 0 AND NOT EXISTS (SELECT 1 FROM dbo.Contact WHERE ContactID = @prmAssigneeContactID)
+BEGIN
+    RAISERROR('That assignee is not in Echo. Nothing was saved.', 16, 1)
     RETURN
 END
 IF @prmDailyWorkKindID IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.DailyWorkKind WHERE DailyWorkKindID = @prmDailyWorkKindID)
@@ -219,9 +227,10 @@ BEGIN TRAN
     IF @id = 0
     BEGIN
         INSERT INTO dbo.DailyWorkEntry (WorkDate, Title, WorkDone, StoryRef, TeamID, DailyWorkKindID, MinutesSpent,
-                                        IsFollowUp, Notes, CreatedBy)
+                                        IsFollowUp, Notes, CreatedBy, AssigneeContactID)
         VALUES (@when, @title, @workDone, @story, @prmTeamID, @prmDailyWorkKindID, @prmMinutesSpent,
-                ISNULL(@prmIsFollowUp, 0), CASE WHEN @prmNoteItems IS NULL THEN @notes END, @prmUser)
+                ISNULL(@prmIsFollowUp, 0), CASE WHEN @prmNoteItems IS NULL THEN @notes END, @prmUser,
+                CASE WHEN @prmAssigneeContactID > 0 THEN @prmAssigneeContactID END)   -- Story 7094
         SET @id = SCOPE_IDENTITY()
     END
     ELSE
@@ -236,6 +245,8 @@ BEGIN TRAN
                MinutesSpent    = @prmMinutesSpent,
                IsFollowUp      = ISNULL(@prmIsFollowUp, 0),
                Notes           = CASE WHEN @prmNoteItems IS NULL THEN @notes ELSE Notes END,   -- Story 6934
+               AssigneeContactID = CASE WHEN @prmAssigneeContactID = -1 THEN AssigneeContactID      -- Story 7094
+                                        WHEN @prmAssigneeContactID > 0 THEN @prmAssigneeContactID END,
                ModifiedBy      = @prmUser,
                ModifiedDate    = GETDATE()
         WHERE  DailyWorkEntryID = @id

@@ -38,7 +38,23 @@ public final class DailyWorkModels {
                         LocalDateTime modifiedDate, String title, List<WebLink> webLinks,
                         List<Note> noteItems, int noteCount, LocalDateTime lastActivity,
                         LocalDateTime resolvedDate, String resolution, int itemCount, int itemOpenCount,
-                        List<Item> items, Integer todoRank) {
+                        List<Item> items, Integer todoRank, Integer assigneeId, String assigneeName) {
+
+        /** Story 7094: an entry with a To Do rank but no assignee (as before 7094). */
+        public Entry(int id, LocalDateTime workDate, String workDone, String storyRef,
+                     Integer teamId, String teamName, Integer kindId, String kindName,
+                     Integer minutesSpent, boolean followUp, String notes, String notesPreview,
+                     boolean notesCut, List<EntryContact> contacts, List<String> links,
+                     String createdBy, LocalDateTime createdDate, String modifiedBy,
+                     LocalDateTime modifiedDate, String title, List<WebLink> webLinks,
+                     List<Note> noteItems, int noteCount, LocalDateTime lastActivity,
+                     LocalDateTime resolvedDate, String resolution, int itemCount, int itemOpenCount,
+                     List<Item> items, Integer todoRank) {
+            this(id, workDate, workDone, storyRef, teamId, teamName, kindId, kindName, minutesSpent, followUp,
+                notes, notesPreview, notesCut, contacts, links, createdBy, createdDate, modifiedBy, modifiedDate, title,
+                webLinks, noteItems, noteCount, lastActivity, resolvedDate, resolution, itemCount, itemOpenCount, items,
+                todoRank, null, null);
+        }
 
         /** Story 6936: an entry with resolve state and checklist but no To Do rank (as before 6947). */
         public Entry(int id, LocalDateTime workDate, String workDone, String storyRef,
@@ -206,7 +222,19 @@ public final class DailyWorkModels {
     public record EntryDraft(LocalDateTime workDate, String workDone, String storyRef, Integer teamId,
                              Integer kindId, Integer minutesSpent, Boolean followUp, String notes,
                              List<Integer> contactIds, List<String> links, String title,
-                             List<WebLink> webLinks, List<NoteDraft> noteItems) {
+                             List<WebLink> webLinks, List<NoteDraft> noteItems, Integer assigneeId) {
+
+        /**
+         * Story 7094: a draft that says nothing about the assignee (as before 7094). assigneeId null = leave the
+         * assignee as it is; 0 = no one; any other = that contact.
+         */
+        public EntryDraft(LocalDateTime workDate, String workDone, String storyRef, Integer teamId,
+                          Integer kindId, Integer minutesSpent, Boolean followUp, String notes,
+                          List<Integer> contactIds, List<String> links, String title,
+                          List<WebLink> webLinks, List<NoteDraft> noteItems) {
+            this(workDate, workDone, storyRef, teamId, kindId, minutesSpent, followUp, notes, contactIds, links, title,
+                webLinks, noteItems, null);
+        }
 
         /**
          * Story 6934: a draft with no named links and no dated notes. webLinks null = use links;
