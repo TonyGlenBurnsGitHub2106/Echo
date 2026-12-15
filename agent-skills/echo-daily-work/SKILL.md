@@ -12,7 +12,8 @@ Read `echo-check` once for the address, the key headers (`$h` below) and the 403
 
 - A **story** is one piece of Tony's work: `id` (shown as **W-<id>**), `title`, `workDone` (an old
   one-line summary, often empty), `contacts` ("Who for"), `teamName`, `kindName` ("Kind of work"),
-  `storyRef` (a Jira key), `webLinks`, `followUp`, `resolvedDate` / `resolution` (blank = open).
+  `storyRef` (a Jira key), `webLinks`, `followUp`, `resolvedDate` / `resolution` (blank = open), and since Echo 1.68.0
+  `status` (open, inprogress, done or closed; closed = resolved) and `deletedOn` (set only on a deleted story).
 - A story's **notes** (`noteItems`) are the real record: each has `noteDate` (the day the work was done),
   `text` (Markdown) and an optional `label` (blank = the note shows its first line). The reports count a
   story on a day only when it has a note or a ticked action item that day.
@@ -36,7 +37,7 @@ Read `echo-check` once for the address, the key headers (`$h` below) and the 403
 | Stories worked on in a span | `GET $E/api/daily-work/entries?from=2026-12-01&to=2026-12-07&activity=true&status=all` |
 | A story's reviews (R-12) | `GET $E/api/reviews/story/{id}`: see `echo-reviews` |
 
-Dates are `yyyy-MM-dd`. `status` is open, resolved or all (default all). `top` caps the list (500).
+Dates are `yyyy-MM-dd`. `status` is open, resolved, deleted or all (default all; deleted lists only deleted stories, any date). `top` caps the list (500).
 
 ### "Review my Daily Work on <topic>" (the full flow)
 
@@ -65,6 +66,8 @@ Dates are `yyyy-MM-dd`. `status` is open, resolved or all (default all). `top` c
 | Flag for follow-up | `PUT $E/api/daily-work/entries/{id}/follow-up` | `{"followUp":true}` |
 | Resolve (only when Tony says) | `PUT $E/api/daily-work/entries/{id}/resolved` | `{"resolved":true,"resolution":"Optional line"}` |
 | Reopen | same | `{"resolved":false}` |
+| Set a story's status (Echo 1.68.0) | `PUT $E/api/daily-work/entries/{id}/status` | `{"status":"inprogress"}`: open, inprogress, done or closed. closed stamps the resolved date (only when Tony says), any other clears it |
+| Restore a deleted story (Echo 1.68.0) | `POST $E/api/daily-work/entries/{id}/restore` | none; 404 when it is not deleted. Delete is soft since 1.68.0: everything under the story is kept |
 
 **Start a story.** A story needs Who for, Team and Kind of work. Read their ids from `lookups`
 (add one if missing: `POST .../contacts {"name","teamId"}`, `POST .../teams {"name"}`, `POST .../kinds {"name"}`,

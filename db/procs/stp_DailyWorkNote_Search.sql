@@ -29,6 +29,7 @@ Date        Developer    Description
 ----------  -----------  ------------------------------------------------------------
 2026-12-03  Felix        New (Story 6934).
 2026-12-04  Felix        Story 6936: DailyWorkItemID and ItemTitle.
+2026-12-15  Felix        Leonardo Story 7101: a span search leaves out deleted stories' notes.
 
 */
 
@@ -56,6 +57,8 @@ LEFT JOIN dbo.DailyWorkItem i ON i.DailyWorkItemID = n.DailyWorkItemID
 WHERE  (@prmFromDate IS NULL OR n.NoteDate >= @prmFromDate)
   AND  (@prmToDate IS NULL OR n.NoteDate <= @prmToDate)
   AND  (@anyIds = 0 OR n.DailyWorkEntryID IN (SELECT ID FROM @ids))
+  -- Leonardo Story 7101: a span search (no stories named) leaves out the notes of deleted stories; named ones are answered
+  AND  (@anyIds = 1 OR NOT EXISTS (SELECT 1 FROM dbo.DailyWorkEntry e WHERE e.DailyWorkEntryID = n.DailyWorkEntryID AND e.IsDeleted = 1))
 ORDER BY n.NoteDate DESC, n.DailyWorkEntryID, n.DailyWorkNoteID
 
 GO

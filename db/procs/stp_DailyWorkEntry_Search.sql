@@ -14,7 +14,7 @@ CREATE PROCEDURE dbo.stp_DailyWorkEntry_Search
     @prmTop          INT           = 500,
     @prmActivity     BIT           = 0,      -- Story 6934: 1 = the dates match the entry's day OR a note's day,
                                             -- and the newest activity comes first
-    @prmStatus       VARCHAR(10)   = NULL,   -- Story 6936: 'open' | 'resolved' | NULL or 'all' = both
+    @prmStatus       VARCHAR(10)   = NULL,   -- Story 6936: 'open' | 'resolved' | NULL or 'all' = both; 7101: 'deleted' = only deleted ones
     @prmSort         VARCHAR(10)   = NULL    -- Story 6947: 'todo' = the To Do order (TodoRank, then newest)
 AS
 
@@ -42,6 +42,7 @@ Date        Developer    Description
 2026-12-04  Felix        Story 6936: @prmStatus (open / resolved); the story number (W-142, or 142) is
                          searched too; resolved and checklist counts returned.
 2026-12-04  Felix        Story 6947: @prmSort = 'todo' (the To Do tab's standing order); TodoRank returned.
+2026-12-15  Felix        Leonardo Story 7101: StatusCode returned; deleted stories show only under @prmStatus = 'deleted'.
 
 */
 
@@ -76,7 +77,8 @@ SELECT TOP (@top)
        v.DailyWorkKindID, v.KindName, v.MinutesSpent, v.IsFollowUp, v.NotesPreview, v.NotesCut,
        v.ContactList, v.LinkList, v.LinkNameList, v.NoteCount, v.LastNoteDate, v.LastActivity, v.CreatedBy, v.CreatedDate, v.ModifiedBy, v.ModifiedDate,
        v.ResolvedDate, v.Resolution, v.ItemCount, v.ItemOpenCount, v.TodoRank,
-       v.AssigneeContactID, v.AssigneeName   -- Story 7094
+       v.AssigneeContactID, v.AssigneeName,   -- Story 7094
+       v.StatusCode, v.DeletedOn, v.DeletedBy   -- Leonardo Story 7101
 FROM   dbo.vw_DailyWorkEntry v
 WHERE  (@num IS NOT NULL AND v.DailyWorkEntryID = @num)   -- Story 6936: a story number finds that story, whatever the filters
    OR  ((   ((@prmFromDate IS NULL OR v.WorkDate >= CAST(@prmFromDate AS DATETIME)) AND (@to IS NULL OR v.WorkDate < @to))
@@ -90,6 +92,7 @@ WHERE  (@num IS NOT NULL AND v.DailyWorkEntryID = @num)   -- Story 6936: a story
   AND  (ISNULL(@prmStatus, 'all') NOT IN ('open', 'resolved')
         OR (@prmStatus = 'open' AND v.ResolvedDate IS NULL)
         OR (@prmStatus = 'resolved' AND v.ResolvedDate IS NOT NULL))
+  AND  v.IsDeleted = CASE WHEN @prmStatus = 'deleted' THEN 1 ELSE 0 END   -- Leonardo Story 7101
   AND  (@prmContactID IS NULL OR EXISTS (SELECT 1 FROM dbo.DailyWorkEntryContact x
                                         WHERE x.DailyWorkEntryID = v.DailyWorkEntryID AND x.ContactID = @prmContactID))
   AND  NOT EXISTS (SELECT 1 FROM @words w

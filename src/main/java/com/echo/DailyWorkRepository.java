@@ -118,6 +118,15 @@ public interface DailyWorkRepository {
     /** Put one level of a story's checklist in order; returns how many moved. */
     int arrangeItems(int entryId, Integer parentId, List<Integer> itemIds, String user);
 
-    /** Returns false when the entry was already gone. */
-    boolean delete(int id);
+    /** Returns false when the entry was already gone or deleted. Leonardo Story 7101: a soft delete. */
+    default boolean delete(int id) { return delete(id, null); }
+
+    /** Leonardo Story 7101: soft delete, recording who. False when already deleted or gone. */
+    boolean delete(int id, String user);
+
+    /** Leonardo Story 7101: bring a deleted story back. False when it is not deleted. */
+    boolean restore(int id, String user);
+
+    /** Leonardo Story 7101: set open, inprogress, done or closed. False when the story is gone or deleted. */
+    boolean setStatus(int id, String status, String user);
 }

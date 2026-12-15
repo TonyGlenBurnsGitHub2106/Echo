@@ -29,6 +29,7 @@ Date        Developer    Description
 2026-12-04  Felix        Story 6947: TodoRank (the To Do tab's standing order).
 2026-12-04  Felix        Story 6949: ItemOpenCount counts every item not done or skipped.
 2026-12-14  Felix        Story 7094: AssigneeContactID, AssigneeName.
+2026-12-15  Felix        Leonardo Story 7101: StatusCode, IsDeleted, DeletedOn, DeletedBy (every row; callers hide deleted ones).
 
 */
 CREATE VIEW dbo.vw_DailyWorkEntry
@@ -55,6 +56,7 @@ SELECT e.DailyWorkEntryID,
        e.Resolution,
        e.TodoRank,
        e.AssigneeContactID,
+       e.StatusCode, e.IsDeleted, e.DeletedOn, e.DeletedBy,   -- Leonardo Story 7101
        a.ContactName AS AssigneeName,
        ISNULL(isum.ItemCount, 0) AS ItemCount,
        ISNULL(isum.ItemOpenCount, 0) AS ItemOpenCount,

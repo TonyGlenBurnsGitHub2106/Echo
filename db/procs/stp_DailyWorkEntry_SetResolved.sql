@@ -27,6 +27,7 @@ VERSION HISTORY
 Date        Developer    Description
 ----------  -----------  ------------------------------------------------------------
 2026-12-04  Felix        New (Story 6936).
+2026-12-15  Felix        Leonardo Story 7101: resolving sets Closed, reopening sets Open; a deleted story is left alone.
 
 */
 
@@ -36,13 +37,13 @@ DECLARE @line NVARCHAR(400) = NULLIF(LTRIM(RTRIM(ISNULL(@prmResolution, N''))), 
 
 IF ISNULL(@prmResolved, 0) = 1
     UPDATE dbo.DailyWorkEntry
-    SET    ResolvedDate = GETDATE(), Resolution = @line, ModifiedBy = @prmUser, ModifiedDate = GETDATE()
-    WHERE  DailyWorkEntryID = @prmDailyWorkEntryID AND ResolvedDate IS NULL
+    SET    ResolvedDate = GETDATE(), Resolution = @line, StatusCode = 'closed', ModifiedBy = @prmUser, ModifiedDate = GETDATE()
+    WHERE  DailyWorkEntryID = @prmDailyWorkEntryID AND ResolvedDate IS NULL AND IsDeleted = 0
 ELSE
     UPDATE dbo.DailyWorkEntry
-    SET    ResolvedDate = NULL, ModifiedBy = @prmUser, ModifiedDate = GETDATE()
-    WHERE  DailyWorkEntryID = @prmDailyWorkEntryID AND ResolvedDate IS NOT NULL
+    SET    ResolvedDate = NULL, StatusCode = 'open', ModifiedBy = @prmUser, ModifiedDate = GETDATE()
+    WHERE  DailyWorkEntryID = @prmDailyWorkEntryID AND ResolvedDate IS NOT NULL AND IsDeleted = 0
 
-SELECT CASE WHEN EXISTS (SELECT 1 FROM dbo.DailyWorkEntry WHERE DailyWorkEntryID = @prmDailyWorkEntryID) THEN 1 ELSE 0 END AS Updated
+SELECT CASE WHEN EXISTS (SELECT 1 FROM dbo.DailyWorkEntry WHERE DailyWorkEntryID = @prmDailyWorkEntryID AND IsDeleted = 0) THEN 1 ELSE 0 END AS Updated
 
 GO

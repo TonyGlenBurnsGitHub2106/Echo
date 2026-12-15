@@ -38,7 +38,27 @@ public final class DailyWorkModels {
                         LocalDateTime modifiedDate, String title, List<WebLink> webLinks,
                         List<Note> noteItems, int noteCount, LocalDateTime lastActivity,
                         LocalDateTime resolvedDate, String resolution, int itemCount, int itemOpenCount,
-                        List<Item> items, Integer todoRank, Integer assigneeId, String assigneeName) {
+                        List<Item> items, Integer todoRank, Integer assigneeId, String assigneeName,
+                        String status, LocalDateTime deletedOn) {
+
+        /** Leonardo Story 7101: the statuses a story steps through, in the toggle's order. */
+        public static final List<String> STATUSES = List.of("open", "inprogress", "done", "closed");
+
+        /** Leonardo Story 7101: an entry with an assignee but no status (as before 7101); closed when resolved. */
+        public Entry(int id, LocalDateTime workDate, String workDone, String storyRef,
+                     Integer teamId, String teamName, Integer kindId, String kindName,
+                     Integer minutesSpent, boolean followUp, String notes, String notesPreview,
+                     boolean notesCut, List<EntryContact> contacts, List<String> links,
+                     String createdBy, LocalDateTime createdDate, String modifiedBy,
+                     LocalDateTime modifiedDate, String title, List<WebLink> webLinks,
+                     List<Note> noteItems, int noteCount, LocalDateTime lastActivity,
+                     LocalDateTime resolvedDate, String resolution, int itemCount, int itemOpenCount,
+                     List<Item> items, Integer todoRank, Integer assigneeId, String assigneeName) {
+            this(id, workDate, workDone, storyRef, teamId, teamName, kindId, kindName, minutesSpent, followUp,
+                notes, notesPreview, notesCut, contacts, links, createdBy, createdDate, modifiedBy, modifiedDate, title,
+                webLinks, noteItems, noteCount, lastActivity, resolvedDate, resolution, itemCount, itemOpenCount, items,
+                todoRank, assigneeId, assigneeName, resolvedDate != null ? "closed" : "open", null);
+        }
 
         /** Story 7094: an entry with a To Do rank but no assignee (as before 7094). */
         public Entry(int id, LocalDateTime workDate, String workDone, String storyRef,
@@ -210,6 +230,9 @@ public final class DailyWorkModels {
 
     /** Story 6936: resolve (with an optional line) or reopen. resolved is a Boolean so a missing one reads as a 400. */
     public record Resolve(Boolean resolved, String resolution) { }
+
+    /** Leonardo Story 7101: body of PUT /entries/{id}/status -- open, inprogress, done or closed. */
+    public record StatusChange(String status) { }
 
     /** Story 6947: the To Do tab's stories in their new standing order. */
     public record TodoOrder(List<Integer> entryIds) { }

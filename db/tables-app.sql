@@ -1536,3 +1536,27 @@ BEGIN
     );
 END;
 GO
+
+-- ---- Leonardo Story 7101 (2026-12-15): a story's status, and soft delete ----
+-- Tony: "Can we have these states, and a toggle button of some kind that scrolls through them and saves after idle
+-- for 2 seconds: Open, In Progress, Done, Closed" and "Can we change to a soft delete instead of hard deletes?"
+-- Closed stays in step with ResolvedDate (Resolve sets Closed; a story already resolved becomes Closed, Tony's
+-- answer, done once in seed.sql). Done = finished, not yet checked. A deleted story keeps every row; IsDeleted hides
+-- it and Deleted stories lists it with Restore. DeletedOn / DeletedBy, because _LOG tables have their own DeletedDate.
+IF COL_LENGTH('dbo.DailyWorkEntry', 'StatusCode') IS NULL
+    ALTER TABLE dbo.DailyWorkEntry ADD StatusCode VARCHAR(12) NOT NULL
+        CONSTRAINT DF_DailyWorkEntry_StatusCode DEFAULT ('open')
+        CONSTRAINT CK_DailyWorkEntry_StatusCode CHECK (StatusCode IN ('open', 'inprogress', 'done', 'closed'));
+GO
+IF COL_LENGTH('dbo.DailyWorkEntry', 'IsDeleted') IS NULL
+    ALTER TABLE dbo.DailyWorkEntry ADD IsDeleted BIT NOT NULL CONSTRAINT DF_DailyWorkEntry_IsDeleted DEFAULT (0);
+GO
+IF COL_LENGTH('dbo.DailyWorkEntry', 'DeletedOn') IS NULL
+    ALTER TABLE dbo.DailyWorkEntry ADD DeletedOn DATETIME NULL;
+GO
+IF COL_LENGTH('dbo.DailyWorkEntry', 'DeletedBy') IS NULL
+    ALTER TABLE dbo.DailyWorkEntry ADD DeletedBy NVARCHAR(100) NULL;
+GO
+IF COL_LENGTH('dbo.DailyWorkEntry_LOG', 'StatusCode') IS NULL
+    ALTER TABLE dbo.DailyWorkEntry_LOG ADD StatusCode VARCHAR(12) NULL, IsDeleted BIT NULL, DeletedOn DATETIME NULL, DeletedBy NVARCHAR(100) NULL;
+GO

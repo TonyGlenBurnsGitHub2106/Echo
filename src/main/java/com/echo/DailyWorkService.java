@@ -76,8 +76,8 @@ public class DailyWorkService {
         // Story 6936: open / resolved; null or "all" = both.
         String status = f.status() == null || f.status().isBlank() ? null : f.status().trim().toLowerCase(java.util.Locale.ROOT);
         if ("all".equals(status)) status = null;
-        if (status != null && !status.equals("open") && !status.equals("resolved"))
-            throw new IllegalArgumentException("status is open, resolved or all");
+        if (status != null && !status.equals("open") && !status.equals("resolved") && !status.equals("deleted"))   // 7101: deleted
+            throw new IllegalArgumentException("status is open, resolved, deleted or all");
         return repo.search(new Filter(f.fromDate(), f.toDate(), text == null || text.isEmpty() ? null : text,
             positiveOrNull(f.contactId()), positiveOrNull(f.teamId()), f.followUpOnly(), top, f.activity(), status,
             "todo".equalsIgnoreCase(f.sort() == null ? "" : f.sort().trim()) ? "todo" : null));   // Story 6947
@@ -428,7 +428,28 @@ public class DailyWorkService {
     }
 
     public boolean delete(int id) {
-        return id > 0 && repo.delete(id);
+        return delete(id, null);
+    }
+
+    /** Leonardo Story 7101: a soft delete; Restore brings the story back with everything under it. */
+    public boolean delete(int id, String user) {
+        return id > 0 && repo.delete(id, user);
+    }
+
+    /** Leonardo Story 7101: bring a deleted story back. False when it is not deleted. */
+    public boolean restore(int id, String user) {
+        return id > 0 && repo.restore(id, user);
+    }
+
+    /**
+     * Leonardo Story 7101 (Tony: "these states ... Open, In Progress, Done, Closed"): set a story's status. Closed
+     * stamps the resolved date (the To Do tab and the Open filter read it); any other status clears it.
+     */
+    public boolean setStatus(int id, String status, String user) {
+        if (id <= 0) return false;
+        String s = status == null ? "" : status.trim().toLowerCase(java.util.Locale.ROOT);
+        if (!Entry.STATUSES.contains(s)) throw new IllegalArgumentException("status is open, inprogress, done or closed");
+        return repo.setStatus(id, s, user);
     }
 
     // ---- helpers ---------------------------------------------------------------------------

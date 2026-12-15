@@ -244,9 +244,12 @@
             ], { page: 'daily-work.story', stubBefore: '#stTitle' });
         }
         var d = parse(e.workDate);
-        $('stStatus').innerHTML = (e.resolvedDate
-            ? '<span class="st-badge done">&#10003; Resolved ' + esc(shortDay(e.resolvedDate)) + '</span>' + (e.resolution ? ' <span class="st-res">' + esc(e.resolution) + '</span>' : '')
-            : '<span class="st-badge open">Open</span>') +
+        // Leonardo Story 7101: the status button (Open, In Progress, Done, Closed; saved 2 seconds after the last tap).
+        // Closed is resolved: its date and line follow.
+        $('stStatus').innerHTML = window.DWStatus.html(e, 'story-status-btn') +
+            (e.resolvedDate
+                ? ' <span class="dw-sub">closed ' + esc(shortDay(e.resolvedDate)) + '</span>' + (e.resolution ? ' <span class="st-res">' + esc(e.resolution) + '</span>' : '')
+                : '') +
             (d ? ' <span class="dw-sub">started ' + esc(shortDay(iso(d))) + ', ' + esc(clock(d)) + '</span>' : '') +
             (e.itemCount ? ' <span class="dw-progress">' + (e.itemCount - e.itemOpenCount) + ' of ' + e.itemCount + ' items done</span>' : '');
         // Story 7014: the Copy button copies "<title>: story W-N" (daily-work-copy.js)
@@ -307,6 +310,7 @@
             ['Kind of work', e.kindName || ''],
             ['Jira', e.storyRef || ''],
             ['Needs a follow-up', e.followUp ? 'Yes' : 'No'],
+            ['Status', window.DWStatus.LABEL[window.DWStatus.codeOf(e)]],   // Leonardo Story 7101
             ['Resolved', e.resolvedDate ? shortDay(e.resolvedDate) + (e.resolution ? ': ' + e.resolution : '') : 'Not yet']
         ];
         $('stDetails').innerHTML = rows.map(function (r) {
@@ -778,6 +782,7 @@
             else window.DWNotes.edit(n, { storyLabel: 'W-' + mId + ' ' + titleOf(mStory), onDone: after });
         });
         $('btnStResolve').addEventListener('click', resolve);
+        window.DWStatus.onSaved = function () { return load(null); };   // Leonardo Story 7101
         $('btnStFlag').addEventListener('click', toggleFlag);
         $('btnPrint').addEventListener('click', function (e) { e.preventDefault(); print(); });
         if (!mId) { $('stTitle').textContent = 'No story named'; return; }

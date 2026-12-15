@@ -697,8 +697,23 @@ follows up an older one, several are parts of the same piece of work), link them
 open stories show), tick one or more, and tap **Link**. Your ticks stay while you search for more. A link goes
 both ways: each story you link lists this one on its own Linked stories tab too. Each linked story shows its number,
 title, whether it is open or resolved and how many of its action items are done. Tap it to go to it. **Unlink**
-takes the link off both stories (it asks first) and leaves both stories as they are. Deleting a story takes its
-links with it. **Print** on that tab prints the list.
+takes the link off both stories (it asks first) and leaves both stories as they are. A deleted story drops off
+the list, and comes back on it when you restore it. **Print** on that tab prints the list.
+
+**A story's status** (since 12/15/2026, Echo 1.68.0). Every story has a status: **Open**, **In Progress**,
+**Done** or **Closed**. Its button sits beside the story's number on the Stories cards, on the To Do tab and at the
+top of the story's own page. Tap it to step to the next status (Open, In Progress, Done, Closed, then Open again).
+The button changes at once and shows a blue ring until it is saved, 2 seconds after your last tap, so you can tap
+past a status without saving it. Tapping it never folds the story. **Done** means finished but not yet checked:
+the story stays on To Do. **Closed** is the same as resolved: it leaves To Do and the Open list. **Resolve** still
+closes a story with a line on how it ended, and **Reopen** sets it back to Open. Stories resolved before 1.68.0
+read Closed.
+
+**Deleting and restoring a story** (since 12/15/2026, Echo 1.68.0). Deleting a story (**Edit**, then **Delete**)
+no longer throws it away. It leaves your lists, and everything under it is kept: notes, action items, files, web
+links and linked stories. To find it, open the Stories view and tap **Deleted** beside Open, Resolved and All
+(it lists every deleted story, whatever its dates). Tap **Restore** on it and it comes back whole. Deleting a
+single note, action item or file is still for good, so those ask first.
 
 **A story's files.** The **Files** tab (since 12/04/2026, Story 6949) works just like a solution's Files tab.
 The tab's label shows how many files the story has.
@@ -1013,6 +1028,7 @@ them open.
   (since 12/08/2026, Story 7019).
 - **Stories** (the Stories view): **Open** is your work queue, every story not resolved yet whatever
   its dates (When is hidden then). **Resolved** and **All** show the stories with work in the When span.
+  **Deleted** (since 1.68.0) shows the deleted stories, whatever their dates, each with **Restore**.
   The Days view always shows everything you did, resolved or not.
 - **When**: Today, **A day**, This week, **A week**, the last two weeks, this month, the last 90 days,
   this year, or everything. For a day or a week, pick the date, or step with the arrows (stepping from

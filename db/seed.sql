@@ -538,3 +538,16 @@ BEGIN
     END CATCH
 END
 GO
+-- Leonardo Story 7101 (2026-12-15): a story resolved before statuses existed becomes Closed (Tony's answer). Done ONCE
+-- (the extended property marks it); here, after the triggers, so the change is logged.
+IF NOT EXISTS (SELECT 1 FROM sys.extended_properties WHERE class = 0 AND name = N'Seed_DailyWorkEntry_ResolvedToClosed')
+BEGIN
+    UPDATE dbo.DailyWorkEntry SET StatusCode = 'closed' WHERE ResolvedDate IS NOT NULL AND StatusCode <> 'closed'
+    BEGIN TRY
+        EXEC sys.sp_addextendedproperty @name = N'Seed_DailyWorkEntry_ResolvedToClosed', @value = N'Story 7101, 2026-12-15'
+    END TRY
+    BEGIN CATCH
+        PRINT 'Could not mark the resolved-to-closed seed as done: ' + ERROR_MESSAGE()
+    END CATCH
+END
+GO

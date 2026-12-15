@@ -19,7 +19,7 @@
     <link rel="stylesheet" href="/picasso-select.css?v=5">
     <link rel="stylesheet" href="/contacts/entity-detail.css?v=23">
     <link rel="stylesheet" href="/picasso-crumbs.css?v=2">
-    <link rel="stylesheet" href="daily-work-items.css?v=13">
+    <link rel="stylesheet" href="daily-work-items.css?v=14">
     <link rel="stylesheet" href="daily-work.css?v=23">
     <!-- Story 6946: Page Themes, worn from the icon band's palette (after this page's stylesheets). -->
     <script src="/theme-concepts/theme-concepts-data.js?v=1"></script>
@@ -64,6 +64,8 @@
                     <button type="button" data-status="open" data-testid="dw-status-open" title="Every story not resolved yet, whatever its dates">Open</button>
                     <button type="button" data-status="resolved" data-testid="dw-status-resolved" title="Resolved stories with work in the When span">Resolved</button>
                     <button type="button" data-status="all" data-testid="dw-status-all" title="Every story with work in the When span">All</button>
+                    <!-- Leonardo Story 7101: delete is soft; Deleted lists the deleted stories, each with Restore -->
+                    <button type="button" data-status="deleted" data-testid="dw-status-deleted" title="Deleted stories, whatever their dates. Restore brings one back.">Deleted</button>
                 </div>
             </div>
             <div class="dw-fld" id="dwWhenFld">
@@ -289,8 +291,9 @@
 <script src="daily-work-reports.js?v=21"></script>
 <script src="/marked.min.js?v=1"></script>
 <script src="/solutions/solutions-common.js?v=13"></script>
-<script src="daily-work-items.js?v=14"></script>
+<script src="daily-work-items.js?v=15"></script>
 <script src="daily-work-copy.js?v=1"></script>
-<script src="daily-work.js?v=30"></script>
+<script src="daily-work-status.js?v=1"></script>
+<script src="daily-work.js?v=31"></script>
 </body>
 </html>

@@ -125,7 +125,8 @@ public class JdbcDailyWorkRepository implements DailyWorkRepository {
             e.contacts(), e.links(), e.createdBy(), e.createdDate(), e.modifiedBy(), e.modifiedDate(), e.title(),
             e.webLinks(), notes, e.noteCount(), e.lastActivity(), e.resolvedDate(), e.resolution(), e.itemCount(),
             e.itemOpenCount(), listItems(List.of(id)), e.todoRank(),   // Story 6936: and its checklist
-            e.assigneeId(), e.assigneeName()));   // Story 7094
+            e.assigneeId(), e.assigneeName(),   // Story 7094
+            e.status(), e.deletedOn()));   // Leonardo Story 7101
     }
 
     @Override
@@ -419,9 +420,26 @@ public class JdbcDailyWorkRepository implements DailyWorkRepository {
     }
 
     @Override
-    public boolean delete(int id) {
-        Map<String, Object> r = jdbc.queryForMap("EXEC dbo.stp_DailyWorkEntry_Delete @prmDailyWorkEntryID=?", id);
+    public boolean delete(int id, String user) {   // Leonardo Story 7101: soft
+        Map<String, Object> r = jdbc.queryForMap("EXEC dbo.stp_DailyWorkEntry_Delete @prmDailyWorkEntryID=?, @prmUser=?", id, user);
         return intVal(r.get("Deleted")) > 0;
+    }
+
+    @Override
+    public boolean restore(int id, String user) {   // Leonardo Story 7101
+        Map<String, Object> r = jdbc.queryForMap("EXEC dbo.stp_DailyWorkEntry_Restore @prmDailyWorkEntryID=?, @prmUser=?", id, user);
+        return intVal(r.get("Restored")) > 0;
+    }
+
+    @Override
+    public boolean setStatus(int id, String status, String user) {   // Leonardo Story 7101
+        try {
+            Map<String, Object> r = jdbc.queryForMap(
+                "EXEC dbo.stp_DailyWorkEntry_SetStatus @prmDailyWorkEntryID=?, @prmStatus=?, @prmUser=?", id, status, user);
+            return intVal(r.get("Updated")) > 0;
+        } catch (DataAccessException ex) {
+            throw SaveRefusedException.translate(ex);
+        }
     }
 
     // ---- rows ------------------------------------------------------------------------------
@@ -446,7 +464,15 @@ public class JdbcDailyWorkRepository implements DailyWorkRepository {
             ts(r.get("ResolvedDate")), strOrNull(r.get("Resolution")),   // Story 6936
             intVal(r.get("ItemCount")), intVal(r.get("ItemOpenCount")), null,
             intOrNull(r.get("TodoRank")),   // Story 6947
-            intOrNull(r.get("AssigneeContactID")), strOrNull(r.get("AssigneeName")));   // Story 7094
+            intOrNull(r.get("AssigneeContactID")), strOrNull(r.get("AssigneeName")),   // Story 7094
+            statusOf(r), ts(r.get("DeletedOn")));   // Leonardo Story 7101
+    }
+
+    /** Leonardo Story 7101: the story's status; a row from before 7101 reads closed when resolved, else open. */
+    static String statusOf(Map<String, Object> r) {
+        String s = strOrNull(r.get("StatusCode"));
+        if (s != null && !s.isBlank()) return s.trim();
+        return r.get("ResolvedDate") != null ? "closed" : "open";
     }
 
     /** "12:Jill\t7:Ron" -> [(12, Jill), (7, Ron)]. A malformed item is skipped. */

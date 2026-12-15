@@ -743,7 +743,7 @@
         var what = $('fldTitle').value.trim() || $('fldWorkDone').value.trim();
         if (what.length > 60) what = what.slice(0, 57) + '...';
         var ok = await window.Picasso.confirmDelete('Delete story: ' + what + '?\n\n' +
-            'Its notes, contacts and links come off with it (the people and teams stay). This cannot be undone.');
+            'It leaves your lists with its notes, items, files and links. Stories -> Deleted can restore it.');   // Leonardo Story 7101
         if (!ok) return;
         var r = await window.LWAuth.apiPost('/api/daily-work/entries/' + mEditId, null, 'DELETE');
         if (!r || !r.ok) { await window.Picasso.error(fail(r, 'The story was not deleted.')); return; }
@@ -802,7 +802,7 @@
         // Story 6936: in the Stories view, Open is the work queue -- every open story, whatever the dates.
         var st = v === 'stories' ? status() : 'all';
         return { view: v, span: span(), q: $('fldSearch').value.trim(), followUp: $('chkFollowUp').checked,
-                 status: st, queue: v === 'stories' && st === 'open' };
+                 status: st, queue: v === 'stories' && (st === 'open' || st === 'deleted') };   // 7101: Deleted ignores the dates too
     }
 
     function paintFilters() {
@@ -1028,19 +1028,26 @@
     /** Story 6936: every story has a number, W-142 (its id). */
     function numberOf(e) { return 'W-' + e.id; }
     function isResolved(e) { return !!e.resolvedDate; }
+    /** Leonardo Story 7101: a deleted story (it shows only under Deleted, with Restore). */
+    function isDeleted(e) { return !!e.deletedOn; }
+    function restoreHtml(e, cls, testid) {
+        return '<button type="button" class="' + cls + '" data-restore="' + e.id + '" title="Bring the story back, with everything under it" data-testid="' + testid + '">' +
+            (cls === 'dw-act' ? '<span class="dw-act-ico">&#8634;</span>Restore' : '&#8634;<span>Restore</span>') + '</button>';
+    }
     /** Ready = it has a checklist, every item is done or skipped, and it is not resolved yet. */
     function isReady(e) { return !isResolved(e) && e.itemCount > 0 && e.itemOpenCount === 0; }
 
     function cardHtml(e, key, side, body, open, badge) {
         var t = titleOf(e);
         var progress = e.itemCount ? (e.itemCount - e.itemOpenCount) + '/' + e.itemCount : '';
-        return '<div class="dw-entry' + (e.followUp ? ' follow' : '') + (isResolved(e) ? ' resolved' : '') + (open ? '' : ' is-folded') +
+        return '<div class="dw-entry' + (e.followUp ? ' follow' : '') + (isResolved(e) ? ' resolved' : '') + (isDeleted(e) ? ' deleted' : '') + (open ? '' : ' is-folded') +
                 '" data-id="' + e.id + '" data-key="' + esc(key) + '" data-testid="dw-entry">' +
             '<div class="dw-fold-head dw-entry-head" data-testid="dw-entry-head" role="button" tabindex="0" aria-expanded="' + (open ? 'true' : 'false') + '">' +
                 '<span class="dw-chev" aria-hidden="true">&#9662;</span>' +
                 '<span class="dw-time">' + side + '</span>' +
                 '<span class="dw-num" data-testid="dw-entry-number">' + numberOf(e) + '</span>' +
-                (isResolved(e) ? '<span class="dw-resolved-mark" title="Resolved" data-testid="dw-entry-resolved">&#10003;</span>' : '') +
+                // Leonardo Story 7101: the status button (Open, In Progress, Done, Closed) in place of the resolved tick
+                (isDeleted(e) ? '' : window.DWStatus.html(e, 'dw-entry-status')) +
                 // Story 6949 (Tony: "I also need a quick way to go into a story"): the title opens its own page.
                 '<a class="dw-title' + (t.untitled ? ' untitled' : '') + '" href="/daily-work/story.html?id=' + e.id + '" title="Open the story" data-testid="dw-entry-title">' + esc(t.text) + '</a>' +
                 (isReady(e) ? '<span class="dw-ready" data-testid="dw-entry-ready" title="Every action item is done: resolve it when you are ready">All done</span>' : '') +   // Story 6981
@@ -1049,6 +1056,7 @@
                 (e.followUp ? '<span class="dw-mark" title="Needs a follow-up">&#9873;</span>' : '') +
                 // Story 6949 (Tony: "I don't see a way to edit, resolve, etc. stories anymore"): the story's own actions
                 // are on its title line, so a rolled-up story still has them.
+                (isDeleted(e) ? '<span class="dw-head-acts">' + restoreHtml(e, 'dw-hact', 'dw-head-restore') + '</span>' :   // Leonardo Story 7101
                 '<span class="dw-head-acts">' +
                     addDirHtml(e.id) +   // Story 6949: new items at the top or the bottom (the story's remembered arrow)
                     '<a class="dw-hact" href="/daily-work/story.html?id=' + e.id + '" title="Open the story on its own page" data-testid="dw-head-open">&#128196;<span>Open</span></a>' +
@@ -1057,12 +1065,14 @@
                     (isResolved(e)
                         ? '<button type="button" class="dw-hact" data-reopen="' + e.id + '" title="Reopen the story" data-testid="dw-head-reopen">&#8634;<span>Reopen</span></button>'
                         : '<button type="button" class="dw-hact resolve' + (isReady(e) ? ' ready' : '') + '" data-resolve="' + e.id + '" title="Resolve the story" data-testid="dw-head-resolve">&#10003;<span>Resolve</span></button>') +
-                '</span>' +
+                '</span>') +
             '</div>' +
             '<div class="dw-entry-body">' +
                 '<div class="dw-main">' + body + '</div>' +
                 // Story 6936 (Tony, 2026-12-04: "the buttons ... are all scrunched up on the right"): a toolbar
                 // under the story -- adding on the left, the story's own actions on the right.
+                (isDeleted(e) ? '<div class="dw-acts" data-testid="dw-entry-actions"><div class="dw-acts-add"></div><div class="dw-acts-own">' +   // Leonardo Story 7101
+                    restoreHtml(e, 'dw-act', 'dw-entry-restore') + '</div></div>' :
                 '<div class="dw-acts" data-testid="dw-entry-actions">' +
                     '<div class="dw-acts-add">' +
                         '<button type="button" class="dw-act" data-note="' + e.id + '" data-testid="dw-entry-add-note"><span class="dw-act-ico">&#128221;</span>Note</button>' +
@@ -1079,7 +1089,7 @@
                             ? '<button type="button" class="dw-act" data-reopen="' + e.id + '" data-testid="dw-entry-reopen"><span class="dw-act-ico">&#8634;</span>Reopen</button>'
                             : '<button type="button" class="dw-act resolve' + (isReady(e) ? ' ready' : '') + '" data-resolve="' + e.id + '" data-testid="dw-entry-resolve"><span class="dw-act-ico">&#10003;</span>Resolve</button>') +
                     '</div>' +
-                '</div>' +
+                '</div>') +
             '</div>' +
         '</div>';
     }
@@ -1090,6 +1100,7 @@
             (e.workDone ? '<div class="dw-what sl-md" data-testid="dw-entry-what">' + md(e.workDone) + '</div>' : '') +
             (isResolved(e) ? '<div class="dw-resolution" data-testid="dw-entry-resolution">&#10003; Resolved ' +
                 esc(shortDay(isoDay(parseLocal(e.resolvedDate)))) + (e.resolution ? ': ' + esc(e.resolution) : '') + '</div>' : '') +
+            (isDeleted(e) ? '<div class="dw-deleted-note" data-testid="dw-entry-deleted">Deleted ' + esc(shortDay(isoDay(parseLocal(e.deletedOn)))) + '. Restore brings it back with its notes, items, files and links.</div>' : '') +   // 7101
             metaHtml(e) + linksHtml(e) + window.DWChecklist.html(e) + notesHtml(mNotesByEntry[e.id], true);
     }
 
@@ -1359,6 +1370,15 @@
                 return true;
             }
         });
+    }
+
+    /** Leonardo Story 7101: bring a deleted story back (it leaves Deleted and is on its lists again). */
+    async function restoreEntry(id) {
+        var ok = await window.Picasso.yesNo('Restore ' + entryTitle(id) + '? It comes back with its notes, items, files and links.', { title: 'Restore' });
+        if (!ok) return;
+        var r = await window.LWAuth.apiPost('/api/daily-work/entries/' + id + '/restore', null, 'POST');
+        if (!r || !r.ok) { await window.Picasso.error(fail(r, 'The story was not restored.')); return; }
+        await loadList();
     }
 
     async function reopenEntry(id) {
@@ -1684,7 +1704,9 @@
         setView(savedView === 'days' || savedView === 'todo' || savedView === 'reports' || savedView === 'saved' ? savedView : 'stories');
         $('btnClearFilters').addEventListener('click', clearFilters);
         var savedStatus = vsGet(KEY_STATUS);
-        setStatus(savedStatus === 'resolved' || savedStatus === 'all' ? savedStatus : 'open');
+        setStatus(savedStatus === 'resolved' || savedStatus === 'all' || savedStatus === 'deleted' ? savedStatus : 'open');   // 7101: deleted
+        // Leonardo Story 7101: after a status button saves, redraw (unless another story is still waiting to save).
+        window.DWStatus.onSaved = function () { if (!window.DWStatus.pending()) return loadList(); };
         Array.prototype.forEach.call(document.querySelectorAll('[data-status]'), function (b) {
             b.addEventListener('click', function () { setStatus(b.getAttribute('data-status')); rememberFilters(); loadList(); });
         });
@@ -1733,6 +1755,8 @@
             if (res) { resolveEntry(+res.getAttribute('data-resolve')); return; }
             var reo = t.closest('[data-reopen]');
             if (reo) { reopenEntry(+reo.getAttribute('data-reopen')); return; }
+            var rst = t.closest('[data-restore]');   // Leonardo Story 7101
+            if (rst) { restoreEntry(+rst.getAttribute('data-restore')); return; }
             var flag = t.closest('[data-flag]');
             if (flag) { toggleFollowUp(+flag.getAttribute('data-flag')); return; }
             var dir = t.closest('[data-add-dir]');   // Story 6949: flip the story's add arrow in place

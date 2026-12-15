@@ -249,6 +249,8 @@
             (M.mode === 'todo'
                 ? '<a class="dwi-band-name" href="/daily-work/story.html?id=' + e.id + '" data-testid="dw-todo-title" title="Open the story"><span class="dw-num">W-' + e.id + '</span> ' + esc(titleOf(e)) + '</a>'
                 : '<span class="dwi-band-name">Action Items</span>') +   // Story 6981: was "Checklist"
+            // Leonardo Story 7101: the story's status button (Open, In Progress, Done, Closed) on its To Do band
+            (M.mode === 'todo' && window.DWStatus ? window.DWStatus.html(e, 'dw-todo-status') : '') +
             (items.length ? '<span class="dwi-prog" title="Items closed">' + closed + '/' + items.length + '</span>' : '') +
             // Tony: "I don't see a way to edit, resolve, etc. stories anymore" -- the story's own actions, always on its band.
             (M.mode === 'todo' ? '<span class="dw-head-acts">' +

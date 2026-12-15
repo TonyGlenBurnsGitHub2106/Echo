@@ -25,8 +25,7 @@ VERSION HISTORY
 
 Date        Developer    Description
 ----------  -----------  ------------------------------------------------------------
-2026-12-15  Felix        New (Leonardo Story 7099).
-
+2026-12-15  Felix        New (Leonardo Story 7099).$12026-12-15  Felix        Leonardo Story 7101: a deleted story is not listed.
 */
 
 SET NOCOUNT ON
@@ -45,7 +44,8 @@ SELECT  r.DailyWorkEntryRelationID,
 FROM    dbo.DailyWorkEntryRelation r
 INNER JOIN dbo.DailyWorkEntry e
         ON e.DailyWorkEntryID = CASE WHEN r.DailyWorkEntryID = @prmDailyWorkEntryID THEN r.RelatedEntryID ELSE r.DailyWorkEntryID END
-WHERE   r.DailyWorkEntryID = @prmDailyWorkEntryID OR r.RelatedEntryID = @prmDailyWorkEntryID
+WHERE   (r.DailyWorkEntryID = @prmDailyWorkEntryID OR r.RelatedEntryID = @prmDailyWorkEntryID)
+  AND   e.IsDeleted = 0   -- Leonardo Story 7101: a deleted story drops off the list (its link row is kept)
 ORDER BY CASE WHEN e.ResolvedDate IS NULL THEN 0 ELSE 1 END, e.WorkDate DESC, e.DailyWorkEntryID DESC
 
 GO

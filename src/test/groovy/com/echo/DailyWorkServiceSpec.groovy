@@ -1448,17 +1448,107 @@ class DailyWorkServiceSpec extends EchoSpockBaseSpec {
     @Unroll
     def "delete should answer #answer when the repository answers #answer"() {
 
-        when:
+        when: 'Leonardo Story 7101: delete with no user is a soft delete recording no one'
         boolean got = service.delete(6)
 
         then:
-        1 * repo.delete(6) >> answer
+        1 * repo.delete(6, null) >> answer
         got == answer
 
         where:
         scenario    | answer
         'deleted'   | true
         'gone'      | false
+    }
+
+    // ---- Leonardo Story 7101: status, soft delete with a user, restore -------------------------
+
+    def "delete with a user should pass the user to the repository"() {
+
+        when:
+        boolean got = service.delete(6, 'tony')
+
+        then:
+        1 * repo.delete(6, 'tony') >> true
+        got
+    }
+
+    @Unroll
+    def "delete and restore should answer false and never reach the repository for id #id"() {
+
+        when:
+        boolean deleted = service.delete(id, 'tony')
+        boolean restored = service.restore(id, 'tony')
+
+        then:
+        !deleted
+        !restored
+        0 * repo.delete(_, _)
+        0 * repo.restore(_, _)
+
+        where:
+        id << [0, -4]
+    }
+
+    @Unroll
+    def "restore should answer #answer when the repository answers #answer"() {
+
+        when:
+        boolean got = service.restore(6, 'tony')
+
+        then:
+        1 * repo.restore(6, 'tony') >> answer
+        got == answer
+
+        where:
+        answer << [true, false]
+    }
+
+    @Unroll
+    def "setStatus should pass '#expected' to the repository when given '#given'"() {
+
+        when:
+        boolean got = service.setStatus(6, given, 'tony')
+
+        then:
+        1 * repo.setStatus(6, expected, 'tony') >> true
+        got
+
+        where:
+        given           || expected
+        'open'          || 'open'
+        'inprogress'    || 'inprogress'
+        ' Done '        || 'done'
+        'CLOSED'        || 'closed'
+    }
+
+    @Unroll
+    def "setStatus should refuse and never reach the repository when the status is #scenario"() {
+
+        when:
+        service.setStatus(6, given, 'tony')
+
+        then:
+        IllegalArgumentException ex = thrown()
+        ex.message == 'status is open, inprogress, done or closed'
+        0 * repo.setStatus(*_)
+
+        where:
+        scenario      | given
+        'null'        | null
+        'blank'       | '   '
+        'unknown'     | 'resolved'
+        'item only'   | 'blocked'
+    }
+
+    def "setStatus should answer false and never reach the repository for id 0"() {
+
+        when:
+        boolean got = service.setStatus(0, 'done', 'tony')
+
+        then:
+        !got
+        0 * repo.setStatus(*_)
     }
 
     // ---- search: status (Story 6936) -----------------------------------------------------------
@@ -1484,17 +1574,19 @@ class DailyWorkServiceSpec extends EchoSpockBaseSpec {
         8   | 'padded Open'         | ' Open '     || 'open'
         9   | 'resolved'            | 'resolved'   || 'resolved'
         10  | 'RESOLVED'            | 'RESOLVED'   || 'resolved'
+        11  | 'deleted (7101)'      | 'deleted'    || 'deleted'
+        12  | 'padded Deleted'      | ' Deleted '  || 'deleted'
     }
 
     @Unroll
-    def "search should refuse 'status is open, resolved or all' and never reach the repository when the status is #scenario"() {
+    def "search should refuse 'status is open, resolved, deleted or all' and never reach the repository when the status is #scenario"() {
 
         when:
         service.search(new Filter(null, null, null, null, null, false, 10, false, status))
 
         then:
         IllegalArgumentException ex = thrown()
-        ex.message == 'status is open, resolved or all'
+        ex.message == 'status is open, resolved, deleted or all'
         0 * repo._
 
         where:

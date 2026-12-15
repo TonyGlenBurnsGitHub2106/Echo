@@ -6,6 +6,7 @@ import com.echo.DailyWorkModels.Resolve;
 import com.echo.DailyWorkModels.TodoOrder;
 import com.echo.DailyWorkModels.ItemOrder;
 import com.echo.DailyWorkModels.ItemStatus;
+import com.echo.DailyWorkModels.StatusChange;   // Leonardo Story 7101
 import com.echo.DailyWorkModels.ItemDraft;
 import com.echo.DailyWorkModels.ItemCheck;
 import com.echo.DailyWorkModels.Filter;
@@ -53,6 +54,10 @@ import java.util.function.Supplier;
  *   GET    /api/daily-work/entries/{id}/related                the linked stories, open first
  *   POST   /api/daily-work/entries/{id}/related {storyIds}     link one or more -> {added}
  *   DELETE /api/daily-work/entries/{id}/related/{relationId}   unlink (both stories stay)
+ *   Leonardo Story 7101 -- a story's status, and soft delete (?status=deleted on GET /entries lists deleted ones):
+ *   PUT    /api/daily-work/entries/{id}/status {status}        open | inprogress | done | closed (closed = resolved)
+ *   POST   /api/daily-work/entries/{id}/restore                bring a deleted story back
+ *   DELETE /api/daily-work/entries/{id}                        soft: hidden, every row and file kept
  *   Story 6936 -- a story's checklist, and resolving it (?status=open|resolved|all on GET /entries):
  *   PUT    /api/daily-work/entries/{id}/resolved {resolved, resolution?}
  *   GET    /api/daily-work/items?entryIds              the checklist items of those stories
@@ -74,7 +79,7 @@ import java.util.function.Supplier;
 public class DailyWorkController {
 
     private final DailyWorkService service;
-    private final DailyWorkFileService files;   // Story 6949: a deleted story's files go to the trash
+    private final DailyWorkFileService files;   // Story 6949 (unused since Leonardo Story 7101: delete is soft, files stay)
 
     public DailyWorkController(DailyWorkService service, DailyWorkFileService files) { this.service = service; this.files = files; }
 
@@ -361,11 +366,32 @@ public class DailyWorkController {
 
     @DeleteMapping("/entries/{id}")
     public ResponseEntity<?> delete(@PathVariable int id) {
-        // Story 6949: where its files' bytes are, read before the rows go; moved to the trash after
-        List<String[]> bytes = files.bytesOf(id);
-        if (!service.delete(id))
+        // Leonardo Story 7101: a soft delete. Every row and every file's bytes stay, so Restore brings it all back.
+        // (Story 6949 moved the files' bytes to the trash here; nothing is moved now.)
+        if (!service.delete(id, user()))
             return ResponseEntity.status(404).body(Map.of("error", "That entry is not in Echo."));
-        files.trash(bytes);
+        return ResponseEntity.ok(Map.of("ok", true));
+    }
+
+    /** Leonardo Story 7101: bring a deleted story back, with everything under it. */
+    @PostMapping("/entries/{id}/restore")
+    public ResponseEntity<?> restore(@PathVariable int id) {
+        if (!service.restore(id, user()))
+            return ResponseEntity.status(404).body(Map.of("error", "That story is not in Deleted stories."));
+        return ResponseEntity.ok(Map.of("ok", true));
+    }
+
+    /** Leonardo Story 7101: set a story's status (body {status: open | inprogress | done | closed}). */
+    @PutMapping("/entries/{id}/status")
+    public ResponseEntity<?> status(@PathVariable int id, @RequestBody(required = false) StatusChange req) {
+        try {
+            if (!service.setStatus(id, req == null ? null : req.status(), user()))
+                return ResponseEntity.status(404).body(Map.of("error", "That entry is not in Echo."));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
+        } catch (SaveRefusedException ex) {
+            return ResponseEntity.status(409).body(Map.of("error", ex.getMessage()));
+        }
         return ResponseEntity.ok(Map.of("ok", true));
     }
 

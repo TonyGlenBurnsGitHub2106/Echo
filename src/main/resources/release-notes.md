@@ -6,6 +6,11 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.68.0 (2026-12-15)
+
+- Daily Work: every story has a status, **Open**, **In Progress**, **Done** or **Closed**, on one button beside its number (Stories cards, To Do and the story's page). Tap it to step to the next one. It saves 2 seconds after your last tap. Closed is the same as resolved, and stories you resolved before read Closed.
+- Daily Work: deleting a story no longer throws it away. It leaves your lists with everything kept, and **Stories, Deleted** lists it with **Restore**.
+
 ## 1.67.1 (2026-12-15)
 
 - Daily Work: folding works again on the To Do tab and on a story's Action Items while a filter is on (Hide closed, a status or a person). A filter used to force every story and item open, so no fold did anything. Your folds now always win, and the filter only hides what does not match.

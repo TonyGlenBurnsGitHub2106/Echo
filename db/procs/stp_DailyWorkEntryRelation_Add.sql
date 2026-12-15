@@ -42,13 +42,13 @@ SELECT DISTINCT CAST(LTRIM(RTRIM(items)) AS INT)
 FROM   dbo.Split(ISNULL(@prmRelatedIDs, ''), ',')
 WHERE  LTRIM(RTRIM(items)) <> '' AND LTRIM(RTRIM(items)) NOT LIKE '%[^0-9]%' AND LEN(LTRIM(RTRIM(items))) <= 9
 
-IF NOT EXISTS (SELECT 1 FROM dbo.DailyWorkEntry WHERE DailyWorkEntryID = @prmDailyWorkEntryID)
+IF NOT EXISTS (SELECT 1 FROM dbo.DailyWorkEntry WHERE DailyWorkEntryID = @prmDailyWorkEntryID AND IsDeleted = 0)   -- 7101: not a deleted one
 BEGIN RAISERROR('That story is not in Echo. Nothing was saved.', 16, 1) RETURN END
 IF NOT EXISTS (SELECT 1 FROM @ids)
 BEGIN RAISERROR('Pick at least one story to link. Nothing was saved.', 16, 1) RETURN END
 IF EXISTS (SELECT 1 FROM @ids WHERE StoryID = @prmDailyWorkEntryID)
 BEGIN RAISERROR('A story cannot be linked to itself. Nothing was saved.', 16, 1) RETURN END
-IF EXISTS (SELECT 1 FROM @ids x WHERE NOT EXISTS (SELECT 1 FROM dbo.DailyWorkEntry e WHERE e.DailyWorkEntryID = x.StoryID))
+IF EXISTS (SELECT 1 FROM @ids x WHERE NOT EXISTS (SELECT 1 FROM dbo.DailyWorkEntry e WHERE e.DailyWorkEntryID = x.StoryID AND e.IsDeleted = 0))
 BEGIN RAISERROR('One of those stories is no longer in Echo. Nothing was saved.', 16, 1) RETURN END
 
 -- Already linked (either way round): passed over.

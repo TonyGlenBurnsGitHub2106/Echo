@@ -632,7 +632,7 @@ class JdbcDailyWorkRepositoryITSpec extends EchoDbITSpec {
         !repo.get(987654321).isPresent()
     }
 
-    def "delete should remove the entry with its contacts and links, audit it, and answer false the second time"() {
+    def "delete should hide the entry, keep its contacts and links, audit it, and answer false the second time"() {
 
         given:
         Contact c = repo.saveContact('zz Contact ' + uniq(), null)
@@ -643,14 +643,54 @@ class JdbcDailyWorkRepositoryITSpec extends EchoDbITSpec {
         boolean first = repo.delete(id)
         boolean second = repo.delete(id)
 
-        then:
+        then: 'Leonardo Story 7101: a soft delete -- hidden, every row kept, the change logged'
         first
         !second
         !repo.get(id).isPresent()
-        count('SELECT COUNT(*) FROM dbo.DailyWorkEntryContact WHERE DailyWorkEntryID = ?', id) == 0
-        count('SELECT COUNT(*) FROM dbo.DailyWorkEntryLink WHERE DailyWorkEntryID = ?', id) == 0
+        count('SELECT COUNT(*) FROM dbo.DailyWorkEntry WHERE DailyWorkEntryID = ? AND IsDeleted = 1 AND DeletedOn IS NOT NULL', id) == 1
+        count('SELECT COUNT(*) FROM dbo.DailyWorkEntryContact WHERE DailyWorkEntryID = ?', id) == 1
+        count('SELECT COUNT(*) FROM dbo.DailyWorkEntryLink WHERE DailyWorkEntryID = ?', id) == 1
         repo.listContacts().any { Contact x -> x.id() == c.id() }
-        logRows('DailyWorkEntry', 'DailyWorkEntryID', id).any { Map<String, Object> r -> r.DeletedDate != null }
+        logRows('DailyWorkEntry', 'DailyWorkEntryID', id).any { Map<String, Object> r -> r.IsDeleted == true }
+    }
+
+    def "restore should bring a deleted entry back whole, and answer false when it is not deleted"() {
+
+        given:
+        int id = repo.save(0, notesDraft(null, 'zz restore ' + uniq(), [note(null, '12/01/2026', 'kept')]), 'tony')
+
+        when:
+        boolean notDeleted = repo.restore(id, 'tony')
+        repo.delete(id, 'tony')
+        boolean back = repo.restore(id, 'tony')
+
+        then:
+        !notDeleted
+        back
+        repo.get(id).isPresent()
+        repo.get(id).get().noteItems()*.text() == ['kept']
+        repo.get(id).get().deletedOn() == null
+    }
+
+    def "setStatus should store the status and keep the resolved date in step with closed"() {
+
+        given:
+        int id = repo.save(0, notesDraft(null, 'zz status ' + uniq(), []), 'tony')
+
+        when:
+        boolean saved = repo.setStatus(id, 'inprogress', 'tony')
+        Entry going = repo.get(id).get()
+        repo.setStatus(id, 'closed', 'tony')
+        Entry closed = repo.get(id).get()
+        repo.setStatus(id, 'done', 'tony')
+        Entry done = repo.get(id).get()
+
+        then:
+        saved
+        going.status() == 'inprogress' && going.resolvedDate() == null
+        closed.status() == 'closed' && closed.resolvedDate() != null
+        done.status() == 'done' && done.resolvedDate() == null
+        !repo.setStatus(987654321, 'done', 'tony')
     }
 
     // ---- named links (Story 6934) --------------------------------------------------------------
@@ -954,7 +994,7 @@ class JdbcDailyWorkRepositoryITSpec extends EchoDbITSpec {
         repo.searchNotes(null, null, [id], 2)*.text() == ['n3', 'n2']
     }
 
-    def "delete should remove the entry's dated notes"() {
+    def "delete should keep the entry's dated notes but leave them out of a span search"() {
 
         given:
         int id = repo.save(0, notesDraft(null, 'zz delete notes ' + uniq(), [note(null, '12/01/2026', 'a'), note(null, '12/02/2026', 'b')]), 'tony')
@@ -962,10 +1002,11 @@ class JdbcDailyWorkRepositoryITSpec extends EchoDbITSpec {
         when:
         boolean gone = repo.delete(id)
 
-        then:
+        then: 'Leonardo Story 7101: kept for Restore; a search by date no longer finds them, a search naming the story does'
         gone
-        count('SELECT COUNT(*) FROM dbo.DailyWorkNote WHERE DailyWorkEntryID = ?', id) == 0
-        repo.searchNotes(null, null, [id], 2000) == []
+        count('SELECT COUNT(*) FROM dbo.DailyWorkNote WHERE DailyWorkEntryID = ?', id) == 2
+        repo.searchNotes(getLocalDate('12/01/2026'), getLocalDate('12/02/2026'), null, 5000).every { it.entryId() != id }
+        repo.searchNotes(null, null, [id], 2000).size() == 2
     }
 
     // ---- helpers -------------------------------------------------------------------------------

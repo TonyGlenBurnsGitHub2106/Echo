@@ -1050,24 +1050,17 @@ class DailyWorkControllerSpec extends EchoWebSpec {
 
     // ---- DELETE /entries/{id} ------------------------------------------------------------------
 
-    def "delete should remove the entry, then move its files' bytes to the trash, and answer ok when it exists"() {
+    def "delete should soft delete the entry as the signed-in user, move no files, and answer ok when it exists"() {
 
-        given: 'Story 6949: where the files of the story are, read before the rows go'
-        List<String[]> bytes = [['C:/F', '9/a-x.txt'] as String[]]
-
-        when:
+        when: 'Leonardo Story 7101: the delete is soft, so every file stays where it is'
         mvc.perform(asUser(delete('/api/daily-work/entries/9')))
             .andExpect(status().isOk())
             .andExpect(content().json('{"ok":true}', true))
 
         then:
-        1 * files.bytesOf(9) >> bytes
-
-        then:
-        1 * service.delete(9) >> true
-
-        then:
-        1 * files.trash(bytes)
+        1 * service.delete(9, 'tony') >> true
+        0 * files.bytesOf(_)
+        0 * files.trash(_)
     }
 
     @Unroll
@@ -1079,7 +1072,7 @@ class DailyWorkControllerSpec extends EchoWebSpec {
             .andExpect(content().json('{"error":"That entry is not in Echo."}', true))
 
         then:
-        1 * service.delete(id) >> false
+        1 * service.delete(id, 'tony') >> false
         0 * files.trash(_)
 
         where:
@@ -1088,6 +1081,67 @@ class DailyWorkControllerSpec extends EchoWebSpec {
         'id zero'         | 0
     }
 
+    // ---- Leonardo Story 7101: POST /entries/{id}/restore, PUT /entries/{id}/status ----------------
+
+    def "restore should bring the story back as the signed-in user and answer ok"() {
+
+        when:
+        mvc.perform(asUser(post('/api/daily-work/entries/9/restore')))
+            .andExpect(status().isOk())
+            .andExpect(content().json('{"ok":true}', true))
+
+        then:
+        1 * service.restore(9, 'tony') >> true
+    }
+
+    def "restore should answer 404 when the story is not deleted"() {
+
+        when:
+        mvc.perform(asUser(post('/api/daily-work/entries/9/restore')))
+            .andExpect(status().isNotFound())
+            .andExpect(content().json('{"error":"That story is not in Deleted stories."}', true))
+
+        then:
+        1 * service.restore(9, 'tony') >> false
+    }
+
+    def "status should pass the status to the service and answer ok"() {
+
+        when:
+        mvc.perform(asUser(put('/api/daily-work/entries/9/status').contentType(MediaType.APPLICATION_JSON).content('{"status":"inprogress"}')))
+            .andExpect(status().isOk())
+            .andExpect(content().json('{"ok":true}', true))
+
+        then:
+        1 * service.setStatus(9, 'inprogress', 'tony') >> true
+    }
+
+    @Unroll
+    def "status should answer #code when the service #scenario"() {
+
+        when:
+        def result = mvc.perform(asUser(put('/api/daily-work/entries/9/status').contentType(MediaType.APPLICATION_JSON).content('{"status":"done"}')))
+
+        then:
+        1 * service.setStatus(9, 'done', 'tony') >> { if (thrown) throw thrown; answer }
+        result.andReturn().response.status == code
+
+        where:
+        scenario                 | answer | thrown                                                   || code
+        'finds no story'         | false  | null                                                     || 404
+        'refuses the status'     | false  | new IllegalArgumentException('status is open, inprogress, done or closed') || 400
+        'proc refuses'           | false  | new SaveRefusedException('Nothing was saved.')           || 409
+    }
+
+    def "status should pass a null status when there is no body"() {
+
+        when:
+        mvc.perform(asUser(put('/api/daily-work/entries/9/status')))
+            .andExpect(status().isBadRequest())
+
+        then:
+        1 * service.setStatus(9, null, 'tony') >> { throw new IllegalArgumentException('status is open, inprogress, done or closed') }
+    }
     // ---- GET /entries?status (Story 6936) ------------------------------------------------------
 
     def "search should pass status open in the filter when the status parameter is open"() {
