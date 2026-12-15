@@ -6,6 +6,10 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.67.1 (2026-12-15)
+
+- Daily Work: folding works again on the To Do tab and on a story's Action Items while a filter is on (Hide closed, a status or a person). A filter used to force every story and item open, so no fold did anything. Your folds now always win, and the filter only hides what does not match.
+
 ## 1.67.0 (2026-12-15)
 
 - Daily Work: link stories to other stories. A story's own page has a Linked stories tab: + Link stories lets you search, tick one or more stories and link them all at once. A link shows on both stories, each linked story opens with a tap, and Unlink takes the link off both.

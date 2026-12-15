@@ -181,7 +181,8 @@
         if (anyItemOpen) return 'fold-all';
         if (M.mode !== 'todo') return 'open-all';
         var folded = idSet(K.bands);
-        var anyBandOpen = filtering() || M.stories.some(function (e) { return !folded[String(e.id)]; });
+        // Story 7100: a filter no longer counts as "a story is open" (it used to lock the toggle on Open everything).
+        var anyBandOpen = M.stories.some(function (e) { return !folded[String(e.id)]; });
         return anyBandOpen ? 'open-all' : 'open-groups';
     }
     function foldToggleHtml() {
@@ -237,7 +238,9 @@
 
     function bandHtml(e, n, openSet, bandsFolded) {
         var items = itemsOfStory(e.id), closed = items.filter(isClosed).length;
-        var folded = !!bandsFolded[String(e.id)] && !filtering();
+        // Story 7100 (Tony: "None of them are working"): a filter (Hide closed, a status, a person) used to force every
+        // story and item open, so with one on, no fold did anything. Folds now always win; the filter only hides.
+        var folded = !!bandsFolded[String(e.id)];
         var ready = items.length && closed === items.length && !e.resolvedDate;
         var head = '<div class="dwi-band-head" data-dwi-band="' + e.id + '" data-testid="dwi-band-head">' +
             '<span class="dwi-grip dwi-band-grip" data-td-grip title="Drag to put the story in a new place" aria-hidden="true">&#8942;&#8942;</span>' +
@@ -285,7 +288,7 @@
         var kids = kidsOf(entryId, i.id), visibleKids = kids.filter(shows);
         var all = below(entryId, i.id), openBelow = all.filter(function (k) { return !isClosed(k); }).length;
         // Arrange shrinks every row to its one line (the house's Arrange), so a drag never has far to go.
-        var open = !M.arranging && (!!openSet[String(i.id)] || filtering());
+        var open = !M.arranging && !!openSet[String(i.id)];   // Story 7100: folds win over filters
         var s = statusOf(i.status), t = tickState(i);
         var tickTitle = kids.length ? 'Follows its sub-items. Tap to ' + (isClosed(i) ? 'uncheck' : 'check') + ' them all'
             : ({ '': 'Not done. Tap to mark it done', on: 'Done. Tap to skip it', skip: 'Skipped. Tap to mark it not done' })[t];

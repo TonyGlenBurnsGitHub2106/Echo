@@ -8,6 +8,10 @@
      When Echo starts on a new version it leaves each new version's section in the Rex Inbox nook (AgentNotes.java).
      tools\Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.67.1
+
+None. A fix to folding on the Daily Work pages, nothing changed for agents.
+
 ## 1.67.0
 
 Daily Work stories can be linked to other stories (both ways, one link per pair). Three new calls under
