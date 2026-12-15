@@ -206,6 +206,41 @@ public class JdbcDailyWorkRepository implements DailyWorkRepository {
         }
     }
 
+    // ---- Leonardo Story 7099: stories linked to stories -----------------------------------------
+
+    @Override
+    public List<DailyWorkModels.RelatedStory> listRelated(int entryId) {
+        List<DailyWorkModels.RelatedStory> out = new ArrayList<>();
+        for (Map<String, Object> r : jdbc.queryForList("EXEC dbo.stp_DailyWorkEntryRelation_List @prmDailyWorkEntryID=?", entryId))
+            out.add(new DailyWorkModels.RelatedStory(intVal(r.get("DailyWorkEntryRelationID")), intVal(r.get("StoryID")),
+                strOrNull(r.get("Title")), strOrNull(r.get("WorkDonePreview")), ts(r.get("WorkDate")), ts(r.get("ResolvedDate")),
+                intVal(r.get("ItemCount")), intVal(r.get("ItemOpenCount")), strOrNull(r.get("LinkedBy")), ts(r.get("LinkedDate"))));
+        return out;
+    }
+
+    @Override
+    public int addRelated(int entryId, List<Integer> storyIds, String user) {
+        String ids = storyIds.stream().map(String::valueOf).collect(Collectors.joining(","));
+        try {
+            Map<String, Object> r = jdbc.queryForMap(
+                "EXEC dbo.stp_DailyWorkEntryRelation_Add @prmDailyWorkEntryID=?, @prmRelatedIDs=?, @prmUser=?", entryId, ids, user);
+            return intVal(r.get("Added"));
+        } catch (DataAccessException ex) {
+            throw SaveRefusedException.translate(ex);
+        }
+    }
+
+    @Override
+    public boolean deleteRelated(int entryId, int relationId) {
+        try {
+            Map<String, Object> r = jdbc.queryForMap(
+                "EXEC dbo.stp_DailyWorkEntryRelation_Delete @prmDailyWorkEntryRelationID=?, @prmDailyWorkEntryID=?", relationId, entryId);
+            return intVal(r.get("Deleted")) > 0;
+        } catch (DataAccessException ex) {
+            throw SaveRefusedException.translate(ex);
+        }
+    }
+
     @Override
     public int addNote(int entryId, LocalDate noteDate, String text, String user, Integer itemId, String label) {   // Story 6935 / 6936 / 6949
         try {

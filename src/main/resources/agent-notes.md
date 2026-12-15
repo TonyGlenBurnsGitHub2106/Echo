@@ -8,6 +8,13 @@
      When Echo starts on a new version it leaves each new version's section in the Rex Inbox nook (AgentNotes.java).
      tools\Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.67.0
+
+Daily Work stories can be linked to other stories (both ways, one link per pair). Three new calls under
+`/api/daily-work/`, which your key already reaches: `GET .../entries/{id}/related`, `POST .../entries/{id}/related`
+`{"storyIds":[12,30]}` and `DELETE .../entries/{id}/related/{relationId}`. Run `install-agent-skills.cmd` again to get
+the updated `echo-daily-work` skill, which lists them. Table: `DailyWorkEntryRelation` (lower story id always first).
+
 ## 1.66.0
 
 None. (A Copy button on Daily Work notes, in the page only; no API change.)

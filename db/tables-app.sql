@@ -1505,3 +1505,34 @@ BEGIN
     );
 END;
 GO
+
+-- ---- Leonardo Story 7099 (2026-12-15): a Daily Work story linked to other stories ----
+-- Tony: "Daily Work in Echo needs a way to link one or more stories to other daily work stories."
+-- One row per pair, both ways at once: the lower story id is always DailyWorkEntryID (CHECK), so a pair can
+-- never be stored twice. Named Relation, not Link: DailyWorkEntryLink holds a story's web links.
+IF OBJECT_ID('dbo.DailyWorkEntryRelation') IS NULL
+BEGIN
+    CREATE TABLE dbo.DailyWorkEntryRelation (
+        DailyWorkEntryRelationID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_DailyWorkEntryRelation PRIMARY KEY CLUSTERED,
+        DailyWorkEntryID INT NOT NULL CONSTRAINT FK_DailyWorkEntryRelation_Entry REFERENCES dbo.DailyWorkEntry (DailyWorkEntryID),
+        RelatedEntryID   INT NOT NULL CONSTRAINT FK_DailyWorkEntryRelation_Related REFERENCES dbo.DailyWorkEntry (DailyWorkEntryID),
+        CreatedBy        NVARCHAR(100) NULL,
+        CreatedDate      DATETIME NOT NULL CONSTRAINT DF_DailyWorkEntryRelation_CreatedDate DEFAULT (GETDATE()),
+        CONSTRAINT CK_DailyWorkEntryRelation_Order CHECK (DailyWorkEntryID < RelatedEntryID)
+    );
+    CREATE UNIQUE INDEX UX_DailyWorkEntryRelation_Pair ON dbo.DailyWorkEntryRelation (DailyWorkEntryID, RelatedEntryID);
+    CREATE INDEX IX_DailyWorkEntryRelation_Related ON dbo.DailyWorkEntryRelation (RelatedEntryID);
+END;
+GO
+IF OBJECT_ID('dbo.DailyWorkEntryRelation_LOG') IS NULL
+BEGIN
+    CREATE TABLE dbo.DailyWorkEntryRelation_LOG (
+        DailyWorkEntryRelation_LOGID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_DailyWorkEntryRelation_LOG PRIMARY KEY CLUSTERED,
+        LogCreatedDate DATETIME NOT NULL CONSTRAINT DF_DailyWorkEntryRelation_LOG_LCD DEFAULT (GETDATE()),
+        IsInsertion    BIT      NOT NULL CONSTRAINT DF_DailyWorkEntryRelation_LOG_INS DEFAULT (0),
+        DeletedDate    DATETIME NULL,
+        DailyWorkEntryRelationID INT NULL, DailyWorkEntryID INT NULL, RelatedEntryID INT NULL,
+        CreatedBy NVARCHAR(100) NULL, CreatedDate DATETIME NULL
+    );
+END;
+GO

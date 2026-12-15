@@ -27,6 +27,7 @@ Date        Developer    Description
 2026-12-03  Felix        Story 6934: its dated notes go too.
 2026-12-04  Felix        Story 6936: its checklist goes too (notes first: they point at items).
 2026-12-04  Felix        Story 6949: its files' rows go too (the service moves their bytes to the trash first).
+2026-12-15  Felix        Leonardo Story 7099: its links to other stories go too (the other stories stay).
 
 */
 
@@ -46,6 +47,8 @@ BEGIN TRAN
     DELETE fl FROM dbo.DailyWorkFileFiling fl INNER JOIN dbo.DailyWorkFile f ON f.DailyWorkFileID = fl.DailyWorkFileID WHERE f.DailyWorkEntryID = @prmDailyWorkEntryID
     DELETE v FROM dbo.DailyWorkFileVersion v INNER JOIN dbo.DailyWorkFile f ON f.DailyWorkFileID = v.DailyWorkFileID WHERE f.DailyWorkEntryID = @prmDailyWorkEntryID
     DELETE FROM dbo.DailyWorkFile         WHERE DailyWorkEntryID = @prmDailyWorkEntryID
+    -- Leonardo Story 7099: its links to other stories, from either side
+    DELETE FROM dbo.DailyWorkEntryRelation WHERE DailyWorkEntryID = @prmDailyWorkEntryID OR RelatedEntryID = @prmDailyWorkEntryID
     DELETE FROM dbo.DailyWorkEntry        WHERE DailyWorkEntryID = @prmDailyWorkEntryID
     SET @n = @@ROWCOUNT
 COMMIT

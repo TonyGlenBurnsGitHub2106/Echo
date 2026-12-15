@@ -6,6 +6,10 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.67.0 (2026-12-15)
+
+- Daily Work: link stories to other stories. A story's own page has a Linked stories tab: + Link stories lets you search, tick one or more stories and link them all at once. A link shows on both stories, each linked story opens with a tap, and Unlink takes the link off both.
+
 ## 1.66.0 (2026-12-14)
 
 - Daily Work: every note has a Copy button (a clipboard, beside its pencil). It copies the whole note, even one a card shows cut short, and it pastes into Outlook, Teams or Word with its bold, lists and links.

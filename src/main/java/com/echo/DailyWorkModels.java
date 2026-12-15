@@ -215,6 +215,17 @@ public final class DailyWorkModels {
     public record TodoOrder(List<Integer> entryIds) { }
 
     /**
+     * Leonardo Story 7099: one story linked to the story being read (the link goes both ways). relationId is what
+     * Unlink sends; id is the OTHER story. workDonePreview is the start of its Description, for a story with no title.
+     */
+    public record RelatedStory(int relationId, int id, String title, String workDonePreview, LocalDateTime workDate,
+                               LocalDateTime resolvedDate, int itemCount, int itemOpenCount, String linkedBy,
+                               LocalDateTime linkedDate) { }
+
+    /** Leonardo Story 7099: the body of POST /entries/{id}/related -- one or more stories to link. */
+    public record RelatedAdd(List<Integer> storyIds) { }
+
+    /**
      * What the page sends to add or change an entry. A null workDate means "now". followUp is a
      * Boolean so a body that leaves it out still reads (Jackson 3 refuses a missing primitive);
      * null means false.

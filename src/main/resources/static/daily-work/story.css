@@ -65,3 +65,23 @@
 .st-nf-hint { font-size: 12px; opacity: 0.75; }
 .dw-file-notes { font-size: 12px; }
 .dw-file-note { border: none; background: none; padding: 0; color: #1D4ED8; text-decoration: underline; cursor: pointer; font-size: 12px; margin-right: 6px; }
+
+/* Leonardo Story 7099: the Linked stories tab and the sheet that links them */
+.st-rel-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 9px 4px; border-bottom: 1px solid #EEF0F3; }
+.st-rel-row:last-child { border-bottom: none; }
+.st-rel-num { font-weight: 700; color: #1D4ED8; text-decoration: none; white-space: nowrap; }
+.st-rel-title { font-weight: 600; color: #1F2937; text-decoration: none; min-width: 0; }
+.st-rel-num:hover, .st-rel-title:hover { text-decoration: underline; }
+.st-rel-row.closed .st-rel-title { color: #6B7280; font-weight: 500; }
+.st-rel-meta { font-size: 12.5px; color: #6B7280; }
+.st-rel-row .dw-spacer { flex: 1; }
+.st-rel-tick { color: #15803D; font-weight: 700; }
+.st-rel-search { width: 100%; box-sizing: border-box; }
+.st-rel-picked { font-size: 12.5px; margin: 6px 0 4px; min-height: 1.2em; }
+.st-rel-list { max-height: 52vh; overflow-y: auto; border: 1px solid rgba(0, 0, 0, 0.12); border-radius: 6px; background: rgba(255, 255, 255, 0.55); }
+.st-rel-opt { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border-bottom: 1px solid rgba(0, 0, 0, 0.07); cursor: pointer; }
+.st-rel-opt:last-child { border-bottom: none; }
+.st-rel-opt input { margin-top: 3px; flex: none; }
+.st-rel-opt.linked { opacity: 0.6; cursor: default; }
+.st-rel-opt-text { min-width: 0; }
+.st-rel-opt-meta { display: block; font-size: 12px; opacity: 0.75; }

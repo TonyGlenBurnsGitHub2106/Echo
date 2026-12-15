@@ -561,6 +561,61 @@ class DailyWorkServiceSpec extends EchoSpockBaseSpec {
         'a tab in the address' | 7  | 'https://old' | new WebLink('https://a\tb', null)       || 'A link cannot hold a tab or a line break.'
     }
 
+    // ---- Leonardo Story 7099: stories linked to stories ------------------------------------------
+
+    def "addRelated should drop blanks and repeats and pass the rest on"() {
+
+        when:
+        int added = service.addRelated(7, new DailyWorkModels.RelatedAdd([12, null, 30, 12, 0]), 'tony')
+
+        then:
+        1 * repo.addRelated(7, [12, 30], 'tony') >> 2
+        added == 2
+    }
+
+    @Unroll
+    def "addRelated should refuse #scenario and touch nothing"() {
+
+        when:
+        service.addRelated(id, req, 'tony')
+
+        then:
+        IllegalArgumentException err = thrown()
+        err.message == message
+        0 * repo._
+
+        where:
+        scenario          | id | req                                                     || message
+        'no story'        | 0  | new DailyWorkModels.RelatedAdd([12])                    || 'invalid id'
+        'no body'         | 7  | null                                                    || 'Pick at least one story to link.'
+        'an empty list'   | 7  | new DailyWorkModels.RelatedAdd([])                      || 'Pick at least one story to link.'
+        'itself'          | 7  | new DailyWorkModels.RelatedAdd([12, 7])                 || 'A story cannot be linked to itself.'
+        'too many at once'| 7  | new DailyWorkModels.RelatedAdd((1000..1100).toList())   || 'Link up to 100 stories at a time.'
+    }
+
+    def "listRelated and deleteRelated should pass straight through"() {
+
+        when:
+        def list = service.listRelated(7)
+        boolean ok = service.deleteRelated(7, 3)
+
+        then:
+        1 * repo.listRelated(7) >> []
+        1 * repo.deleteRelated(7, 3) >> true
+        list == []
+        ok
+    }
+
+    def "deleteRelated should refuse a missing id and touch nothing"() {
+
+        when:
+        service.deleteRelated(7, 0)
+
+        then:
+        thrown(IllegalArgumentException)
+        0 * repo._
+    }
+
     def "deleteLink should trim the address and pass it on"() {
 
         when:

@@ -888,6 +888,71 @@ class DailyWorkControllerSpec extends EchoWebSpec {
         1 * service.deleteLink(7, '\\\\server\\share\\spec.docx', 'tony') >> true
     }
 
+    // ---- Leonardo Story 7099: stories linked to stories ------------------------------------------
+
+    def "related should answer the linked stories of a story"() {
+
+        when:
+        mvc.perform(asUser(get('/api/daily-work/entries/7/related')))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath('$[0].relationId').value(3))
+            .andExpect(jsonPath('$[0].id').value(12))
+            .andExpect(jsonPath('$[0].title').value('Spec review'))
+
+        then:
+        1 * service.listRelated(7) >> [new DailyWorkModels.RelatedStory(3, 12, 'Spec review', null, null, null, 2, 1, 'tony', null)]
+    }
+
+    def "add related should pass the story, the picked stories and the writer and answer how many were added"() {
+
+        when:
+        mvc.perform(json(asUser(post('/api/daily-work/entries/7/related')), '{"storyIds":[12,30]}'))
+            .andExpect(status().isOk())
+            .andExpect(content().json('{"added":2}', true))
+
+        then:
+        1 * service.addRelated(7, { DailyWorkModels.RelatedAdd r -> r.storyIds() == [12, 30] }, 'tony') >> 2
+    }
+
+    @Unroll
+    def "add related should answer #code when the service #scenario"() {
+
+        when:
+        mvc.perform(json(asUser(post('/api/daily-work/entries/7/related')), '{"storyIds":[7]}'))
+            .andExpect(status().is(code))
+            .andExpect(content().json('{"error":"' + message + '"}', true))
+
+        then:
+        1 * service.addRelated(7, _, 'tony') >> { throw failure }
+
+        where:
+        scenario            | failure                                                                                          || code | message
+        'refuses the input' | new IllegalArgumentException('A story cannot be linked to itself.')                             || 400  | 'A story cannot be linked to itself.'
+        'refuses a repeat'  | new SaveRefusedException('Those stories are already linked to this one. Nothing was saved.')    || 409  | 'Those stories are already linked to this one. Nothing was saved.'
+    }
+
+    def "delete related should pass the story and the link and answer ok"() {
+
+        when:
+        mvc.perform(asUser(delete('/api/daily-work/entries/7/related/3')))
+            .andExpect(status().isOk())
+            .andExpect(content().json('{"ok":true}', true))
+
+        then:
+        1 * service.deleteRelated(7, 3) >> true
+    }
+
+    def "delete related should answer 404 when the stories are no longer linked"() {
+
+        when:
+        mvc.perform(asUser(delete('/api/daily-work/entries/7/related/3')))
+            .andExpect(status().isNotFound())
+            .andExpect(content().json('{"error":"Those stories are no longer linked."}', true))
+
+        then:
+        1 * service.deleteRelated(7, 3) >> false
+    }
+
     def "delete link should answer 404 when the link is already gone"() {
 
         when:

@@ -481,8 +481,10 @@
         try {
             // Story 6949: Details prints the whole story; another tab prints only what it holds, under the story's name.
             var t = tab();
-            $('dwReport').innerHTML = t === 'reviews' ? reviewsReportHtml() : await window.DWReports.storyTabHtml(mId, t);   // Story 7061
-            var part = t === 'details' ? '' : ' - ' + t.charAt(0).toUpperCase() + t.slice(1);
+            $('dwReport').innerHTML = t === 'reviews' ? reviewsReportHtml()   // Story 7061
+                : t === 'related' ? relatedReportHtml()                          // Leonardo Story 7099
+                : await window.DWReports.storyTabHtml(mId, t);
+            var part = t === 'details' ? '' : t === 'related' ? ' - Linked stories' : ' - ' + t.charAt(0).toUpperCase() + t.slice(1);
             window.Picasso.printThisPage({ selector: '#dwReport', title: 'W-' + mId + ' ' + titleOf(mStory) + part });
         } catch (e) { window.Picasso.error(e.message || 'The story could not be printed.'); }
     }
@@ -568,6 +570,128 @@
             }).join('') + '</tbody></table>';
     }
 
+    // ---- Leonardo Story 7099: stories linked to this one ---------------------------------------------------------------
+    // Tony (2026-12-15): "Daily Work in Echo needs a way to link one or more stories to other daily work stories." A link
+    // goes both ways (one row per pair), so it shows on both stories. Each row opens the other story; Unlink takes the
+    // link off both and leaves the stories alone.
+    var mRelated = [];
+    function relTitle(x) { return String(x.title || '').trim() || String(x.workDonePreview || '').split(/\r?\n/)[0].trim() || '(no title)'; }
+    function relatedRow(x) {
+        var href = '/daily-work/story.html?id=' + x.id, closed = !!x.resolvedDate;
+        var meta = (closed ? 'Resolved ' + shortDay(x.resolvedDate) : 'Open') +
+            (x.itemCount ? ' | ' + (x.itemCount - x.itemOpenCount) + ' of ' + x.itemCount + ' items done' : '') +
+            (x.workDate ? ' | started ' + shortDay(x.workDate) : '');
+        return '<div class="st-rel-row' + (closed ? ' closed' : '') + '" data-rel="' + x.relationId + '" data-testid="story-related-row">' +
+            (closed ? '<span class="st-rel-tick" title="Resolved">&#10003;</span>' : '') +
+            '<a class="st-rel-num" href="' + href + '" data-testid="story-related-open">W-' + x.id + '</a>' +
+            '<a class="st-rel-title" href="' + href + '">' + esc(relTitle(x)) + '</a>' +
+            '<span class="st-rel-meta">' + esc(meta) + '</span>' +
+            '<span class="dw-spacer"></span>' +
+            '<button type="button" class="dw-btn" data-rel-unlink="' + x.relationId + '" data-testid="story-related-unlink" title="Take the link off both stories">Unlink</button>' +
+            '</div>';
+    }
+    async function loadRelated() {
+        if (!mId) return;
+        var r = await window.LWAuth.apiGet('/api/daily-work/entries/' + mId + '/related');
+        mRelated = r && r.ok && Array.isArray(r.data) ? r.data : [];
+        var n = mRelated.length;
+        document.querySelector('[data-tab="related"]').textContent = 'Linked stories' + (n ? ' (' + n + ')' : '');
+        $('stRelatedCount').textContent = n ? '(' + n + ')' : '';
+        $('stRelated').innerHTML = !(r && r.ok) ? '<div class="dw-empty">' + esc(fail(r, 'The linked stories could not be read.')) + '</div>' :
+            (n ? mRelated.map(relatedRow).join('') :
+                '<div class="dw-empty" data-testid="story-related-empty">No stories are linked to this one yet. + Link stories links one or more.</div>');
+    }
+
+    /** + Link stories: search (a word, or a number like W-142), tick one or more, Link. Ticks are kept across searches. */
+    function linkStories() {
+        var picked = {};   // story id -> "W-N title"
+        var linked = {};
+        mRelated.forEach(function (x) { linked[x.id] = true; });
+        var seq = 0, timer = null;
+        function pickedLine(sh) {
+            var ids = Object.keys(picked);
+            sh.querySelector('#stRelPicked').textContent = ids.length
+                ? ids.length + ' picked: ' + ids.map(function (k) { return picked[k]; }).join(', ')
+                : 'Nothing picked yet.';
+        }
+        async function search(sh) {
+            var q = sh.querySelector('#stRelQ').value.trim();
+            var my = ++seq;
+            var list = sh.querySelector('#stRelList');
+            var r = await window.LWAuth.apiGet('/api/daily-work/entries?top=40&status=' + (q ? 'all' : 'open') + (q ? '&q=' + encodeURIComponent(q) : ''));
+            if (my !== seq) return;   // a newer search is on its way
+            var rows = (r && r.ok && Array.isArray(r.data) ? r.data : []).filter(function (e) { return e.id !== mId; });
+            list.innerHTML = !(r && r.ok) ? '<div class="dw-empty">' + esc(fail(r, 'The stories could not be searched.')) + '</div>' :
+                (rows.length ? rows.map(function (e) {
+                    var already = !!linked[e.id];
+                    var meta = (e.resolvedDate ? 'Resolved ' + shortDay(e.resolvedDate) : 'Open') + (e.workDate ? ' | started ' + shortDay(e.workDate) : '') +
+                        (already ? ' | already linked' : '');
+                    return '<label class="st-rel-opt' + (already ? ' linked' : '') + '" data-testid="story-related-option">' +
+                        '<input type="checkbox" data-rel-pick="' + e.id + '" data-rel-label="' + esc('W-' + e.id + ' ' + titleOf(e)) + '"' +
+                        (already ? ' checked disabled' : (picked[e.id] ? ' checked' : '')) + '>' +
+                        '<span class="st-rel-opt-text"><b>W-' + e.id + '</b> ' + esc(titleOf(e)) + '<span class="st-rel-opt-meta">' + esc(meta) + '</span></span></label>';
+                }).join('') : '<div class="dw-empty" data-testid="story-related-none">' + (q ? 'No story matches that.' : 'No other open stories. Search to find a resolved one.') + '</div>');
+            settleIfNothingPicked();
+        }
+        // A search alone is not work to lose: Cancel asks first only while a story is ticked.
+        function settleIfNothingPicked() { if (!Object.keys(picked).length) window.DWSheet.settle(); }
+        window.DWSheet.open({
+            badge: 'Link',
+            title: 'Link stories to W-' + mId + ' ' + titleOf(mStory),
+            saveLabel: 'Link',
+            html: '<label class="dw-nm-label" for="stRelQ">Find stories (a word, or a number like W-142)</label>' +
+                '<input type="search" id="stRelQ" class="dw-nm-input st-rel-search" maxlength="200" autocomplete="off" data-testid="story-related-search" placeholder="Open stories show until you search">' +
+                '<div class="st-rel-picked" id="stRelPicked" data-testid="story-related-picked"></div>' +
+                '<div class="st-rel-list" id="stRelList" data-testid="story-related-list"><div class="dw-empty">Reading the stories...</div></div>' +
+                '<div class="dw-nm-hint">A link goes both ways: W-' + mId + ' shows on each story you link, and each shows here.</div>',
+            onOpen: function (sh) {
+                var box = sh.querySelector('#stRelQ');
+                pickedLine(sh);
+                // oninput / onchange, not addEventListener: the sheet is one element reused by every Daily Work form
+                box.oninput = function () { clearTimeout(timer); timer = setTimeout(function () { search(sh); }, 250); };
+                sh.querySelector('#stRelList').onchange = function (ev) {
+                    var c = ev.target.closest('[data-rel-pick]'); if (!c) return;
+                    var id = c.getAttribute('data-rel-pick');
+                    if (c.checked) picked[id] = c.getAttribute('data-rel-label'); else delete picked[id];
+                    pickedLine(sh);
+                    settleIfNothingPicked();
+                };
+                box.focus();
+                search(sh);
+            },
+            onSave: async function (sh, warn) {
+                var ids = Object.keys(picked).map(Number);
+                if (!ids.length) { warn('Tick one or more stories to link.'); return false; }
+                var r = await window.LWAuth.apiPost('/api/daily-work/entries/' + mId + '/related', { storyIds: ids }, 'POST');
+                if (!r || !r.ok) { warn(fail(r, 'The stories were not linked.')); return false; }
+                await loadRelated();
+                setTab('related');
+                return true;
+            }
+        });
+    }
+
+    async function unlinkStory(relationId) {
+        var x = mRelated.filter(function (y) { return y.relationId === relationId; })[0];
+        if (!x) return;
+        if (!(await window.Picasso.yesNo('Both stories stay as they are. The link comes off both of them.',
+                { title: 'Unlink Story: W-' + x.id + ' ' + relTitle(x) + ' from W-' + mId + '?' }))) return;
+        var r = await window.LWAuth.apiPost('/api/daily-work/entries/' + mId + '/related/' + relationId, null, 'DELETE');
+        if (!r || !r.ok) { await window.Picasso.error(fail(r, 'The stories were not unlinked.')); return; }
+        await loadRelated();
+    }
+
+    function relatedReportHtml() {
+        var head = '<h2>W-' + mId + ' ' + esc(mStory ? titleOf(mStory) : '') + ': Linked stories</h2><p>' + mRelated.length +
+            (mRelated.length === 1 ? ' linked story' : ' linked stories') + '.</p>';
+        if (!mRelated.length) return head;
+        return head + '<table><thead><tr><th>Story</th><th>Title</th><th>Status</th><th>Items done</th><th>Started</th></tr></thead><tbody>' +
+            mRelated.map(function (x) {
+                return '<tr><td>W-' + x.id + '</td><td>' + esc(relTitle(x)) + '</td><td>' + (x.resolvedDate ? 'Resolved ' + esc(shortDay(x.resolvedDate)) : 'Open') +
+                    '</td><td>' + (x.itemCount ? (x.itemCount - x.itemOpenCount) + ' of ' + x.itemCount : '') + '</td><td>' + esc(x.workDate ? shortDay(x.workDate) : '') + '</td></tr>';
+            }).join('') + '</tbody></table>';
+    }
+
     window.DWChecklist.setHost({
         reload: function (entryId, anchorSel) { return load(anchorSel); },
         repaint: function () { var s = $('dwBody').scrollTop; draw(); $('dwBody').scrollTop = s; },
@@ -594,9 +718,16 @@
             window.DWFiles.init();
         }
         var saved = vsGet(KEY_TAB);
-        setTab(saved === 'notes' || saved === 'links' || saved === 'checklist' || saved === 'files' || saved === 'reviews' ? saved : 'details');   // Story 6949: Details first; 7061: Reviews
+        setTab(saved === 'notes' || saved === 'links' || saved === 'checklist' || saved === 'files' || saved === 'reviews' || saved === 'related' ? saved : 'details');   // Story 6949: Details first; 7061: Reviews; 7099: Linked stories
         // Story 7061: the story's reviews
         loadReviews();
+        // Leonardo Story 7099: the stories linked to this one
+        loadRelated();
+        $('btnStLinkStories').addEventListener('click', linkStories);
+        $('stRelated').addEventListener('click', function (e) {
+            var u = e.target.closest('[data-rel-unlink]');
+            if (u) unlinkStory(+u.getAttribute('data-rel-unlink'));
+        });
         $('btnStNewReview').addEventListener('click', newReview);
         // Story 7064: Ctrl+V with a picture on the clipboard, anywhere on the page but a box being typed in, saves it to
         // the story's Files (Tony: screenshots go to the story's Files).

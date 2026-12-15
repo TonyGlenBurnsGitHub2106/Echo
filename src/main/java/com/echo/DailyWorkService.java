@@ -223,6 +223,32 @@ public class DailyWorkService {
         return repo.deleteLink(entryId, u, user);
     }
 
+    // ---- Leonardo Story 7099: stories linked to stories ---------------------------------------
+    // Tony (2026-12-15): "Daily Work in Echo needs a way to link one or more stories to other daily work stories."
+
+    /** The stories linked to this one (open first, then newest). */
+    public List<DailyWorkModels.RelatedStory> listRelated(int entryId) {
+        if (entryId <= 0) throw new IllegalArgumentException("invalid id");
+        return repo.listRelated(entryId);
+    }
+
+    /** Link this story to one or more others; answers how many links are new. Up to 100 in one go. */
+    public int addRelated(int entryId, DailyWorkModels.RelatedAdd req, String user) {
+        if (entryId <= 0) throw new IllegalArgumentException("invalid id");
+        List<Integer> ids = req == null || req.storyIds() == null ? List.of()
+            : req.storyIds().stream().filter(x -> x != null && x > 0).distinct().toList();
+        if (ids.isEmpty()) throw new IllegalArgumentException("Pick at least one story to link.");
+        if (ids.size() > 100) throw new IllegalArgumentException("Link up to 100 stories at a time.");
+        if (ids.contains(entryId)) throw new IllegalArgumentException("A story cannot be linked to itself.");
+        return repo.addRelated(entryId, ids, user);
+    }
+
+    /** Unlink two stories. Both stories stay. */
+    public boolean deleteRelated(int entryId, int relationId) {
+        if (entryId <= 0 || relationId <= 0) throw new IllegalArgumentException("invalid id");
+        return repo.deleteRelated(entryId, relationId);
+    }
+
     /** Story 6954 / 7090: a link's address, checked the same way for an add and an edit. */
     static String cleanLinkUrl(String url) {
         String u = url == null ? "" : url.trim();

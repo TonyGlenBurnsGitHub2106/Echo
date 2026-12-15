@@ -59,6 +59,9 @@ Dates are `yyyy-MM-dd`. `status` is open, resolved or all (default all). `top` c
 | Add a link | `POST $E/api/daily-work/entries/{id}/links` | `{"url":"https://...","name":"Optional"}` |
 | Change a link (Echo 1.63.0) | `PUT $E/api/daily-work/entries/{id}/links` | `{"oldUrl":"the address now","url":"https://...","name":"Optional"}` |
 | Remove a link (Echo 1.63.0) | `DELETE $E/api/daily-work/entries/{id}/links?url=<address, URL-encoded>` | none |
+| Stories linked to a story (Echo 1.67.0) | `GET $E/api/daily-work/entries/{id}/related` | none; answers `[{relationId, id, title, workDonePreview, workDate, resolvedDate, itemCount, itemOpenCount, linkedBy, linkedDate}]`, open first |
+| Link stories to a story (Echo 1.67.0) | `POST $E/api/daily-work/entries/{id}/related` | `{"storyIds":[12,30]}`; answers `{"added":n}`. A link goes both ways; already linked ones are passed over (409 when none is new); never the story itself |
+| Unlink two stories (Echo 1.67.0) | `DELETE $E/api/daily-work/entries/{id}/related/{relationId}` | none; both stories stay |
 | Flag for follow-up | `PUT $E/api/daily-work/entries/{id}/follow-up` | `{"followUp":true}` |
 | Resolve (only when Tony says) | `PUT $E/api/daily-work/entries/{id}/resolved` | `{"resolved":true,"resolution":"Optional line"}` |
 | Reopen | same | `{"resolved":false}` |

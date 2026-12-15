@@ -49,6 +49,10 @@ import java.util.function.Supplier;
  *   POST   /api/daily-work/entries/{id}/links {url, name?}   one link, any address (Story 6954)
  *   PUT    /api/daily-work/entries/{id}/links {oldUrl, url, name?}   change one link (Story 7090)
  *   DELETE /api/daily-work/entries/{id}/links?url=            take one link off (Story 7090)
+ *   Leonardo Story 7099 -- stories linked to stories, both ways:
+ *   GET    /api/daily-work/entries/{id}/related                the linked stories, open first
+ *   POST   /api/daily-work/entries/{id}/related {storyIds}     link one or more -> {added}
+ *   DELETE /api/daily-work/entries/{id}/related/{relationId}   unlink (both stories stay)
  *   Story 6936 -- a story's checklist, and resolving it (?status=open|resolved|all on GET /entries):
  *   PUT    /api/daily-work/entries/{id}/resolved {resolved, resolution?}
  *   GET    /api/daily-work/items?entryIds              the checklist items of those stories
@@ -204,6 +208,32 @@ public class DailyWorkController {
 
     /** Story 7090: the body of PUT /entries/{id}/links. */
     public record LinkChange(String oldUrl, String url, String name) { }
+
+    // ---- Leonardo Story 7099: stories linked to stories (a link goes both ways) ------------------
+
+    /** The stories linked to this one, open first. */
+    @GetMapping("/entries/{id}/related")
+    public ResponseEntity<?> related(@PathVariable int id) {
+        return answer(() -> service.listRelated(id));
+    }
+
+    /** Link this story to one or more others, body {storyIds: [12, 30]} -> {added}. Already linked ones are passed over. */
+    @PostMapping("/entries/{id}/related")
+    public ResponseEntity<?> addRelated(@PathVariable int id, @RequestBody(required = false) DailyWorkModels.RelatedAdd req) {
+        return answer(() -> Map.of("added", service.addRelated(id, req, user())));
+    }
+
+    /** Unlink two stories (the page asks first). Both stories stay. */
+    @DeleteMapping("/entries/{id}/related/{relationId}")
+    public ResponseEntity<?> deleteRelated(@PathVariable int id, @PathVariable int relationId) {
+        try {
+            if (!service.deleteRelated(id, relationId))
+                return ResponseEntity.status(404).body(Map.of("error", "Those stories are no longer linked."));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
+        }
+        return ResponseEntity.ok(Map.of("ok", true));
+    }
 
     /** Story 6949: change one note, body {noteDate, text}. */
     @PutMapping("/notes/{noteId}")

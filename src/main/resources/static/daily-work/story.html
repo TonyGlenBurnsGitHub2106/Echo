@@ -27,7 +27,7 @@
     <link rel="stylesheet" href="daily-work-items.css?v=13">
     <link rel="stylesheet" href="daily-work.css?v=23">
     <link rel="stylesheet" href="/reviews/reviews.css?v=3">
-    <link rel="stylesheet" href="story.css?v=5">
+    <link rel="stylesheet" href="story.css?v=6">
     <script src="/theme-concepts/theme-concepts-data.js?v=1"></script>
     <script src="/theme-concepts/theme-concepts-more.js?v=1"></script>
     <script src="/page-themes/page-themes.js?v=2"></script>
@@ -63,6 +63,8 @@
         <button type="button" role="tab" data-tab="checklist" data-testid="story-tab-checklist">Action Items</button>
         <button type="button" role="tab" data-tab="notes" data-testid="story-tab-notes">Notes</button>
         <button type="button" role="tab" data-tab="links" data-testid="story-tab-links">Links</button>
+        <!-- Leonardo Story 7099 (Tony: "Daily Work in Echo needs a way to link one or more stories to other daily work stories.") -->
+        <button type="button" role="tab" data-tab="related" data-testid="story-tab-related">Linked stories</button>
         <!-- Story 7061 (Tony: "tie a reviews entity to a story in daily work and click into them ... move back and forth") -->
         <button type="button" role="tab" data-tab="reviews" data-testid="story-tab-reviews">Reviews</button>
         <!-- Story 6949 (Tony: "We need a files tab also, much like solutions has, with the same features.") -->
@@ -92,6 +94,15 @@
                     <!-- Story 7090: no page-level Edit links button; each link row has its own Edit and Delete -->
                 </div>
                 <div id="stLinks" class="st-pane-body"></div>
+            </section>
+            <!-- Leonardo Story 7099: other stories linked to this one. A link goes both ways: it shows on both stories. -->
+            <section class="dw-card st-pane" data-pane="related" data-testid="story-pane-related" hidden>
+                <div class="st-pane-head">
+                    <span class="st-pane-name">Linked stories</span><span class="dw-sub" id="stRelatedCount"></span>
+                    <span class="dw-spacer"></span>
+                    <button type="button" class="dw-btn primary" id="btnStLinkStories" data-testid="story-link-stories" title="Link this story to one or more other stories">+ Link stories</button>
+                </div>
+                <div id="stRelated" class="st-pane-body" data-testid="story-related"></div>
             </section>
             <section class="dw-card st-pane" data-pane="reviews" data-testid="story-pane-reviews" hidden>
                 <div class="st-pane-head">
@@ -200,6 +211,6 @@
 <script src="daily-work-files.js?v=4"></script>
 <script src="daily-work-copy.js?v=1"></script>
 <script src="/reviews/reviews-common.js?v=3"></script>
-<script src="story.js?v=20"></script>
+<script src="story.js?v=21"></script>
 </body>
 </html>

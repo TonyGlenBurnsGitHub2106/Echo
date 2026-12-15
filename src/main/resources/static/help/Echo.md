@@ -684,12 +684,21 @@ its own page** on the story form. The way back is over the title (Echo > Daily W
 story's status and **Edit**, **Follow up** and **Resolve**, then a tab for each kind of thing: **Details**
 (first, and where a story opens until you pick another), **Action Items** (the story's items, laid out as on the
 To Do tab), **Notes** (newest first, rolled up to their labels, **+ Add note**, **Open all**, and each note's own
-Edit and Delete), **Links** and **Files**. **Edit** opens the story form right over the page (since 12/04/2026, Story
+Edit and Delete), **Links**, **Linked stories** (other stories tied to this one, below), **Reviews** and **Files**. **Edit** opens the story form right over the page (since 12/04/2026, Story
 6949): the page stays where it was behind it, and Save or Cancel leaves you on the same tab. **Print** follows
 the tab: on **Details** it prints the whole story; on **Action Items**, **Notes**, **Links** or **Files** it prints only that
 tab's content, under the story's number and title (the action items with each item's status, person, priority,
 due day and detail; the notes newest first with their labels; the links with their addresses; the files by
 category, each with its size, dates and version).
+
+**Linked stories** (since 12/15/2026, Echo 1.67.0). When stories belong together (one waits on another, one
+follows up an older one, several are parts of the same piece of work), link them. On a story's own page, open the
+**Linked stories** tab and tap **+ Link stories**. Search by a word or a number like W-142 (until you search, the
+open stories show), tick one or more, and tap **Link**. Your ticks stay while you search for more. A link goes
+both ways: each story you link lists this one on its own Linked stories tab too. Each linked story shows its number,
+title, whether it is open or resolved and how many of its action items are done. Tap it to go to it. **Unlink**
+takes the link off both stories (it asks first) and leaves both stories as they are. Deleting a story takes its
+links with it. **Print** on that tab prints the list.
 
 **A story's files.** The **Files** tab (since 12/04/2026, Story 6949) works just like a solution's Files tab.
 The tab's label shows how many files the story has.

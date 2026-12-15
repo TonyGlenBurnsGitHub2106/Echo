@@ -60,6 +60,15 @@ public interface DailyWorkRepository {
     /** Story 7090: take one link off a story, known by its address; false when it was already gone. */
     boolean deleteLink(int entryId, String url, String user);
 
+    /** Leonardo Story 7099: the stories linked to this one, from either side of the link. */
+    List<DailyWorkModels.RelatedStory> listRelated(int entryId);
+
+    /** Leonardo Story 7099: link this story to the listed ones; answers how many links are new (409 when none). */
+    int addRelated(int entryId, List<Integer> storyIds, String user);
+
+    /** Leonardo Story 7099: unlink two stories; false when the link is gone or is not on this story. */
+    boolean deleteRelated(int entryId, int relationId);
+
     /** Story 6949: change one note's day and text; false when it is not in Echo. */
     boolean updateNote(int noteId, LocalDate noteDate, String text, String user, String label);
 
