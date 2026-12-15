@@ -797,6 +797,12 @@ window: change the day or the words and **Save**, or **Delete** it. The x delete
 asking (the question names the note). **Edit** opens the whole story; **Delete** is there too (it asks,
 and takes the story's notes and links with it).
 
+**Copy a whole note** (since 12/14/2026, Story 7097). Every note has a clipboard button beside its pencil, in the
+Stories and Days views and on the story's Notes tab. It puts the WHOLE note on the clipboard, even when a card shows
+it cut short, with its label first when it has one of its own. Paste it into Outlook, Teams or Word and the bold,
+lists and links come along; paste it somewhere plain and you get the note's own text. The button shows a green tick
+for a moment once it is copied.
+
 **Items** (since 12/04/2026, Story 6949). On the To Do tab and a story's Action Items tab, the items look and
 work like a solution's Items tab, on Daily Work's own records:
 

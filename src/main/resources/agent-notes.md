@@ -8,6 +8,10 @@
      When Echo starts on a new version it leaves each new version's section in the Rex Inbox nook (AgentNotes.java).
      tools\Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.66.0
+
+None. (A Copy button on Daily Work notes, in the page only; no API change.)
+
 ## 1.65.0
 
 A Daily Work story has an assignee: `assigneeId` (a contact id) on `POST` / `PUT /api/daily-work/entries`, and `assigneeId` / `assigneeName` on every story read. Leave it out to leave it as it is; `0` = no one. Your `echo-daily-work` skill says so in this release: re-run `install-agent-skills.cmd` to pick it up.

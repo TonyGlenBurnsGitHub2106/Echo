@@ -6,6 +6,10 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.66.0 (2026-12-14)
+
+- Daily Work: every note has a Copy button (a clipboard, beside its pencil). It copies the whole note, even one a card shows cut short, and it pastes into Outlook, Teams or Word with its bold, lists and links.
+
 ## 1.65.0 (2026-12-14)
 
 - Daily Work: a story has an Assignee. A new story starts as Tony Burns's. Pick anyone else, or type a new name and tap + Add assignee. The story's View and its page show it, and search finds stories by it.

@@ -195,6 +195,9 @@
             // Story 6959: read just this note in the Reader
             (n.entryId ? '<button type="button" class="dw-note-tool" data-note-read="' + n.id + '" data-note-entry="' + n.entryId +
                 '" data-note-title="' + esc(labelOf(n)) + '" title="Read this note in the Reader" aria-label="Read this note in the Reader" data-testid="dw-note-read">&#128214;</button>' : '') +
+            // Story 7097: copy the whole note (data-note-copy, handled below)
+            '<button type="button" class="dw-note-tool" data-note-copy="' + n.id + '"' + (n.entryId ? ' data-note-entry="' + n.entryId + '"' : '') +
+                ' title="Copy this whole note" aria-label="Copy this whole note" data-testid="dw-note-copy">&#128203;</button>' +
             '<button type="button" class="dw-note-tool" data-note-edit="' + n.id + '" title="Edit this note" aria-label="Edit this note" data-testid="dw-note-edit">&#9998;</button>' +
             '<button type="button" class="dw-note-tool" data-note-delete="' + n.id + '" title="Delete this note" aria-label="Delete this note" data-testid="dw-note-delete">&#10005;</button>' +
         '</span>';
@@ -217,6 +220,54 @@
         read(+b.getAttribute('data-note-entry'), +b.getAttribute('data-note-read'), b.getAttribute('data-note-title'));
     }, true);
 
-    window.DWNotes = { edit: edit, remove: remove, toolsHtml: toolsHtml, labelOf: labelOf, foldHtml: foldHtml, wireFolds: wireFolds,
+    /**
+     * Story 7097 (Tony: "on notes on stories, I need a copy icon that puts the entire note on the clipboard."): the
+     * whole note, read from Echo (a card may show it cut short), as formatted HTML (bold, lists, links) for Outlook,
+     * Teams or Word, and as its own marked text for plain places. A label of its own comes first, as in print.
+     */
+    function copyParts(n) {
+        var own = String(n.label || '').trim(), text = String(n.text || '');
+        return { html: printHtml(n), plain: (own ? own + '\n\n' : '') + text };
+    }
+    async function copyNote(btn) {
+        var noteId = +btn.getAttribute('data-note-copy');
+        var entryId = +(btn.getAttribute('data-note-entry') || 0);
+        if (!entryId) { var card = btn.closest('[data-id]'); entryId = card ? +card.getAttribute('data-id') : 0; }
+        if (!entryId) entryId = +(new URLSearchParams(location.search).get('id') || 0);
+        var r = entryId ? await window.LWAuth.apiGet('/api/daily-work/entries/' + entryId) : null;
+        var n = r && r.ok && r.data ? (r.data.noteItems || []).filter(function (x) { return x.id === noteId; })[0] : null;
+        if (!n) { await window.Picasso.error(r ? fail(r, 'That note is no longer in Echo.') : 'That note is no longer in Echo.'); return; }
+        var p = copyParts(n), ok = false;
+        try {
+            if (navigator.clipboard && window.ClipboardItem) {
+                await navigator.clipboard.write([new window.ClipboardItem({
+                    'text/html': new Blob([p.html], { type: 'text/html' }),
+                    'text/plain': new Blob([p.plain], { type: 'text/plain' })
+                })]);
+                ok = true;
+            }
+        } catch (e) { ok = false; }
+        if (!ok) {
+            try {
+                if (window.Picasso && window.Picasso.copyText) { await window.Picasso.copyText(p.plain); ok = true; }
+                else if (navigator.clipboard) { await navigator.clipboard.writeText(p.plain); ok = true; }
+            } catch (e2) { ok = false; }
+        }
+        if (!ok) { await window.Picasso.error('The browser would not put the note on the clipboard.'); return; }
+        // A no-action confirmation may fade (house rule): on the button itself, for a moment.
+        btn.classList.add('copied');
+        btn.innerHTML = '&#10003;';
+        window.setTimeout(function () { btn.classList.remove('copied'); btn.innerHTML = '&#128203;'; }, 1500);
+    }
+    // One listener for every page, in the capture phase, so a copy in a note's head never folds the note or the card.
+    document.addEventListener('click', function (e) {
+        var b = e.target.closest ? e.target.closest('[data-note-copy]') : null;
+        if (!b) return;
+        e.preventDefault();
+        e.stopPropagation();
+        copyNote(b);
+    }, true);
+
+    window.DWNotes = { edit: edit, remove: remove, toolsHtml: toolsHtml, copyParts: copyParts, labelOf: labelOf, foldHtml: foldHtml, wireFolds: wireFolds,
                        toggle: toggle, setAll: setAll, viewHtml: viewHtml, printHtml: printHtml, labelFieldHtml: labelFieldHtml };
 })();

@@ -150,6 +150,7 @@ details.dwn-view[open] + .dwn-view, .dwn-view + details.dwn-view[open] { border-
                 font-size: 12px; line-height: 1; cursor: pointer; }
 .dw-note-tool:hover { background: #F3F4F6; }
 .dw-note-tool[data-note-delete]:hover { background: #FEE2E2; border-color: #FCA5A5; color: #991B1B; }
+.dw-note-tool.copied { background: #DCFCE7; border-color: #86EFAC; color: #166534; }   /* Story 7097 */
 .dw-note-main .dw-note-text { width: 100%; box-sizing: border-box; }
 .st-note { padding: 3px 0; }
 /* Story 6949: the story's add arrow (new items at the top or the bottom), on its header bar */
