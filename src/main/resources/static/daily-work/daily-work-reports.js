@@ -316,6 +316,83 @@
     /** A checking-off note: the "Done: <item>" note Echo writes when an item is checked off. */
     function isDoneNote(n) { return !!n.itemId && /^Done: /.test(n.text || ''); }
 
+    // ---- Leonardo Story 7114: meetings in the reports ----------------------------------------------------------------
+    // Tony: "All reports that show work done, work to do, etc. will include meetings the same way that a note or an
+    // action item is considered work done. A meeting will be considered done on the day the meeting is due, unless I say
+    // it was cancelled." A held meeting (not cancelled, its day come) is work done on its day; a meeting still to come is
+    // work to do. A meeting has a team but no person and no kind of work, so a Who for or Kind filter leaves meetings out.
+
+    function meetingFilter(p) {
+        return function (m) { return !p || !p.fTeam || String(m.teamId) === String(p.fTeam); };
+    }
+    async function meetingsHeld(sp, p) {
+        if (!window.DWMeetings || !sp || (p && (p.fWho || p.fKind))) return [];
+        return (await window.DWMeetings.held(sp.from, sp.to)).filter(meetingFilter(p))
+            .sort(function (a, b) { return (a.meetingDate + (a.startTime || '99:99')) < (b.meetingDate + (b.startTime || '99:99')) ? -1 : 1; });
+    }
+    /** The meetings still to come in a span (from today on); with no span, the coming week. */
+    async function meetingsComing(sp, p) {
+        if (!window.DWMeetings || (p && (p.fWho || p.fKind))) return [];
+        var t = iso(today()), from = sp && sp.from > t ? sp.from : t, to = sp ? sp.to : iso(addDays(today(), 7));
+        if (to < from) return [];
+        return (await window.DWMeetings.upcoming(from, to)).filter(meetingFilter(p));
+    }
+    function meetingsBlock(list, title, showDay) {
+        if (!list.length) return '';
+        return '<div ' + S.story + ' data-dw-meetings="1"><div ' + S.head + '>' + esc(title) + ' (' + list.length + ')</div>' +
+            list.map(function (m) { return window.DWMeetings.printLine(m, { showDay: showDay }); }).join('') + '</div>';
+    }
+    function mtWord(n) { return n + (n === 1 ? ' meeting' : ' meetings'); }
+
+    /** Meetings between dates: every one, grouped, with its value; cancelled ones say why. */
+    async function meetingsReport(kind, p) {
+        var sp = spanOf({ span: 'range' }, p);
+        var list = (await get('/api/daily-work/meetings?' + q({ from: sp.from, to: sp.to, notes: p.optWhat !== false ? 'true' : '', top: 5000 }), 'the meetings'))
+            .filter(meetingFilter(p))
+            .sort(function (a, b) { return (a.meetingDate + (a.startTime || '99:99')) < (b.meetingDate + (b.startTime || '99:99')) ? -1 : 1; });
+        var by = p.groupBy === 'team' ? 'teamName' : (p.groupBy === 'none' ? null : 'typeName');
+        var groups = {};
+        list.forEach(function (m) { var k = by ? (m[by] || (by === 'teamName' ? 'No team' : 'No type')) : 'Meetings'; (groups[k] = groups[k] || []).push(m); });
+        var body = Object.keys(groups).sort().map(function (k) {
+            return (by ? '<h2 ' + S.h2 + '>' + esc(k) + ' (' + groups[k].length + ')</h2>' : '') +
+                groups[k].map(function (m) { return window.DWMeetings.printLine(m, { showDay: true, notes: p.optWhat !== false }); }).join('');
+        }).join('');
+        var held = list.filter(function (m) { return m.state === 'held'; }), off = list.filter(function (m) { return m.state === 'cancelled'; });
+        var rated = list.filter(function (m) { return m.rating; });
+        var summary = p.optSummary ? '<table style="border-collapse:collapse;font-size:10pt;margin:0 0 10px">' +
+            [['Meetings', String(list.length)], ['Held', String(held.length)], ['Cancelled', String(off.length)],
+             ['Still to come', String(list.length - held.length - off.length)],
+             ['Average value', rated.length ? (rated.reduce(function (s, m) { return s + m.rating; }, 0) / rated.length).toFixed(1) + ' of 5 (' + rated.length + ' rated)' : 'none rated']]
+                .map(function (r) { return '<tr><td style="padding:1px 12px 1px 0;color:#555">' + r[0] + '</td><td style="padding:1px 0"><b>' + esc(r[1]) + '</b></td></tr>'; }).join('') + '</table>' : '';
+        return page(kind.title, sp.label + filterLabel(p), summary + (body || '<p>No meetings.</p>'), null);
+    }
+
+    /** What meetings are worth: for each type, how many, how many held or cancelled, and the average stars. */
+    async function meetingValueReport(kind, p) {
+        var sp = spanOf({ span: 'range' }, p);
+        var list = (await get('/api/daily-work/meetings?' + q({ from: sp.from, to: sp.to, top: 5000 }), 'the meetings')).filter(meetingFilter(p));
+        var by = {};
+        list.forEach(function (m) { var k = m.typeName || 'No type'; (by[k] = by[k] || []).push(m); });
+        function row(k, l) {
+            var rated = l.filter(function (m) { return m.rating; });
+            var avg = rated.length ? rated.reduce(function (s, m) { return s + m.rating; }, 0) / rated.length : 0;
+            return { k: k, n: l.length, held: l.filter(function (m) { return m.state === 'held'; }).length,
+                     off: l.filter(function (m) { return m.state === 'cancelled'; }).length, rated: rated.length, avg: avg };
+        }
+        var rows = Object.keys(by).map(function (k) { return row(k, by[k]); }).sort(function (a, b) { return b.avg - a.avg || b.n - a.n; });
+        var all = row('All meetings', list);
+        var TD = 'style="padding:3px 8px;border-bottom:1px solid #ddd"', TH = 'style="text-align:left;padding:3px 8px;border-bottom:1px solid #999"';
+        function tr(r, bold) {
+            return '<tr' + (bold ? ' style="font-weight:700"' : '') + '><td ' + TD + '>' + esc(r.k) + '</td><td ' + TD + '>' + r.n + '</td><td ' + TD + '>' + r.held +
+                '</td><td ' + TD + '>' + r.off + '</td><td ' + TD + '>' + (r.avg ? window.DWMeetings.starsText(Math.round(r.avg)) + ' ' + r.avg.toFixed(1) : '') +
+                '</td><td ' + TD + '>' + r.rated + '</td></tr>';
+        }
+        var body = list.length ? '<table style="border-collapse:collapse;font-size:10pt;width:100%"><thead><tr>' +
+            ['Type', 'Meetings', 'Held', 'Cancelled', 'Average value', 'Rated'].map(function (h) { return '<th ' + TH + '>' + h + '</th>'; }).join('') +
+            '</tr></thead><tbody>' + rows.map(function (r) { return tr(r); }).join('') + tr(all, true) + '</tbody></table>' : '<p>No meetings.</p>';
+        return page(kind.title, sp.label + filterLabel(p) + ' | highest value first', body, null);
+    }
+
     /**
      * What I did in a span: day by day, each story with that day's notes (and whether it started then).
      * Story 6949 (Tony: "should also show all of the items and sub items I checked off (perhaps in its own section
@@ -360,6 +437,8 @@
             for (var guard = 0; i && guard < 20; guard++) { names.unshift(i.title); i = i.parentId ? itemById[i.parentId] : null; }
             return names.join(' > ');
         }
+        var meetings = group(await meetingsHeld(sp, p), 'meetingDate');   // Leonardo Story 7114: a held meeting is work that day
+        Object.keys(meetings).forEach(function (k) { days[k] = days[k] || {}; });
         var keys = Object.keys(days).sort();
         var body = keys.map(function (k) {
             var all = Object.keys(days[k]).map(function (id) { return { e: byId[id], x: days[k][id] }; });
@@ -367,7 +446,10 @@
             var ents = all.filter(function (it) { return it.x.started || it.x.notes.length || !it.x.done.length; });
             var ticked = all.filter(function (it) { return it.x.done.length; });
             var nTicks = ticked.reduce(function (s, it) { return s + it.x.done.length; }, 0);
-            return '<h2 ' + S.h2 + '>' + esc(dayName(parse(k))) + ' (' + all.length + (all.length === 1 ? ' story' : ' stories') + ')</h2>' +
+            var dm = meetings[k] || [];   // Leonardo Story 7114
+            return '<h2 ' + S.h2 + '>' + esc(dayName(parse(k))) + ' (' + [all.length ? all.length + (all.length === 1 ? ' story' : ' stories') : '',
+                    dm.length ? mtWord(dm.length) : ''].filter(Boolean).join(', ') + ')</h2>' +
+                meetingsBlock(dm, 'Meetings', false) +
                 ents.map(function (it) {
                     return storyBlock(it.e, { what: it.x.started && p.optWhat !== false, meta: p.optMeta !== false, labelsOnly: labelsOnly, fields: F,
                         notes: it.x.notes.sort(function (a, b) { return a.id - b.id; }), noteDay: false,
@@ -385,7 +467,8 @@
         if (p.optSummary) {   // Story 6961
             var nNotes = 0, nTicks = 0;
             keys.forEach(function (k) { Object.keys(days[k]).forEach(function (id) { nNotes += days[k][id].notes.length; nTicks += days[k][id].done.length; }); });
-            summary = summaryHtml(list, [['Days worked', String(keys.length)], ['Notes', String(nNotes)], ['Items checked off', String(nTicks)]]);
+            var nMeet = 0; Object.keys(meetings).forEach(function (k) { nMeet += meetings[k].length; });   // Leonardo Story 7114
+            summary = summaryHtml(list, [['Days worked', String(keys.length)], ['Notes', String(nNotes)], ['Items checked off', String(nTicks)], ['Meetings held', String(nMeet)]]);
         }
         return page(kind.title, sp.label + filterLabel(p), summary + body, list.length);
     }
@@ -407,7 +490,9 @@
             return '<div style="font-size:10.5pt;margin:0 0 4px 0">' + (e.resolvedDate && F.status ? '<span style="color:#1E7B34">&#10003;</span> ' : '') +
                 headOf(e, F) + (meta ? ' <span style="color:#555;font-size:9.5pt">| ' + meta + '</span>' : '') + '</div>';
         });
-        return page(kind.title, sp.label + filterLabel(p), (p.optSummary ? summaryHtml(list) : '') + body, list.length);
+        var held = await meetingsHeld(sp, p);   // Leonardo Story 7114
+        return page(kind.title, sp.label + filterLabel(p), (p.optSummary ? summaryHtml(list, [['Meetings held', String(held.length)]]) : '') + body +
+            meetingsBlock(held, 'Meetings', kind.span !== 'day'), list.length);
     }
 
     /**
@@ -456,6 +541,9 @@
             .concat(done.sort(function (a, b) { return a.id - b.id; }).map(function (n) {
                 return '<p ' + line + ' data-dw-standup-item="' + n.itemId + '">' + esc(pathOf(n)) + '</p>';
             }));
+        (await meetingsHeld(sp, p)).forEach(function (m) {   // Leonardo Story 7114: a meeting held is a line too
+            lines.push('<p ' + line + ' data-dw-standup-meeting="' + m.id + '">Meeting: ' + esc(m.title) + '</p>');
+        });
         var body = lines.length ? '<div data-dw-lines="1">' + lines.join('') + '</div>' : '<p>Nothing worked on ' + esc(sp.label) + '.</p>';
         return page(kind.title, sp.label + filterLabel(p), body, null);
     }
@@ -480,8 +568,9 @@
         var body = grouped(list, p.groupBy, function (e) {
             return storyBlock(e, { items: items[e.id] || [], onlyOpen: true, notes: notes[e.id] || [], notesLabel: 'Notes from ' + sp.label, fields: F });
         });
+        var coming = await meetingsComing(sp, p);   // Leonardo Story 7114: a meeting still to come is work to do
         return page(kind.title, sp.label + ' | open stories worked on then, with what is left' + filterLabel(p),
-            (p.optSummary ? summaryHtml(list) : '') + body, list.length);
+            (p.optSummary ? summaryHtml(list) : '') + meetingsBlock(coming, 'Meetings still to come', true) + body, list.length);
     }
 
     async function whoReport(kind, p) {
@@ -579,8 +668,9 @@
             return '<div style="display:flex;gap:8px"><div style="font-weight:700;min-width:22px">' + (i + 1) + '.</div><div style="flex:1">' +
                 storyBlock(e, { items: items[e.id] || [], onlyOpen: true, what: false, fields: F }) + '</div></div>';
         }).join('');
+        var coming = await meetingsComing(null, p);   // Leonardo Story 7114: the coming week's meetings
         return page(kind.title, 'Open stories in To Do order, with what is left on each' + filterLabel(p),
-            (p.optSummary ? summaryHtml(list) : '') + body, list.length);
+            (p.optSummary ? summaryHtml(list) : '') + meetingsBlock(coming, 'Meetings coming up', true) + body, list.length);
     }
 
     /**
@@ -610,6 +700,14 @@
                     });
             })(0, 1);
         });
+        var coming = await meetingsComing(null, p);   // Leonardo Story 7114
+        if (coming.length) {
+            lines.push('<p style="margin:12px 0 3px 0;font-size:11pt;font-weight:700">Meetings coming up</p>');
+            coming.forEach(function (m) {
+                var d = parse(m.meetingDate);
+                lines.push('<p style="margin:0 0 3px 22px;font-size:10.5pt" data-dw-todo-meeting="' + m.id + '">' + esc(us(d) + ' ' + m.title) + '</p>');
+            });
+        }
         var body = lines.length ? '<div data-dw-lines="1">' + lines.join('') + '</div>' : '<p>Nothing open on the To Do list.</p>';
         return page(kind.title, 'Open stories in To Do order, with the action items still open' + filterLabel(p), body, null);
     }
@@ -693,6 +791,9 @@
         { key: 'person',     title: 'By person',                   who: 'person', run: whoReport,     summary: true, help: 'Every story for one person: open ones, or all of them (optionally within dates).' },
         { key: 'team',       title: 'By team',                     who: 'team',   run: whoReport,     summary: true, help: 'Every story for one team.' },
         { key: 'story',      title: 'One story',                   story: true,   run: storyReport,   noFields: true, help: 'Everything on one story: details, action items and every note.' },   // Story 6981
+        // Leonardo Story 7114: meetings
+        { key: 'meetings',   title: 'Meetings between dates',      span: 'range', run: meetingsReport, noFields: true, filters: true, group: true, summary: true, help: 'Every meeting between the dates, grouped by type or team, with its value and notes. Cancelled ones say why.' },
+        { key: 'meeting-value', title: 'What meetings are worth',  span: 'range', run: meetingValueReport, noFields: true, filters: true, help: 'For each type of meeting between the dates: how many, how many held or cancelled, and the average stars, highest value first.' },
         { key: 'due',        title: 'Items with a due day',                       run: dueReport,     filters: true, help: 'Open action items with a due day, soonest (and late) first.' },   // Story 6981
         { key: 'resolved',   title: 'Resolved between dates',      span: 'range', run: resolvedReport, filters: true, group: true, summary: true, help: 'What got finished: the stories resolved between the dates.' },
         { key: 'followups',  title: 'Follow-ups',                                 run: followReport,  filters: true, group: true, summary: true, help: 'Open stories flagged for a follow-up.' },

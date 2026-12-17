@@ -21,6 +21,7 @@
     <link rel="stylesheet" href="/picasso-crumbs.css?v=2">
     <link rel="stylesheet" href="daily-work-items.css?v=14">
     <link rel="stylesheet" href="daily-work.css?v=23">
+    <link rel="stylesheet" href="daily-work-meetings.css?v=1">
     <!-- Story 6946: Page Themes, worn from the icon band's palette (after this page's stylesheets). -->
     <script src="/theme-concepts/theme-concepts-data.js?v=1"></script>
     <script src="/theme-concepts/theme-concepts-more.js?v=1"></script>
@@ -48,6 +49,8 @@
     <div class="dw-tabs" role="tablist" aria-label="Daily Work" data-testid="dw-tabs">
         <button type="button" role="tab" data-view="todo" data-testid="dw-view-todo" title="Your open stories in the order you will do them, with what is left on each">To Do</button>
         <button type="button" role="tab" data-view="stories" data-testid="dw-view-stories" title="One card per story, with all its notes">Stories</button>
+        <!-- Leonardo Story 7114: meetings, counted as work done on their day unless cancelled -->
+        <button type="button" role="tab" data-view="meetings" data-testid="dw-view-meetings" title="Meetings: held ones count as work done that day, unless cancelled">Meetings</button>
         <button type="button" role="tab" data-view="days" data-testid="dw-view-days" title="What I did each day: the notes written and items checked off that day (a story only started is not work)">Days</button>
         <button type="button" role="tab" data-view="reports" data-testid="dw-view-reports" title="Print or display a day, a week, what is not done, a person, a story ...">Reports</button>
         <!-- Story 6961: reports kept under a name, with their choices -->
@@ -231,8 +234,16 @@
                     <span class="dw-sub" id="dwTodoCount" data-testid="dw-todo-count"></span>
                 </h2>
                 <div class="dw-fold-body">
+                    <!-- Leonardo Story 7114: the meetings of the coming week, above the stories -->
+                    <div id="dwTodoMeetings" data-testid="dw-todo-meetings"></div>
                     <div id="dwTodo" data-testid="dw-todo"><div class="dw-empty">Loading&hellip;</div></div>
                 </div>
+            </section>
+
+            <!-- Leonardo Story 7114: the Meetings tab. -->
+            <section class="dw-card" id="dwMeetingsCard" data-testid="dw-meetings-card" hidden>
+                <h2><span>Meetings</span><span class="dw-sub" id="dwMeetingsCount" data-testid="dwm-count"></span></h2>
+                <div class="dw-fold-body" id="dwMeetings"></div>
             </section>
 
             <!-- Story 6947: the Reports tab. -->
@@ -288,12 +299,13 @@
 <script src="daily-work-format.js?v=3"></script>
 <script src="daily-work-checklist.js?v=7"></script>
 <script src="daily-work-notes.js?v=7"></script>
-<script src="daily-work-reports.js?v=21"></script>
+<script src="daily-work-meetings.js?v=1"></script>
+<script src="daily-work-reports.js?v=22"></script>
 <script src="/marked.min.js?v=1"></script>
 <script src="/solutions/solutions-common.js?v=13"></script>
 <script src="daily-work-items.js?v=15"></script>
 <script src="daily-work-copy.js?v=1"></script>
 <script src="daily-work-status.js?v=1"></script>
-<script src="daily-work.js?v=31"></script>
+<script src="daily-work.js?v=32"></script>
 </body>
 </html>

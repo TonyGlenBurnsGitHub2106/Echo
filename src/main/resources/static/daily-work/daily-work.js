@@ -38,6 +38,7 @@
     var mLinks = [];             // the form's links: {url, name}
     var mEntries = [];           // the list
     var mNotesByEntry = {};      // entryId -> [note] for the stories on the list
+    var mDayMeetings = [];       // Leonardo Story 7114: the meetings held in the Days view's span (work done on their day)
     var mSearchTimer = null;
     var mLoadSeq = 0;
     var mEditing = false;
@@ -778,6 +779,7 @@
         $('dwTodoCard').hidden = v !== 'todo';
         $('dwReportsCard').hidden = v !== 'reports';
         $('dwSavedCard').hidden = v !== 'saved';   // Story 6961
+        $('dwMeetingsCard').hidden = v !== 'meetings';   // Leonardo Story 7114
         $('btnTools').hidden = !list;
         if (!list) $('dwHeadTools').hidden = true;
         else $('dwHeadTools').hidden = false;
@@ -869,10 +871,15 @@
         // Story 6947: the To Do and Reports tabs draw themselves.
         if (view() === 'todo') {   // Story 6949: the To Do tab is built like Solutions' Items tab (daily-work-items.js)
             $('statusBar').textContent = 'Echo | Daily Work | To Do';
+            if (window.DWMeetings) window.DWMeetings.todoBand($('dwTodoMeetings'));   // Leonardo Story 7114
             return window.DWItems.mount($('dwTodo'), { mode: 'todo', logWork: function () { logWork(); }, scroller: $('dwBody'),
                 resolve: function (id) { resolveEntry(id); }, edit: function (id) { startEdit(id); } });
         }
         if (view() === 'reports') { $('statusBar').textContent = 'Echo | Daily Work | Reports'; return window.DWReports.mount($('dwReports')); }
+        if (view() === 'meetings') {   // Leonardo Story 7114
+            $('statusBar').textContent = 'Echo | Daily Work | Meetings';
+            return window.DWMeetings.mount($('dwMeetings'), { teams: (mLookups && mLookups.teams) || [] });
+        }
         if (view() === 'saved') {   // Story 6961: Change Settings on a saved report opens the Reports tab with its choices
             $('statusBar').textContent = 'Echo | Daily Work | Saved Reports';
             return window.DWReports.mountSaved($('dwSaved'), { goReports: function () {
@@ -918,6 +925,15 @@
             if (ri && ri.ok && Array.isArray(ri.data)) items = ri.data;
         }
         window.DWChecklist.setItems(items);
+        // Leonardo Story 7114 (Tony: "All reports that show work done ... will include meetings"): in the Days view the
+        // meetings held in the span (not cancelled, their day come) are work done on their day, as a note is.
+        mDayMeetings = [];
+        if (f.view === 'days' && window.DWMeetings && !f.followUp) {
+            try {
+                mDayMeetings = await window.DWMeetings.held(f.span.from ? isoDay(f.span.from) : null, f.span.to ? isoDay(f.span.to) : null, f.q || null);
+            } catch (x) { mDayMeetings = []; }
+            if (seq !== mLoadSeq) return;
+        }
         mEntries = entries;
         mNotesByEntry = {};
         notes.forEach(function (n) { (mNotesByEntry[n.entryId] = mNotesByEntry[n.entryId] || []).push(n); });
@@ -955,8 +971,14 @@
             // so it is not work either. Only that day's notes and check-offs put a story on a day.
             if (byKey[startKey] && byKey[startKey].byId[e.id]) byKey[startKey].byId[e.id].started = true;
         });
+        mDayMeetings.forEach(function (m) {   // Leonardo Story 7114
+            if (!inSpan(m.meetingDate)) return;
+            var g = group(m.meetingDate);
+            (g.meetings = g.meetings || []).push(m);
+        });
         groups.sort(function (a, b) { return a.key < b.key ? 1 : -1; });
         groups.forEach(function (g) {
+            (g.meetings || []).sort(function (a, b) { return (a.startTime || '99:99') < (b.startTime || '99:99') ? -1 : 1; });
             g.items.sort(function (a, b) {
                 if (a.started !== b.started) return a.started ? -1 : 1;
                 return parseLocal(b.entry.workDate) - parseLocal(a.entry.workDate);
@@ -1117,12 +1139,21 @@
         return cardHtml(e, key, side, body, opened.indexOf(key) >= 0, badge);
     }
 
+    /** Leonardo Story 7114: a day's meetings, held (work done that day), above its stories. */
+    function dayMeetingsHtml(g) {
+        var list = g.meetings || [];
+        if (!list.length || !window.DWMeetings) return '';
+        return '<div class="dw-day-meetings" data-testid="dw-day-meetings"><div class="dw-day-meetings-head">Meetings</div>' +
+            list.map(function (m) { return window.DWMeetings.lineHtml(m, { testid: 'dw-day-meeting' }); }).join('') + '</div>';
+    }
+
     function render(flashId) {
         var f = filterNow();
         var opened = listOf(KEY_OPEN);
         var n = mEntries.length;
+        var dayMeetings = f.view === 'days' ? mDayMeetings.length : 0;   // Leonardo Story 7114
         $('dwCount').textContent = n ? '(' + n + (n === 1 ? ' story' : ' stories') + ')' : '';
-        if (!n) {
+        if (!n && !dayMeetings) {
             $('dwList').innerHTML = '<div class="dw-empty" data-testid="dw-empty">' +
                 (f.q || f.followUp ? 'Nothing matches.' : (f.queue ? 'No open stories. + Log work or + New Story starts one.'
                     : 'Nothing logged for ' + esc(f.span.label) + '.')) + '</div>';
@@ -1150,14 +1181,16 @@
                 var isFolded = folded.indexOf(g.key) >= 0;
                 var started = g.items.filter(function (it) { return it.started; }).length;
                 var noted = g.items.reduce(function (s, it) { return s + it.notes.length; }, 0);
-                var bits = [g.items.length + (g.items.length === 1 ? ' story' : ' stories')];
+                var bits = g.items.length ? [g.items.length + (g.items.length === 1 ? ' story' : ' stories')] : [];
                 if (started) bits.push(started + ' started');
                 if (noted) bits.push(noted + (noted === 1 ? ' note' : ' notes'));
+                var gm = g.meetings || [];   // Leonardo Story 7114
+                if (gm.length) bits.push(gm.length + (gm.length === 1 ? ' meeting' : ' meetings'));
                 return '<div class="dw-day' + (isFolded ? ' is-folded' : '') + '" data-day="' + g.key + '" data-testid="dw-day">' +
                     '<div class="dw-fold-head" data-testid="dw-day-head">' + esc(dayLabel(g.date)) +
                         ' <span class="dw-sub">' + esc(bits.join(', ')) + '</span>' +
                         '<span class="dw-chev" aria-hidden="true">&#9662;</span></div>' +
-                    '<div class="dw-fold-body">' + g.items.map(function (it) { return dayItemHtml(g, it, opened); }).join('') + '</div>' +
+                    '<div class="dw-fold-body">' + dayMeetingsHtml(g) + g.items.map(function (it) { return dayItemHtml(g, it, opened); }).join('') + '</div>' +
                 '</div>';
             }).join('') : '<div class="dw-empty" data-testid="dw-empty">Nothing logged for ' + esc(f.span.label) + '.</div>';
         } else {
@@ -1543,10 +1576,15 @@
         if (f.followUp) what.push('follow-ups only');
         var html = '<h1>Daily Work</h1><p>' + esc(what.join(' | ')) + ' | ' + mEntries.length +
             (mEntries.length === 1 ? ' story' : ' stories') + ' | printed ' + esc(usDate(new Date()) + ' ' + clock(new Date())) + '</p>';
-        if (!mEntries.length) return html + '<p>Nothing to show.</p>';
+        if (!mEntries.length && !(f.view === 'days' && mDayMeetings.length)) return html + '<p>Nothing to show.</p>';
         if (f.view === 'days') {
             groupByDay().forEach(function (g) {
-                html += '<h2>' + esc(dayLabel(g.date)) + ' (' + g.items.length + (g.items.length === 1 ? ' story' : ' stories') + ')</h2>' +
+                var gm = g.meetings || [];   // Leonardo Story 7114: the day's meetings, then its stories
+                html += '<h2>' + esc(dayLabel(g.date)) + ' (' + [g.items.length ? g.items.length + (g.items.length === 1 ? ' story' : ' stories') : '',
+                        gm.length ? gm.length + (gm.length === 1 ? ' meeting' : ' meetings') : ''].filter(Boolean).join(', ') + ')</h2>' +
+                    (gm.length ? '<p style="margin:2px 0"><b>Meetings</b></p>' + gm.map(function (m) { return window.DWMeetings.printLine(m); }).join('') : '');
+                if (!g.items.length) return;
+                html +=
                     tableHead(['Story', 'What I did that day', 'Who / team / kind', 'Jira / links']) +
                     g.items.map(function (it) {
                         var e = it.entry, d = parseLocal(e.workDate);
@@ -1574,6 +1612,11 @@
     }
 
     function printReport() {
+        if (view() === 'meetings') {   // Leonardo Story 7114: exactly what the Meetings tab shows
+            $('dwReport').innerHTML = window.DWMeetings.reportHtml();
+            window.Picasso.printThisPage({ selector: '#dwReport', title: 'Daily Work - Meetings' });
+            return;
+        }
         if (view() === 'saved') {   // Story 6961: the Saved Reports tab on paper
             $('dwReport').innerHTML = window.DWReports.savedListHtml();
             window.Picasso.printThisPage({ selector: '#dwReport', title: 'Daily Work - Saved Reports' });
@@ -1701,7 +1744,7 @@
         var savedAnchor = vsGet(KEY_ANCHOR);
         $('fldAnchor').value = savedAnchor && parseLocal(savedAnchor) ? savedAnchor : isoDay(new Date());
         var savedView = vsGet(KEY_VIEW);
-        setView(savedView === 'days' || savedView === 'todo' || savedView === 'reports' || savedView === 'saved' ? savedView : 'stories');
+        setView(savedView === 'days' || savedView === 'todo' || savedView === 'reports' || savedView === 'saved' || savedView === 'meetings' ? savedView : 'stories');   // 7114: meetings
         $('btnClearFilters').addEventListener('click', clearFilters);
         var savedStatus = vsGet(KEY_STATUS);
         setStatus(savedStatus === 'resolved' || savedStatus === 'all' || savedStatus === 'deleted' ? savedStatus : 'open');   // 7101: deleted
@@ -1711,6 +1754,8 @@
             b.addEventListener('click', function () { setStatus(b.getAttribute('data-status')); rememberFilters(); loadList(); });
         });
         $('btnLogWork').addEventListener('click', function (e) { e.stopPropagation(); logWork(); });
+        // Leonardo Story 7114: a meeting saved from a View sheet on the Days or To Do tab redraws that tab.
+        document.addEventListener('dw-meetings-changed', function () { if (view() === 'days' || view() === 'todo') loadList(); });
         window.DWChecklist.wire($('dwList'));
         $('chkFollowUp').checked = vsGet(KEY_FOLLOW) === '1';
         refreshSelect($('fldRange'));

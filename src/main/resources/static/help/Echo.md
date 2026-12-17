@@ -715,6 +715,30 @@ links and linked stories. To find it, open the Stories view and tap **Deleted** 
 (it lists every deleted story, whatever its dates). Tap **Restore** on it and it comes back whole. Deleting a
 single note, action item or file is still for good, so those ask first.
 
+**Meetings** (since 12/17/2026, Echo 1.69.0). Daily Work's **Meetings** tab keeps your meetings. Tap **+ Add meeting**
+and give it a title and its day, and if you like a start time, a **type** (pick one, or type a new one and **+ Add**),
+a team, the story it is about and notes. A meeting's **value** is 1 to 5 stars: tap a star on its row to rate it, and
+tap the same star again to clear it. Echo does not keep who was there.
+
+- **A meeting is work done on its day**, the way a note or a checked-off item is. Its row gets a green tick once its
+  day has come. If it was **cancelled**, tick **It was cancelled** and say why (Echo asks for the reason). A cancelled
+  meeting counts as nothing.
+- **Where meetings show.** Held meetings are on the **Days** tab (a Meetings box on their day) and in the reports **A day /
+  A week / Any dates: what I did**, **stories worked on** and the **stand-up** ("Meeting: ..."). Meetings still to come are
+  on **To Do** (**Meetings coming up**, the next 7 days) and in **what is not done**, **My To Do list** and the **To Do
+  Summary**. Two reports of their own: **Meetings between dates** and **What meetings are worth** (the average stars for
+  each type). A Who for or Kind of work filter on a report leaves meetings out (a meeting has neither).
+- **Finding them.** Search by words or a number like M-12. **When** picks coming up, past, this week, the last 30 days,
+  between dates or all. Filter by type or team, group by day, week, month, type, team or rating, and tick **Cancelled**
+  or **Deleted** to see those. Each group folds; the Fold All icon opens the groups, then everything, then folds it all.
+- **Each group has its own + Add**, already set to that group's day, type or team.
+- **Next week** on a meeting opens the same meeting a week later, ready to look over and save.
+- **View**, **Edit**, **Delete** (in Edit, asks first) and **Restore** (tick Deleted) work as they do for stories.
+- **Bring in from stories.** If you logged meetings as stories, tap **Bring in from stories**. Echo lists the stories
+  whose kind of work or title says meeting (or find any story). Tick them, choose one meeting for each day the story
+  has notes, or one for the whole story, and tap **Bring in**. Echo asks twice. Each meeting gets the story's title, team,
+  notes and links; its type is named like the story's kind of work unless you pick one. The story then leaves Daily
+  Work: **Stories, Deleted** has **Restore**.
 **A story's files.** The **Files** tab (since 12/04/2026, Story 6949) works just like a solution's Files tab.
 The tab's label shows how many files the story has.
 

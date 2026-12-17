@@ -89,6 +89,26 @@ Tony, send his contact's id.
 **Never PUT a whole story to add a note.** A PUT of `entries/{id}` with `noteItems` REPLACES the story's
 notes with that set. Use `POST .../notes` to add one.
 
+## Meetings (Echo 1.69.0)
+
+Daily Work has meetings (M-12) on their own tab. Tony (2026-12-17): a meeting "will be considered done on the day the
+meeting is due, unless I say it was cancelled, which will have to be provided." So a **held** meeting (not cancelled,
+its day today or before) is work done that day, like a note; a cancelled one needs its reason and counts as nothing.
+Nobody's attendance is kept, on purpose. Value is 1 to 5 stars, or none.
+
+| Do | Call | Body |
+|---|---|---|
+| Find meetings | `GET $E/api/daily-work/meetings?q=&from=&to=&when=&typeId=&teamId=&entryId=&cancelled=&deleted=&notes=&top=` | when: all (default), upcoming (today on), past, held. `cancelled=false` leaves cancelled out, `deleted=true` lists only deleted ones, `notes=true` sends whole notes (else 300 characters and `notesCut`). "M-12" alone finds meeting 12 |
+| One meeting | `GET $E/api/daily-work/meetings/{id}` | none; whole notes. `state` is cancelled, held or upcoming |
+| Add a meeting | `POST $E/api/daily-work/meetings` | `{"title":"Sprint planning","meetingDate":"2026-12-17","startTime":"09:30","typeId":2,"teamId":3,"rating":4,"cancelled":false,"cancelledReason":null,"notes":"Markdown","entryId":null}`; answers the meeting |
+| Change one | `PUT $E/api/daily-work/meetings/{id}` | the same body, whole (a field left out is cleared) |
+| Rate one | `PUT $E/api/daily-work/meetings/{id}/rating` | `{"rating":4}`, or `{"rating":null}` for none |
+| Delete / restore | `DELETE $E/api/daily-work/meetings/{id}` / `POST $E/api/daily-work/meetings/{id}/restore` | none; delete is soft |
+| Kinds of meeting | `GET $E/api/daily-work/meetings/types`, `POST $E/api/daily-work/meetings/types` | `{"name":"Stand-up"}` (find or make) |
+| Stories that look like meetings | `GET $E/api/daily-work/meetings/story-candidates?q=` | none |
+| Make stories into meetings (only when Tony asks) | `POST $E/api/daily-work/meetings/from-stories` | `{"entryIds":[12],"perDay":true,"typeId":null}`; each story becomes one meeting per note day (or one in all) and is then soft-deleted. Answers `{meetingIds, storiesMoved, refused}` |
+
+The same title on the same day at the same time is refused (409). A cancelled meeting with no reason is a 400.
 ## Answers
 
 400 = bad input (the message says what), 404 = no such story, 409 = refused and nothing saved (the same

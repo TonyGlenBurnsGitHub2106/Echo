@@ -6,6 +6,15 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.69.0 (2026-12-17)
+
+- Daily Work has a **Meetings** tab. Each meeting has its day and start time, a **type** (pick one or **+ Add** a new one), a team, notes and a **value of 1 to 5 stars**. Tap a star on the row to rate it, and tap the same star again to clear it. Nobody's attendance is kept.
+- A meeting counts as **work done on its day**, the way a note or a checked-off item does. If it was **cancelled**, tick Cancelled and say why (Echo asks for the reason). A cancelled meeting counts as nothing.
+- Held meetings show on the **Days** tab and in **A day / A week / Any dates: what I did**, **stories worked on** and the **stand-up** ("Meeting: ..."). Meetings still to come show on **To Do** ("Meetings coming up") and in **what is not done**, **My To Do list** and the **To Do Summary**.
+- Two new reports: **Meetings between dates** (grouped by type or team, with notes and a summary) and **What meetings are worth** (the average stars for each type of meeting).
+- The Meetings tab has search (words, or M-12), When (coming up, past, this week, the last 30 days, between dates, all), type and team filters, grouping by day, week, month, type, team or rating, folds with the Fold All icon, and Print. Each group has its own **+ Add**, already set to that group's day or type. **Next week** on a meeting opens the same meeting a week later, ready to save.
+- **Bring in from stories** makes meetings you logged as stories into meetings: one for each day the story has notes (or one for the whole story), with its notes and links. The story then leaves Daily Work (Stories, Deleted, has Restore).
+
 ## 1.68.0 (2026-12-15)
 
 - Daily Work: every story has a status, **Open**, **In Progress**, **Done** or **Closed**, on one button beside its number (Stories cards, To Do and the story's page). Tap it to step to the next one. It saves 2 seconds after your last tap. Closed is the same as resolved, and stories you resolved before read Closed.

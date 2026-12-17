@@ -8,6 +8,9 @@
      When Echo starts on a new version it leaves each new version's section in the Rex Inbox nook (AgentNotes.java).
      tools\Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.69.0
+
+Daily Work has meetings (M-12), under `/api/daily-work/meetings`, which your key already reaches. A meeting held (not cancelled, its day today or before) counts as work done on its day; a cancelled one needs a reason. Calls: `GET .../meetings?q=&from=&to=&when=all|upcoming|past|held&typeId=&teamId=&cancelled=&deleted=&notes=`, `GET .../meetings/{id}`, `POST .../meetings` and `PUT .../meetings/{id}` (`{title, meetingDate, startTime, typeId, teamId, rating, cancelled, cancelledReason, notes, entryId}`), `PUT .../meetings/{id}/rating {rating}`, `DELETE .../meetings/{id}` (soft) and `POST .../meetings/{id}/restore`, `GET/POST .../meetings/types`. `POST .../meetings/from-stories` makes stories into meetings and deletes the stories: only when Tony asks. Re-run `install-agent-skills.cmd` for the updated **echo-daily-work** skill.
 ## 1.68.0
 
 Daily Work stories have a `status` (open, inprogress, done, closed) and deleting one is now soft. New calls under `/api/daily-work/`, which your key already reaches: `PUT .../entries/{id}/status {status}` and `POST .../entries/{id}/restore`; `GET .../entries?status=deleted` lists deleted stories. Closing a story is resolving it: only when Tony says. Re-run `install-agent-skills.cmd` for the updated **echo-daily-work** skill.

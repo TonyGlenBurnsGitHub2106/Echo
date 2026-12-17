@@ -1,0 +1,63 @@
+/* Leonardo Story 7114 (Echo, Story 5653): Daily Work's Meetings tab. The groups are bands like the To Do tab's
+   (daily-work-items.css, dwi-*); a meeting is a row of its own (dwm-*). A held meeting shows by color and a tick,
+   a cancelled one by a quiet gray and its reason -- never a strike-through. */
+
+.dwm-search { flex: 1 1 200px; min-width: 160px; max-width: 360px; padding: 6px 10px; font: inherit; font-size: 13px;
+              border: 1px solid #D1D5DB; border-radius: 4px; }
+.dwm-date { padding: 5px 8px; font: inherit; font-size: 13px; border: 1px solid #D1D5DB; border-radius: 4px; }
+
+.dwm-row { border-top: 1px solid #EEF0F3; }
+.dwm-row-head { display: flex; align-items: flex-start; gap: 8px; padding: 7px 8px; flex-wrap: wrap; }
+.dwm-row.held { box-shadow: inset 3px 0 0 #4ADE80; }
+.dwm-row.upcoming { box-shadow: inset 3px 0 0 #60A5FA; }
+.dwm-row.cancelled { background: #F9FAFB; box-shadow: inset 3px 0 0 #9CA3AF; }
+.dwm-row.cancelled .dwm-title { color: #6B7280; font-weight: 500; }
+.dwm-row.deleted { opacity: .75; }
+.dwm-fold { background: transparent; border: none; padding: 3px 2px 0; cursor: pointer; color: #6B7280; flex: 0 0 auto; }
+.dwm-fold-none { width: 14px; flex: 0 0 auto; }
+.dwm-row.folded .dwi-fold-chev { transform: rotate(-90deg); }
+.dwm-row.folded .dwm-notes { display: none; }
+.dwm-day { flex: 0 0 84px; font-size: 12.5px; font-weight: 700; color: #374151; line-height: 1.3; }
+.dwm-time { font-weight: 500; color: #6B7280; }
+.dwm-main { flex: 1 1 240px; min-width: 0; }
+.dwm-title { font-size: 14px; font-weight: 600; color: #111827; overflow-wrap: anywhere; }
+.dwm-done { color: #16A34A; font-weight: 700; }
+.dwm-notes { padding: 0 12px 10px 114px; font-size: 13px; color: #1F2937; overflow-wrap: anywhere; }
+
+/* the value: five stars, one tap sets, the same star again clears */
+.dwm-stars { display: inline-flex; gap: 1px; flex: 0 0 auto; }
+.dwm-star { background: transparent; border: none; padding: 0 1px; font-size: 19px; line-height: 1; color: #D1D5DB; cursor: pointer; }
+.dwm-star.on { color: #F59E0B; }
+.dwm-star:hover { color: #FBBF24; }
+.dwm-stars-text { color: #F59E0B; font-size: 13px; letter-spacing: 1px; }
+
+/* a meeting as one line (Days, To Do) */
+.dwm-line { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; padding: 5px 10px; border-top: 1px solid #EEF0F3; font-size: 13px; }
+.dwm-line.cancelled .dwm-line-title { color: #6B7280; }
+.dwm-ico { font-size: 14px; }
+.dwm-when { color: #374151; font-weight: 600; font-size: 12.5px; }
+.dwm-line-title { font-weight: 600; text-align: left; }
+.dw-day-meetings { margin: 4px 0 8px; border: 1px solid #DDE1E8; border-radius: 6px; background: #fff; overflow: hidden; }
+.dw-day-meetings-head { padding: 5px 10px; font-size: 12px; font-weight: 700; color: #374151; background: #F3F4F6; text-transform: uppercase; letter-spacing: .03em; }
+#dwTodoMeetings:empty { display: none; }
+
+/* the Add / Edit sheet and Bring in */
+.dwm-form-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr); gap: 10px; align-items: start; }
+.dwm-form-row .dwm-stars { margin-top: 4px; }
+.dwm-form-row .dwm-star { font-size: 26px; }
+.dwm-form-row2 { margin-bottom: 12px; }
+.dwm-cancel-check { margin: 4px 0 10px; }
+.dwm-help { font-size: 13px; color: #4B3F25; margin: 0 0 10px; }
+.dwm-find { display: flex; gap: 8px; align-items: flex-start; }
+.dwm-find .dw-nm-input { flex: 1 1 auto; }
+.dwm-cands { max-height: 300px; overflow: auto; border: 1px solid #d8c9a6; border-radius: 4px; background: #fffaf0; margin: 0 0 12px; }
+.dwm-cand { display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; border-bottom: 1px solid #eadfc4; cursor: pointer; font-size: 13px; }
+.dwm-cand:last-child { border-bottom: none; }
+
+@media (max-width: 620px) {
+    .dwm-day { flex-basis: 70px; }
+    .dwm-notes { padding-left: 12px; }
+    .dwm-form-row { grid-template-columns: 1fr 1fr; }
+    .dwm-form-row > div:last-child { grid-column: 1 / -1; }
+    .dwm-row-head .dw-head-acts { width: 100%; justify-content: flex-end; }
+}

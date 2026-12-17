@@ -1560,3 +1560,82 @@ GO
 IF COL_LENGTH('dbo.DailyWorkEntry_LOG', 'StatusCode') IS NULL
     ALTER TABLE dbo.DailyWorkEntry_LOG ADD StatusCode VARCHAR(12) NULL, IsDeleted BIT NULL, DeletedOn DATETIME NULL, DeletedBy NVARCHAR(100) NULL;
 GO
+
+-- ---- Leonardo Story 7114 (2026-12-17): Daily Work's Meetings tab ----
+-- Tony: "Daily Work Needs a meetings tab ... All reports that show work done, work to do, etc. will include meetings
+-- the same way that a note or an action item is considered work done. A meeting will be considered done on the day the
+-- meeting is due, unless I say it was cancelled, which will have to be provided." Plus "a star rating, 1 to 5, listing
+-- their value", "A meeting type in a picasso.js style dropdown", and no list of who was there ("I do not have the
+-- capacity to list the members of meetings"). So:
+--   MeetingType   the kinds of meeting (stand-up, planning, one on one ...; find-or-create, + Add in place)
+--   Meeting       one meeting (M-12): its day and start time, type, team, rating, notes, the story it is about,
+--                 whether it was cancelled and why (a cancelled meeting needs its reason), and soft delete.
+--                 FromEntryID names the story it was made from (Bring in from stories); that story is soft-deleted.
+IF OBJECT_ID('dbo.MeetingType') IS NULL
+BEGIN
+    CREATE TABLE dbo.MeetingType (
+        MeetingTypeID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_MeetingType PRIMARY KEY CLUSTERED,
+        TypeName      NVARCHAR(100) NOT NULL,
+        IsActive      BIT           NOT NULL CONSTRAINT DF_MeetingType_IsActive DEFAULT (1),
+        CreatedBy     NVARCHAR(100) NULL,
+        CreatedDate   DATETIME      NOT NULL CONSTRAINT DF_MeetingType_CreatedDate DEFAULT (GETDATE()),
+        ModifiedBy    NVARCHAR(100) NULL,
+        ModifiedDate  DATETIME      NULL
+    );
+END;
+GO
+IF OBJECT_ID('dbo.MeetingType_LOG') IS NULL
+BEGIN
+    CREATE TABLE dbo.MeetingType_LOG (
+        MeetingType_LOGID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_MeetingType_LOG PRIMARY KEY CLUSTERED,
+        LogCreatedDate DATETIME NOT NULL CONSTRAINT DF_MeetingType_LOG_LCD DEFAULT (GETDATE()),
+        IsInsertion    BIT      NOT NULL CONSTRAINT DF_MeetingType_LOG_INS DEFAULT (0),
+        DeletedDate    DATETIME NULL,
+        MeetingTypeID INT NULL, TypeName NVARCHAR(100) NULL, IsActive BIT NULL, CreatedBy NVARCHAR(100) NULL,
+        CreatedDate DATETIME NULL, ModifiedBy NVARCHAR(100) NULL, ModifiedDate DATETIME NULL
+    );
+END;
+GO
+IF OBJECT_ID('dbo.Meeting') IS NULL
+BEGIN
+    CREATE TABLE dbo.Meeting (
+        MeetingID        INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Meeting PRIMARY KEY CLUSTERED,
+        Title            NVARCHAR(200) NOT NULL,
+        MeetingDate      DATE          NOT NULL,
+        StartTime        VARCHAR(5)    NULL,
+        MeetingTypeID    INT           NULL CONSTRAINT FK_Meeting_Type REFERENCES dbo.MeetingType (MeetingTypeID),
+        TeamID           INT           NULL CONSTRAINT FK_Meeting_Team REFERENCES dbo.Team (TeamID),
+        Rating           TINYINT       NULL CONSTRAINT CK_Meeting_Rating CHECK (Rating IS NULL OR Rating BETWEEN 1 AND 5),
+        IsCancelled      BIT           NOT NULL CONSTRAINT DF_Meeting_IsCancelled DEFAULT (0),
+        CancelledReason  NVARCHAR(500) NULL,
+        Notes            NVARCHAR(MAX) NULL,
+        DailyWorkEntryID INT           NULL CONSTRAINT FK_Meeting_Story REFERENCES dbo.DailyWorkEntry (DailyWorkEntryID),
+        FromEntryID      INT           NULL,
+        IsDeleted        BIT           NOT NULL CONSTRAINT DF_Meeting_IsDeleted DEFAULT (0),
+        DeletedOn        DATETIME      NULL,
+        DeletedBy        NVARCHAR(100) NULL,
+        CreatedBy        NVARCHAR(100) NULL,
+        CreatedDate      DATETIME      NOT NULL CONSTRAINT DF_Meeting_CreatedDate DEFAULT (GETDATE()),
+        ModifiedBy       NVARCHAR(100) NULL,
+        ModifiedDate     DATETIME      NULL,
+        CONSTRAINT CK_Meeting_CancelledReason CHECK (IsCancelled = 0 OR LEN(ISNULL(CancelledReason, N'')) > 0)
+    );
+    CREATE INDEX IX_Meeting_Date ON dbo.Meeting (MeetingDate, IsDeleted);
+    CREATE INDEX IX_Meeting_Story ON dbo.Meeting (DailyWorkEntryID);
+END;
+GO
+IF OBJECT_ID('dbo.Meeting_LOG') IS NULL
+BEGIN
+    CREATE TABLE dbo.Meeting_LOG (
+        Meeting_LOGID  INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Meeting_LOG PRIMARY KEY CLUSTERED,
+        LogCreatedDate DATETIME NOT NULL CONSTRAINT DF_Meeting_LOG_LCD DEFAULT (GETDATE()),
+        IsInsertion    BIT      NOT NULL CONSTRAINT DF_Meeting_LOG_INS DEFAULT (0),
+        DeletedDate    DATETIME NULL,
+        MeetingID INT NULL, Title NVARCHAR(200) NULL, MeetingDate DATE NULL, StartTime VARCHAR(5) NULL,
+        MeetingTypeID INT NULL, TeamID INT NULL, Rating TINYINT NULL, IsCancelled BIT NULL,
+        CancelledReason NVARCHAR(500) NULL, Notes NVARCHAR(MAX) NULL, DailyWorkEntryID INT NULL, FromEntryID INT NULL,
+        IsDeleted BIT NULL, DeletedOn DATETIME NULL, DeletedBy NVARCHAR(100) NULL,
+        CreatedBy NVARCHAR(100) NULL, CreatedDate DATETIME NULL, ModifiedBy NVARCHAR(100) NULL, ModifiedDate DATETIME NULL
+    );
+END;
+GO
