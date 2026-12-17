@@ -1,14 +1,24 @@
 package com.echo;
 
+import com.echo.MeetingModels.AttendeesRequest;
+import com.echo.MeetingModels.Detail;
 import com.echo.MeetingModels.FromStoriesRequest;
+import com.echo.MeetingModels.LinkDraft;
+import com.echo.MeetingModels.MinuteDraft;
+import com.echo.MeetingModels.NoteDraft;
+import com.echo.MeetingModels.StoryFile;
 import com.echo.MeetingModels.FromStoriesResult;
 import com.echo.MeetingModels.Meeting;
 import com.echo.MeetingModels.MeetingDraft;
 import com.echo.MeetingModels.MeetingType;
 import com.echo.MeetingModels.Search;
 import com.echo.MeetingModels.StoryCandidate;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -24,6 +34,8 @@ import java.util.Set;
 @Service
 public class MeetingService {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(MeetingService.class);
+
     static final int TITLE_MAX = 200;
     static final int TYPE_MAX = 100;
     static final int REASON_MAX = 500;
@@ -32,9 +44,20 @@ public class MeetingService {
     static final int FROM_STORIES_MAX = 200;
     static final Set<String> WHENS = Set.of("all", "upcoming", "past", "held");
 
-    private final MeetingRepository repo;
+    static final int LABEL_MAX = 200;
+    static final int MINUTE_MAX = 2000;
+    static final int URL_MAX = 1000;
+    static final int LINK_NAME_MAX = 200;
+    static final int ATTENDEES_MAX = 200;
+    static final Set<String> MINUTE_KINDS = Set.of("note", "decision", "action");
 
-    public MeetingService(MeetingRepository repo) { this.repo = repo; }
+    private final MeetingRepository repo;
+    private final MeetingFileService files;   // Story 7115: Bring in from stories copies a story's files onto its meetings
+
+    public MeetingService(MeetingRepository repo) { this(repo, null); }
+
+    @Autowired
+    public MeetingService(MeetingRepository repo, MeetingFileService files) { this.repo = repo; this.files = files; }
 
     // ---- types -------------------------------------------------------------------------------------------------------
 
@@ -123,6 +146,8 @@ public class MeetingService {
             try {
                 made.addAll(repo.fromStory(id, positive(req.typeId()), perDay, user));
                 moved++;
+                try { copyStoryFiles(id, user, refused); }   // Story 7115: the story's files follow it
+                catch (RuntimeException ex) { refused.add("W-" + id + ": its meetings were made, but not every file was copied."); }
             } catch (SaveRefusedException ex) {
                 refused.add("W-" + id + ": " + ex.getMessage());
             } catch (RuntimeException ex) {   // any other failure: this story stays as it was, the rest go on
@@ -131,6 +156,114 @@ public class MeetingService {
         }
         return new FromStoriesResult(made, moved, refused);
     }
+
+    /**
+     * Story 7115: each of the story's files is copied onto the meeting stp_Meeting_FromStoryFiles names (the meeting of a
+     * note it was linked to, else the meeting of the day it was added, else the last one), and linked again to those
+     * notes. The story's own copy is untouched (the story is only soft-deleted). A file that cannot be copied is named in
+     * refused; the meetings stay.
+     */
+    void copyStoryFiles(int entryId, String user, List<String> refused) {
+        if (files == null) return;
+        List<StoryFile> list;
+        try { list = repo.storyFiles(entryId); }
+        catch (RuntimeException ex) { list = null; }
+        if (list == null) { refused.add("W-" + entryId + ": its meetings were made, but its files could not be read, so none were copied."); return; }
+        for (StoryFile f : list) {
+            String name = f.title() == null || f.title().isBlank() ? f.originalFileName() : f.title();
+            int fileId;
+            try {
+                Path src = Path.of(f.storedFolder()).resolve(f.storedFileName());
+                if (!Files.isRegularFile(src)) { refused.add("W-" + entryId + ": the file \"" + name + "\" was not copied: its bytes were not found."); continue; }
+                long size = Files.size(src);
+                try (InputStream in = Files.newInputStream(src)) {
+                    fileId = files.upload(f.meetingId(), f.title(), f.notes(), f.originalFileName(), f.contentType(), size, in,
+                        f.uploadedBy() == null ? user : f.uploadedBy()).id();
+                }
+            } catch (Exception ex) {
+                // never the exception's own words: a file system message names a server path
+                log.warn("Meetings: could not copy file {} of story {}: {}", f.fileId(), entryId, ex.toString());
+                refused.add("W-" + entryId + ": the file \"" + name + "\" was not copied.");
+                continue;
+            }
+            for (Integer noteId : f.meetingNoteIds() == null ? List.<Integer>of() : f.meetingNoteIds()) {
+                try { repo.linkNoteFile(noteId, fileId, user); }
+                catch (RuntimeException ex) { refused.add("W-" + entryId + ": \"" + name + "\" was copied but not linked to its note."); }
+            }
+        }
+    }
+    // ---- Leonardo Story 7115: notes, who was there, minutes, links, files on notes ----------------------------------
+
+    /** Everything the meeting's own page shows; null when there is no such meeting. */
+    public Detail detail(int id) {
+        Meeting m = repo.get(id);
+        if (m == null) return null;
+        return new Detail(m, repo.notes(id), repo.attendees(id), repo.minutes(id), repo.links(id), repo.noteFiles(id));
+    }
+
+    /** Adds (noteId 0) or changes a note; a label alone is the note. Answers its id. */
+    public int saveNote(int meetingId, int noteId, NoteDraft d, String user) {
+        if (d == null) throw new IllegalArgumentException("Nothing to save.");
+        LocalDate day = day(d.noteDate(), "day");
+        if (day == null) throw new IllegalArgumentException("A note needs its day.");
+        String label = trim(d.label()), text = d.text() == null ? "" : d.text().strip();
+        if (label.length() > LABEL_MAX) throw new IllegalArgumentException("A label holds " + LABEL_MAX + " characters at most.");
+        if (text.isEmpty() && label.isEmpty()) throw new IllegalArgumentException("Write the note, or give it a label.");
+        if (text.length() > NOTES_MAX) throw new IllegalArgumentException("That note is too long.");
+        return repo.saveNote(noteId, meetingId, day, label.isEmpty() ? null : label, text.isEmpty() ? label : text, user);
+    }
+
+    public boolean deleteNote(int noteId) { return repo.deleteNote(noteId); }
+
+    /** Sets who was there (the whole list; empty = nobody). Answers how many. */
+    public int setAttendees(int meetingId, AttendeesRequest req, String user) {
+        Set<Integer> ids = new LinkedHashSet<>();
+        if (req != null && req.contactIds() != null) for (Integer i : req.contactIds()) if (i != null && i > 0) ids.add(i);
+        if (ids.size() > ATTENDEES_MAX) throw new IllegalArgumentException("A meeting holds " + ATTENDEES_MAX + " people at most.");
+        StringBuilder csv = new StringBuilder();
+        for (Integer i : ids) { if (csv.length() > 0) csv.append(','); csv.append(i); }
+        return repo.setAttendees(meetingId, csv.toString(), user);
+    }
+
+    /** Adds (minuteId 0) or changes a line of the minutes. Answers its id. */
+    public int saveMinute(int meetingId, int minuteId, MinuteDraft d, String user) {
+        if (d == null) throw new IllegalArgumentException("Nothing to save.");
+        String kind = trim(d.kind()).toLowerCase(java.util.Locale.ROOT);
+        if (kind.isEmpty()) kind = "note";
+        if (!MINUTE_KINDS.contains(kind)) throw new IllegalArgumentException("A minute is a note, a decision or an action item.");
+        String text = trim(d.text());
+        if (text.isEmpty()) throw new IllegalArgumentException("Write what was said, decided or to be done.");
+        if (text.length() > MINUTE_MAX) throw new IllegalArgumentException("A line of the minutes holds " + MINUTE_MAX + " characters at most.");
+        boolean action = "action".equals(kind);
+        LocalDate due = action ? day(d.dueDate(), "due day") : null;
+        boolean done = action && d.done() != null && d.done();
+        return repo.saveMinute(minuteId, meetingId, kind, text, positive(d.contactId()), due, done, user);
+    }
+
+    public boolean setMinuteDone(int minuteId, Boolean done, String user) { return repo.setMinuteDone(minuteId, done != null && done, user); }
+
+    public boolean deleteMinute(int minuteId) { return repo.deleteMinute(minuteId); }
+
+    /** Adds (linkId 0) or changes a web link. Any address but javascript:, vbscript: and data:. Answers its id. */
+    public int saveLink(int meetingId, int linkId, LinkDraft d, String user) {
+        if (d == null) throw new IllegalArgumentException("Nothing to save.");
+        String url = trim(d.url()), name = trim(d.name());
+        if (url.isEmpty()) throw new IllegalArgumentException("A link needs its address.");
+        if (url.length() > URL_MAX) throw new IllegalArgumentException("An address holds " + URL_MAX + " characters at most.");
+        if (name.length() > LINK_NAME_MAX) throw new IllegalArgumentException("A link's name holds " + LINK_NAME_MAX + " characters at most.");
+        if (url.indexOf('\t') >= 0 || url.indexOf('\n') >= 0 || url.indexOf('\r') >= 0) throw new IllegalArgumentException("A link cannot hold a tab or a line break.");
+        DailyWorkService.refuseScript(url);
+        return repo.saveLink(linkId, meetingId, url, name.isEmpty() ? null : name, user);
+    }
+
+    public boolean deleteLink(int linkId) { return repo.deleteLink(linkId); }
+
+    public void linkNoteFile(int noteId, Integer fileId, String user) {
+        if (fileId == null || fileId <= 0) throw new IllegalArgumentException("Pick the file.");
+        repo.linkNoteFile(noteId, fileId, user);
+    }
+
+    public boolean unlinkNoteFile(int noteId, int fileId) { return repo.unlinkNoteFile(noteId, fileId); }
 
     // ---- helpers -----------------------------------------------------------------------------------------------------
 

@@ -1639,3 +1639,285 @@ BEGIN
     );
 END;
 GO
+-- ---- Leonardo Story 7115 (2026-12-17): a meeting's Files tab ----
+-- Tony: "Meetings need files attached. Almost all of them will have one." Meeting's own tables, copied from the
+-- ReviewFile* tables (themselves Daily Work's): MeetingFile, MeetingFileVersion, MeetingFileFiling, MeetingFileCategory.
+-- The bytes go to the Daily Work files folder (Echo -> Settings), under meetings\.
+IF OBJECT_ID('dbo.MeetingFileCategory') IS NULL
+BEGIN
+    CREATE TABLE dbo.MeetingFileCategory (
+        MeetingFileCategoryID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_MeetingFileCategory PRIMARY KEY CLUSTERED,
+        CategoryName  NVARCHAR(100) NOT NULL,
+        ColorHex      VARCHAR(7)    NULL,
+        SortOrder     INT           NOT NULL CONSTRAINT DF_MeetingFileCategory_SortOrder DEFAULT (0),
+        CreatedDate   DATETIME      NOT NULL CONSTRAINT DF_MeetingFileCategory_CreatedDate DEFAULT (GETDATE()),
+        ModifiedDate  DATETIME      NULL
+    );
+    CREATE UNIQUE INDEX UX_MeetingFileCategory_Name ON dbo.MeetingFileCategory (CategoryName);
+END;
+GO
+IF OBJECT_ID('dbo.MeetingFileCategory_LOG') IS NULL
+BEGIN
+    CREATE TABLE dbo.MeetingFileCategory_LOG (
+        MeetingFileCategory_LOGID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_MeetingFileCategory_LOG PRIMARY KEY CLUSTERED,
+        LogCreatedDate DATETIME NOT NULL CONSTRAINT DF_MeetingFileCategory_LOG_LCD DEFAULT (GETDATE()),
+        IsInsertion    BIT      NOT NULL CONSTRAINT DF_MeetingFileCategory_LOG_INS DEFAULT (0),
+        DeletedDate    DATETIME NULL,
+        MeetingFileCategoryID INT NULL, CategoryName NVARCHAR(100) NULL, ColorHex VARCHAR(7) NULL, SortOrder INT NULL,
+        CreatedDate DATETIME NULL, ModifiedDate DATETIME NULL
+    );
+END;
+GO
+IF OBJECT_ID('dbo.MeetingFile') IS NULL
+BEGIN
+    CREATE TABLE dbo.MeetingFile (
+        MeetingFileID      INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_MeetingFile PRIMARY KEY CLUSTERED,
+        MeetingID     INT NOT NULL CONSTRAINT FK_MeetingFile_Meeting REFERENCES dbo.Meeting (MeetingID),
+        FileTitle            NVARCHAR(300)  NOT NULL,
+        OriginalFileName     NVARCHAR(300)  NOT NULL,
+        StoredFolder         NVARCHAR(400)  NOT NULL,
+        StoredFileName       NVARCHAR(400)  NOT NULL,
+        ContentType          NVARCHAR(200)  NULL,
+        FileSizeBytes        BIGINT         NOT NULL CONSTRAINT DF_MeetingFile_Size DEFAULT (0),
+        FileNotes            NVARCHAR(MAX)  NULL,   -- Story 6957: no length cap (was 1000)
+        CurrentVersionNumber INT            NOT NULL CONSTRAINT DF_MeetingFile_Version DEFAULT (1),
+        UploadedBy           NVARCHAR(100)  NULL,
+        CreatedBy            NVARCHAR(100)  NULL,
+        CreatedDate          DATETIME       NOT NULL CONSTRAINT DF_MeetingFile_CreatedDate DEFAULT (GETDATE()),
+        ModifiedBy           NVARCHAR(100)  NULL,
+        ModifiedDate         DATETIME       NULL
+    );
+    CREATE INDEX IX_MeetingFile_Meeting ON dbo.MeetingFile (MeetingID);
+END;
+GO
+IF OBJECT_ID('dbo.MeetingFile_LOG') IS NULL
+BEGIN
+    CREATE TABLE dbo.MeetingFile_LOG (
+        MeetingFile_LOGID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_MeetingFile_LOG PRIMARY KEY CLUSTERED,
+        LogCreatedDate DATETIME NOT NULL CONSTRAINT DF_MeetingFile_LOG_LCD DEFAULT (GETDATE()),
+        IsInsertion    BIT      NOT NULL CONSTRAINT DF_MeetingFile_LOG_INS DEFAULT (0),
+        DeletedDate    DATETIME NULL,
+        MeetingFileID INT NULL, MeetingID INT NULL, FileTitle NVARCHAR(300) NULL, OriginalFileName NVARCHAR(300) NULL,
+        StoredFolder NVARCHAR(400) NULL, StoredFileName NVARCHAR(400) NULL, ContentType NVARCHAR(200) NULL, FileSizeBytes BIGINT NULL,
+        FileNotes NVARCHAR(MAX) NULL, CurrentVersionNumber INT NULL, UploadedBy NVARCHAR(100) NULL,
+        CreatedBy NVARCHAR(100) NULL, CreatedDate DATETIME NULL, ModifiedBy NVARCHAR(100) NULL, ModifiedDate DATETIME NULL
+    );
+END;
+GO
+IF OBJECT_ID('dbo.MeetingFileVersion') IS NULL
+BEGIN
+    CREATE TABLE dbo.MeetingFileVersion (
+        MeetingFileVersionID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_MeetingFileVersion PRIMARY KEY CLUSTERED,
+        MeetingFileID  INT NOT NULL CONSTRAINT FK_MeetingFileVersion_File REFERENCES dbo.MeetingFile (MeetingFileID),
+        VersionNumber    INT            NOT NULL,
+        OriginalFileName NVARCHAR(300)  NOT NULL,
+        StoredFolder     NVARCHAR(400)  NOT NULL,
+        StoredFileName   NVARCHAR(400)  NOT NULL,
+        ContentType      NVARCHAR(200)  NULL,
+        FileSizeBytes    BIGINT         NOT NULL CONSTRAINT DF_MeetingFileVersion_Size DEFAULT (0),
+        ChangeNote       NVARCHAR(500)  NULL,
+        UploadedBy       NVARCHAR(100)  NULL,
+        UploadedDate     DATETIME       NULL,
+        CreatedDate      DATETIME       NOT NULL CONSTRAINT DF_MeetingFileVersion_CreatedDate DEFAULT (GETDATE())
+    );
+    CREATE UNIQUE INDEX UX_MeetingFileVersion_Number ON dbo.MeetingFileVersion (MeetingFileID, VersionNumber);
+END;
+GO
+IF OBJECT_ID('dbo.MeetingFileVersion_LOG') IS NULL
+BEGIN
+    CREATE TABLE dbo.MeetingFileVersion_LOG (
+        MeetingFileVersion_LOGID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_MeetingFileVersion_LOG PRIMARY KEY CLUSTERED,
+        LogCreatedDate DATETIME NOT NULL CONSTRAINT DF_MeetingFileVersion_LOG_LCD DEFAULT (GETDATE()),
+        IsInsertion    BIT      NOT NULL CONSTRAINT DF_MeetingFileVersion_LOG_INS DEFAULT (0),
+        DeletedDate    DATETIME NULL,
+        MeetingFileVersionID INT NULL, MeetingFileID INT NULL, VersionNumber INT NULL, OriginalFileName NVARCHAR(300) NULL,
+        StoredFolder NVARCHAR(400) NULL, StoredFileName NVARCHAR(400) NULL, ContentType NVARCHAR(200) NULL, FileSizeBytes BIGINT NULL,
+        ChangeNote NVARCHAR(500) NULL, UploadedBy NVARCHAR(100) NULL, UploadedDate DATETIME NULL, CreatedDate DATETIME NULL
+    );
+END;
+GO
+IF OBJECT_ID('dbo.MeetingFileFiling') IS NULL
+BEGIN
+    CREATE TABLE dbo.MeetingFileFiling (
+        MeetingFileFilingID   INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_MeetingFileFiling PRIMARY KEY CLUSTERED,
+        MeetingFileID         INT NOT NULL CONSTRAINT FK_MeetingFileFiling_File REFERENCES dbo.MeetingFile (MeetingFileID),
+        MeetingFileCategoryID INT NULL CONSTRAINT FK_MeetingFileFiling_Category REFERENCES dbo.MeetingFileCategory (MeetingFileCategoryID),
+        DocumentDate            DATE          NULL,
+        IsImportant             BIT           NOT NULL CONSTRAINT DF_MeetingFileFiling_Important DEFAULT (0),
+        FiledDate               DATETIME      NULL,
+        CreatedDate             DATETIME      NOT NULL CONSTRAINT DF_MeetingFileFiling_CreatedDate DEFAULT (GETDATE()),
+        ModifiedBy              NVARCHAR(100) NULL,
+        ModifiedDate            DATETIME      NULL
+    );
+    CREATE UNIQUE INDEX UX_MeetingFileFiling_File ON dbo.MeetingFileFiling (MeetingFileID);
+END;
+GO
+IF OBJECT_ID('dbo.MeetingFileFiling_LOG') IS NULL
+BEGIN
+    CREATE TABLE dbo.MeetingFileFiling_LOG (
+        MeetingFileFiling_LOGID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_MeetingFileFiling_LOG PRIMARY KEY CLUSTERED,
+        LogCreatedDate DATETIME NOT NULL CONSTRAINT DF_MeetingFileFiling_LOG_LCD DEFAULT (GETDATE()),
+        IsInsertion    BIT      NOT NULL CONSTRAINT DF_MeetingFileFiling_LOG_INS DEFAULT (0),
+        DeletedDate    DATETIME NULL,
+        MeetingFileFilingID INT NULL, MeetingFileID INT NULL, MeetingFileCategoryID INT NULL, DocumentDate DATE NULL,
+        IsImportant BIT NULL, FiledDate DATETIME NULL, CreatedDate DATETIME NULL, ModifiedBy NVARCHAR(100) NULL, ModifiedDate DATETIME NULL
+    );
+END;
+GO
+
+
+-- ---- Leonardo Story 7115 (2026-12-17): a meeting's notes, minutes, who was there, links and files on a note ----
+-- Tony: "They need notes. I need to be able to record what minutes of a meeting with contacts if I choose to." and
+-- "Also, make a place to put web links". His answers: many dated notes like a story's (the old one Notes box becomes the
+-- first note, done once in seed.sql), and minutes = an optional list of who was there plus minute lines (a note, a
+-- decision or an action item), each optionally tied to a contact (who said it, or who owns the action).
+--   MeetingNote      a dated note with an optional label (formatted text)
+--   MeetingAttendee  who was there (a person is a ContactID), optional
+--   MeetingMinute    one line of the minutes: KindCode note | decision | action, the words, an optional contact, and for an
+--                    action its due day and whether it is done
+--   MeetingLink      a web link (any address but javascript: / vbscript: / data:), with an optional name
+--   MeetingNoteFile  a meeting file linked to one of its notes (both sides cascade)
+IF OBJECT_ID('dbo.MeetingNote') IS NULL
+BEGIN
+    CREATE TABLE dbo.MeetingNote (
+        MeetingNoteID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_MeetingNote PRIMARY KEY CLUSTERED,
+        MeetingID     INT           NOT NULL CONSTRAINT FK_MeetingNote_Meeting REFERENCES dbo.Meeting (MeetingID),
+        NoteDate      DATE          NOT NULL,
+        NoteLabel     NVARCHAR(200) NULL,
+        NoteText      NVARCHAR(MAX) NOT NULL,
+        CreatedBy     NVARCHAR(100) NULL,
+        CreatedDate   DATETIME      NOT NULL CONSTRAINT DF_MeetingNote_CreatedDate DEFAULT (GETDATE()),
+        ModifiedBy    NVARCHAR(100) NULL,
+        ModifiedDate  DATETIME      NULL
+    );
+    CREATE INDEX IX_MeetingNote_Meeting ON dbo.MeetingNote (MeetingID, NoteDate);
+END;
+GO
+IF OBJECT_ID('dbo.MeetingNote_LOG') IS NULL
+BEGIN
+    CREATE TABLE dbo.MeetingNote_LOG (
+        MeetingNote_LOGID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_MeetingNote_LOG PRIMARY KEY CLUSTERED,
+        LogCreatedDate DATETIME NOT NULL CONSTRAINT DF_MeetingNote_LOG_LCD DEFAULT (GETDATE()),
+        IsInsertion    BIT      NOT NULL CONSTRAINT DF_MeetingNote_LOG_INS DEFAULT (0),
+        DeletedDate    DATETIME NULL,
+        MeetingNoteID INT NULL, MeetingID INT NULL, NoteDate DATE NULL, NoteLabel NVARCHAR(200) NULL, NoteText NVARCHAR(MAX) NULL,
+        CreatedBy NVARCHAR(100) NULL, CreatedDate DATETIME NULL, ModifiedBy NVARCHAR(100) NULL, ModifiedDate DATETIME NULL
+    );
+END;
+GO
+IF OBJECT_ID('dbo.MeetingAttendee') IS NULL
+BEGIN
+    CREATE TABLE dbo.MeetingAttendee (
+        MeetingAttendeeID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_MeetingAttendee PRIMARY KEY CLUSTERED,
+        MeetingID         INT           NOT NULL CONSTRAINT FK_MeetingAttendee_Meeting REFERENCES dbo.Meeting (MeetingID),
+        ContactID         INT           NOT NULL CONSTRAINT FK_MeetingAttendee_Contact REFERENCES dbo.Contact (ContactID),
+        CreatedBy         NVARCHAR(100) NULL,
+        CreatedDate       DATETIME      NOT NULL CONSTRAINT DF_MeetingAttendee_CreatedDate DEFAULT (GETDATE())
+    );
+    CREATE UNIQUE INDEX UX_MeetingAttendee_Pair ON dbo.MeetingAttendee (MeetingID, ContactID);
+END;
+GO
+IF OBJECT_ID('dbo.MeetingAttendee_LOG') IS NULL
+BEGIN
+    CREATE TABLE dbo.MeetingAttendee_LOG (
+        MeetingAttendee_LOGID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_MeetingAttendee_LOG PRIMARY KEY CLUSTERED,
+        LogCreatedDate DATETIME NOT NULL CONSTRAINT DF_MeetingAttendee_LOG_LCD DEFAULT (GETDATE()),
+        IsInsertion    BIT      NOT NULL CONSTRAINT DF_MeetingAttendee_LOG_INS DEFAULT (0),
+        DeletedDate    DATETIME NULL,
+        MeetingAttendeeID INT NULL, MeetingID INT NULL, ContactID INT NULL, CreatedBy NVARCHAR(100) NULL, CreatedDate DATETIME NULL
+    );
+END;
+GO
+IF OBJECT_ID('dbo.MeetingMinute') IS NULL
+BEGIN
+    CREATE TABLE dbo.MeetingMinute (
+        MeetingMinuteID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_MeetingMinute PRIMARY KEY CLUSTERED,
+        MeetingID       INT            NOT NULL CONSTRAINT FK_MeetingMinute_Meeting REFERENCES dbo.Meeting (MeetingID),
+        KindCode        VARCHAR(10)    NOT NULL CONSTRAINT DF_MeetingMinute_Kind DEFAULT ('note')
+                        CONSTRAINT CK_MeetingMinute_Kind CHECK (KindCode IN ('note', 'decision', 'action')),
+        MinuteText      NVARCHAR(2000) NOT NULL,
+        ContactID       INT            NULL CONSTRAINT FK_MeetingMinute_Contact REFERENCES dbo.Contact (ContactID),
+        DueDate         DATE           NULL,
+        IsDone          BIT            NOT NULL CONSTRAINT DF_MeetingMinute_IsDone DEFAULT (0),
+        SortOrder       INT            NOT NULL CONSTRAINT DF_MeetingMinute_SortOrder DEFAULT (0),
+        CreatedBy       NVARCHAR(100)  NULL,
+        CreatedDate     DATETIME       NOT NULL CONSTRAINT DF_MeetingMinute_CreatedDate DEFAULT (GETDATE()),
+        ModifiedBy      NVARCHAR(100)  NULL,
+        ModifiedDate    DATETIME       NULL
+    );
+    CREATE INDEX IX_MeetingMinute_Meeting ON dbo.MeetingMinute (MeetingID, SortOrder);
+END;
+GO
+IF OBJECT_ID('dbo.MeetingMinute_LOG') IS NULL
+BEGIN
+    CREATE TABLE dbo.MeetingMinute_LOG (
+        MeetingMinute_LOGID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_MeetingMinute_LOG PRIMARY KEY CLUSTERED,
+        LogCreatedDate DATETIME NOT NULL CONSTRAINT DF_MeetingMinute_LOG_LCD DEFAULT (GETDATE()),
+        IsInsertion    BIT      NOT NULL CONSTRAINT DF_MeetingMinute_LOG_INS DEFAULT (0),
+        DeletedDate    DATETIME NULL,
+        MeetingMinuteID INT NULL, MeetingID INT NULL, KindCode VARCHAR(10) NULL, MinuteText NVARCHAR(2000) NULL, ContactID INT NULL,
+        DueDate DATE NULL, IsDone BIT NULL, SortOrder INT NULL, CreatedBy NVARCHAR(100) NULL, CreatedDate DATETIME NULL,
+        ModifiedBy NVARCHAR(100) NULL, ModifiedDate DATETIME NULL
+    );
+END;
+GO
+IF OBJECT_ID('dbo.MeetingLink') IS NULL
+BEGIN
+    CREATE TABLE dbo.MeetingLink (
+        MeetingLinkID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_MeetingLink PRIMARY KEY CLUSTERED,
+        MeetingID     INT            NOT NULL CONSTRAINT FK_MeetingLink_Meeting REFERENCES dbo.Meeting (MeetingID),
+        LinkUrl       NVARCHAR(1000) NOT NULL,
+        LinkName      NVARCHAR(200)  NULL,
+        SortOrder     INT            NOT NULL CONSTRAINT DF_MeetingLink_SortOrder DEFAULT (0),
+        CreatedBy     NVARCHAR(100)  NULL,
+        CreatedDate   DATETIME       NOT NULL CONSTRAINT DF_MeetingLink_CreatedDate DEFAULT (GETDATE()),
+        ModifiedBy    NVARCHAR(100)  NULL,
+        ModifiedDate  DATETIME       NULL
+    );
+    CREATE INDEX IX_MeetingLink_Meeting ON dbo.MeetingLink (MeetingID, SortOrder);
+END;
+GO
+IF OBJECT_ID('dbo.MeetingLink_LOG') IS NULL
+BEGIN
+    CREATE TABLE dbo.MeetingLink_LOG (
+        MeetingLink_LOGID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_MeetingLink_LOG PRIMARY KEY CLUSTERED,
+        LogCreatedDate DATETIME NOT NULL CONSTRAINT DF_MeetingLink_LOG_LCD DEFAULT (GETDATE()),
+        IsInsertion    BIT      NOT NULL CONSTRAINT DF_MeetingLink_LOG_INS DEFAULT (0),
+        DeletedDate    DATETIME NULL,
+        MeetingLinkID INT NULL, MeetingID INT NULL, LinkUrl NVARCHAR(1000) NULL, LinkName NVARCHAR(200) NULL, SortOrder INT NULL,
+        CreatedBy NVARCHAR(100) NULL, CreatedDate DATETIME NULL, ModifiedBy NVARCHAR(100) NULL, ModifiedDate DATETIME NULL
+    );
+END;
+GO
+IF OBJECT_ID('dbo.MeetingNoteFile') IS NULL
+BEGIN
+    CREATE TABLE dbo.MeetingNoteFile (
+        MeetingNoteFileID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_MeetingNoteFile PRIMARY KEY CLUSTERED,
+        MeetingNoteID     INT           NOT NULL CONSTRAINT FK_MeetingNoteFile_Note REFERENCES dbo.MeetingNote (MeetingNoteID) ON DELETE CASCADE,
+        MeetingFileID     INT           NOT NULL CONSTRAINT FK_MeetingNoteFile_File REFERENCES dbo.MeetingFile (MeetingFileID) ON DELETE CASCADE,
+        CreatedBy         NVARCHAR(100) NULL,
+        CreatedDate       DATETIME      NOT NULL CONSTRAINT DF_MeetingNoteFile_CreatedDate DEFAULT (GETDATE())
+    );
+    CREATE UNIQUE INDEX UX_MeetingNoteFile_Pair ON dbo.MeetingNoteFile (MeetingNoteID, MeetingFileID);
+    CREATE INDEX IX_MeetingNoteFile_File ON dbo.MeetingNoteFile (MeetingFileID);
+END;
+GO
+IF OBJECT_ID('dbo.MeetingNoteFile_LOG') IS NULL
+BEGIN
+    CREATE TABLE dbo.MeetingNoteFile_LOG (
+        MeetingNoteFile_LOGID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_MeetingNoteFile_LOG PRIMARY KEY CLUSTERED,
+        LogCreatedDate DATETIME NOT NULL CONSTRAINT DF_MeetingNoteFile_LOG_LCD DEFAULT (GETDATE()),
+        IsInsertion    BIT      NOT NULL CONSTRAINT DF_MeetingNoteFile_LOG_INS DEFAULT (0),
+        DeletedDate    DATETIME NULL,
+        MeetingNoteFileID INT NULL, MeetingNoteID INT NULL, MeetingFileID INT NULL, CreatedBy NVARCHAR(100) NULL, CreatedDate DATETIME NULL
+    );
+END;
+GO
+-- Leonardo Story 7115: a note brought in from a story remembers the story note it came from, so the files linked to
+-- that note follow it (stp_Meeting_FromStory, stp_Meeting_FromStoryFiles).
+IF COL_LENGTH('dbo.MeetingNote', 'FromDailyWorkNoteID') IS NULL
+    ALTER TABLE dbo.MeetingNote ADD FromDailyWorkNoteID INT NULL;
+GO
+IF COL_LENGTH('dbo.MeetingNote_LOG', 'FromDailyWorkNoteID') IS NULL
+    ALTER TABLE dbo.MeetingNote_LOG ADD FromDailyWorkNoteID INT NULL;
+GO

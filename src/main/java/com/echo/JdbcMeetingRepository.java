@@ -1,6 +1,12 @@
 package com.echo;
 
+import com.echo.MeetingModels.Attendee;
+import com.echo.MeetingModels.Link;
 import com.echo.MeetingModels.Meeting;
+import com.echo.MeetingModels.Minute;
+import com.echo.MeetingModels.Note;
+import com.echo.MeetingModels.NoteFile;
+import com.echo.MeetingModels.StoryFile;
 import com.echo.MeetingModels.MeetingType;
 import com.echo.MeetingModels.Search;
 import com.echo.MeetingModels.StoryCandidate;
@@ -12,6 +18,7 @@ import javax.sql.DataSource;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -82,6 +89,100 @@ public class JdbcMeetingRepository implements MeetingRepository {
             .map(r -> num(r.get("MeetingID"))).toList();
     }
 
+    // ---- Leonardo Story 7115: notes, who was there, minutes, links, files on notes, files from a story ----------------
+
+    @Override
+    public List<Note> notes(int meetingId) {
+        return rows("EXEC dbo.stp_MeetingNote_List ?", meetingId).stream().map(r -> new Note(num(r.get("MeetingNoteID")),
+            num(r.get("MeetingID")), day(r.get("NoteDate")), str(r.get("NoteLabel")), str(r.get("NoteText")), str(r.get("CreatedBy")),
+            ts(r.get("CreatedDate")), str(r.get("ModifiedBy")), ts(r.get("ModifiedDate")))).toList();
+    }
+
+    @Override
+    public int saveNote(int noteId, int meetingId, LocalDate day, String label, String text, String user) {
+        return scalar("MeetingNoteID", "EXEC dbo.stp_MeetingNote_Save ?, ?, ?, ?, ?, ?", noteId, meetingId, sqlDay(day), label, text, user);
+    }
+
+    @Override
+    public boolean deleteNote(int noteId) { return scalar("Deleted", "EXEC dbo.stp_MeetingNote_Delete ?", noteId) > 0; }
+
+    @Override
+    public List<Attendee> attendees(int meetingId) {
+        return rows("EXEC dbo.stp_MeetingAttendee_List ?", meetingId).stream().map(r -> new Attendee(num(r.get("MeetingAttendeeID")),
+            num(r.get("ContactID")), str(r.get("ContactName")))).toList();
+    }
+
+    @Override
+    public int setAttendees(int meetingId, String contactIdsCsv, String user) {
+        return scalar("AttendeeCount", "EXEC dbo.stp_MeetingAttendee_Set ?, ?, ?", meetingId, contactIdsCsv, user);
+    }
+
+    @Override
+    public List<Minute> minutes(int meetingId) {
+        return rows("EXEC dbo.stp_MeetingMinute_List ?", meetingId).stream().map(r -> new Minute(num(r.get("MeetingMinuteID")),
+            num(r.get("MeetingID")), str(r.get("KindCode")), str(r.get("MinuteText")), numOrNull(r.get("ContactID")),
+            str(r.get("ContactName")), day(r.get("DueDate")), bool(r.get("IsDone")), num(r.get("SortOrder")),
+            str(r.get("CreatedBy")), ts(r.get("CreatedDate")))).toList();
+    }
+
+    @Override
+    public int saveMinute(int minuteId, int meetingId, String kind, String text, Integer contactId, LocalDate due, boolean done, String user) {
+        return scalar("MeetingMinuteID", "EXEC dbo.stp_MeetingMinute_Save ?, ?, ?, ?, ?, ?, ?, ?",
+            minuteId, meetingId, kind, text, contactId, sqlDay(due), done, user);
+    }
+
+    @Override
+    public boolean setMinuteDone(int minuteId, boolean done, String user) {
+        return scalar("RowsAffected", "EXEC dbo.stp_MeetingMinute_SetDone ?, ?, ?", minuteId, done, user) > 0;
+    }
+
+    @Override
+    public boolean deleteMinute(int minuteId) { return scalar("Deleted", "EXEC dbo.stp_MeetingMinute_Delete ?", minuteId) > 0; }
+
+    @Override
+    public List<Link> links(int meetingId) {
+        return rows("EXEC dbo.stp_MeetingLink_List ?", meetingId).stream().map(r -> new Link(num(r.get("MeetingLinkID")),
+            num(r.get("MeetingID")), str(r.get("LinkUrl")), str(r.get("LinkName")), num(r.get("SortOrder")))).toList();
+    }
+
+    @Override
+    public int saveLink(int linkId, int meetingId, String url, String name, String user) {
+        return scalar("MeetingLinkID", "EXEC dbo.stp_MeetingLink_Save ?, ?, ?, ?, ?", linkId, meetingId, url, name, user);
+    }
+
+    @Override
+    public boolean deleteLink(int linkId) { return scalar("Deleted", "EXEC dbo.stp_MeetingLink_Delete ?", linkId) > 0; }
+
+    @Override
+    public List<NoteFile> noteFiles(int meetingId) {
+        return rows("EXEC dbo.stp_MeetingNoteFile_ListForMeeting ?", meetingId).stream().map(r -> new NoteFile(num(r.get("NoteID")),
+            num(r.get("FileID")), str(r.get("FileTitle")), str(r.get("OriginalFileName")),
+            r.get("FileSizeBytes") instanceof Number n ? n.longValue() : 0L)).toList();
+    }
+
+    @Override
+    public void linkNoteFile(int noteId, int fileId, String user) {
+        rows("EXEC dbo.stp_MeetingNoteFile_Link ?, ?, ?", noteId, fileId, user);
+    }
+
+    @Override
+    public boolean unlinkNoteFile(int noteId, int fileId) {
+        return scalar("Removed", "EXEC dbo.stp_MeetingNoteFile_Unlink ?, ?", noteId, fileId) > 0;
+    }
+
+    @Override
+    public List<StoryFile> storyFiles(int entryId) {
+        return rows("EXEC dbo.stp_Meeting_FromStoryFiles ?", entryId).stream().map(r -> {
+            List<Integer> notes = new ArrayList<>();
+            String csv = str(r.get("MeetingNoteIDs"));
+            if (csv != null) for (String s : csv.split(",")) if (!s.isBlank()) notes.add(Integer.parseInt(s.trim()));
+            return new StoryFile(num(r.get("DailyWorkFileID")), str(r.get("FileTitle")), str(r.get("OriginalFileName")),
+                str(r.get("StoredFolder")), str(r.get("StoredFileName")), str(r.get("ContentType")),
+                r.get("FileSizeBytes") instanceof Number n ? n.longValue() : 0L, str(r.get("FileNotes")), str(r.get("UploadedBy")),
+                num(r.get("MeetingID")), notes);
+        }).toList();
+    }
+
     // ---- helpers -----------------------------------------------------------------------------------------------------
 
     static Meeting meeting(Map<String, Object> r) {
@@ -91,7 +192,8 @@ public class JdbcMeetingRepository implements MeetingRepository {
             bool(r.get("NotesCut")), numOrNull(r.get("DailyWorkEntryID")), str(r.get("StoryTitle")),
             numOrNull(r.get("FromEntryID")), str(r.get("StateCode")), bool(r.get("IsDeleted")), ts(r.get("DeletedOn")),
             str(r.get("DeletedBy")), str(r.get("CreatedBy")), ts(r.get("CreatedDate")), str(r.get("ModifiedBy")),
-            ts(r.get("ModifiedDate")));
+            ts(r.get("ModifiedDate")), num(r.get("NoteCount")), num(r.get("FileCount")), num(r.get("MinuteCount")),
+            num(r.get("OpenActionCount")), num(r.get("AttendeeCount")), num(r.get("LinkCount")));   // Story 7115
     }
 
     private List<Map<String, Object>> rows(String sql, Object... args) {

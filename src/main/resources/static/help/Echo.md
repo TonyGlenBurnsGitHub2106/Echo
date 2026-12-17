@@ -739,6 +739,25 @@ tap the same star again to clear it. Echo does not keep who was there.
   has notes, or one for the whole story, and tap **Bring in**. Echo asks twice. Each meeting gets the story's title, team,
   notes and links; its type is named like the story's kind of work unless you pick one. The story then leaves Daily
   Work: **Stories, Deleted** has **Restore**.
+**A meeting's own page** (since 12/17/2026, Echo 1.70.0). Tap a meeting's title, or **Open**, on the Meetings tab.
+Its row there already shows how many files, notes, lines of minutes (and open action items), people and links it has.
+The page has five tabs:
+
+- **Details:** its day, time, state, type, team, value and story. Tap a star at the top to rate it. **Edit**,
+  **Next week** and **Delete** sit above the tabs.
+- **Notes:** dated notes, as a story has. Each has an optional label and is rolled up to that label (tap to read).
+  The Fold All icon opens or folds them all. Each note has a **paperclip** for its files (add new files, or link one
+  already on the meeting), **Copy**, **Edit** and **Delete**. A meeting's old single notes box became its first note.
+- **Minutes:** **Who was there** is optional. Pick people, or type a new name and press Enter: it becomes a contact.
+  Below it are the minutes, one line each, a **note**, a **decision** or an **action item**, each with an optional person
+  (who said it, or who owns the action). An action item can have a due day, and its round tick marks it done. The
+  buttons over the list show all, decisions, action items or open actions.
+- **Links:** web links, each with an optional name, with Edit and Delete.
+- **Files:** the meeting's files, the same as a story's Files tab (upload, scan, paste a picture, categories,
+  versions, view, download).
+
+**Print** on a meeting's page prints the whole meeting. Bring in from stories now carries a story's notes, links and
+files onto the meetings it makes. A file goes to the meeting holding the note it was on.
 **A story's files.** The **Files** tab (since 12/04/2026, Story 6949) works just like a solution's Files tab.
 The tab's label shows how many files the story has.
 

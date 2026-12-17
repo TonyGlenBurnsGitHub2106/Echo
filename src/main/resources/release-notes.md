@@ -6,6 +6,17 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.70.0 (2026-12-17)
+
+- Every meeting has a **page of its own**: tap its title (or **Open**) on the Meetings tab. Its tabs are **Details**, **Notes**, **Minutes**, **Links** and **Files**.
+- **Files:** the Files tab works the same as a story's. You can upload, scan, paste a picture, file into categories, keep versions, view and download. A meeting's row on the Meetings tab shows how many files it has.
+- **Notes:** many dated notes, like a story's, each with an optional label, formatted, and rolled up to the label. Each note has a paperclip for its files, Copy, Edit and Delete. A meeting's old single Notes box became its first note.
+- **Minutes:** an optional **Who was there** list (pick people, or type a new name and it becomes a contact). Below it are the minutes, one line each: a **note**, a **decision** or an **action item**. Each line can name a person (who said it, or who owns the action). An action item can have a due day and a tick for done. You can filter to decisions, action items or open actions.
+- **Links:** web links on a meeting, each with a name if you like, plus Edit and Delete.
+- **Bring in from stories** now carries a story's notes as real notes, its links as links, and its **files** onto the meetings. A file follows the note it was on. The Description becomes a note.
+- Print on a meeting's page prints the whole meeting: who was there, the minutes, the notes, the links and the files.
+- Fixed: pressing Enter while picking people in a sheet no longer saves the sheet. It adds the person.
+
 ## 1.69.0 (2026-12-17)
 
 - Daily Work has a **Meetings** tab. Each meeting has its day and start time, a **type** (pick one or **+ Add** a new one), a team, notes and a **value of 1 to 5 stars**. Tap a star on the row to rate it, and tap the same star again to clear it. Nobody's attendance is kept.

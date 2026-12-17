@@ -282,9 +282,16 @@
         if (m.state === 'cancelled') meta.push('<span class="dwi-chip warn" data-testid="dwm-cancelled">Cancelled: ' + esc(m.cancelledReason || '') + '</span>');
         if (m.entryId) meta.push('<a class="dwi-chip" href="/daily-work/story.html?id=' + m.entryId + '" title="The story it is about">W-' + m.entryId + ' ' + esc(m.storyTitle || '') + '</a>');
         if (m.fromEntryId) meta.push('<span class="dwi-muted" title="Brought in from a story">from W-' + m.fromEntryId + '</span>');
+        // Leonardo Story 7115: what the meeting holds, at a glance
+        if (m.fileCount) meta.push('<span class="dwi-chip" title="Files" data-testid="dwm-files-count">&#128206; ' + m.fileCount + '</span>');
+        if (m.noteCount) meta.push('<span class="dwi-chip" title="Notes" data-testid="dwm-notes-count">&#128221; ' + m.noteCount + '</span>');
+        if (m.minuteCount) meta.push('<span class="dwi-chip' + (m.openActionCount ? ' wait' : '') + '" title="Lines in the minutes' + (m.openActionCount ? ', ' + m.openActionCount + ' open action items' : '') + '" data-testid="dwm-minutes-count">Minutes ' + m.minuteCount + (m.openActionCount ? ', ' + m.openActionCount + ' open' : '') + '</span>');
+        if (m.attendeeCount) meta.push('<span class="dwi-chip person" title="Who was there">' + m.attendeeCount + (m.attendeeCount === 1 ? ' person' : ' people') + '</span>');
+        if (m.linkCount) meta.push('<span class="dwi-chip" title="Web links">&#128279; ' + m.linkCount + '</span>');
         var acts = m.deleted
             ? '<button type="button" class="dw-hact" data-mt-do="restore" data-mt="' + m.id + '" data-testid="dwm-restore" title="Bring the meeting back">&#8634;<span>Restore</span></button>'
-            : '<button type="button" class="dw-hact" data-mt-do="view" data-mt="' + m.id + '" data-testid="dwm-view" title="View the meeting">&#128065;<span>View</span></button>' +
+            : '<a class="dw-hact" href="/daily-work/meeting.html?id=' + m.id + '" data-testid="dwm-open" title="Open the meeting on its own page">&#128196;<span>Open</span></a>' +
+              '<button type="button" class="dw-hact" data-mt-do="view" data-mt="' + m.id + '" data-testid="dwm-view" title="View the meeting">&#128065;<span>View</span></button>' +
               '<button type="button" class="dw-hact" data-mt-do="edit" data-mt="' + m.id + '" data-testid="dwm-edit" title="Edit the meeting">&#9998;<span>Edit</span></button>' +
               '<button type="button" class="dw-hact" data-mt-do="again" data-mt="' + m.id + '" data-testid="dwm-again" title="The same meeting a week later: opens a new one to save">&#10133;<span>Next week</span></button>';
         return '<div class="dwm-row' + cls + (isOpen ? '' : ' folded') + (m.deleted ? ' deleted' : '') + '" data-mt-row="' + m.id + '" data-testid="dwm-row">' +
@@ -293,7 +300,8 @@
                     '<span class="dwi-fold-chev">&#9660;</span></button>' : '<span class="dwm-fold-none"></span>') +
                 '<span class="dwm-day" title="' + esc(dayLabel(d)) + '">' + esc(short(d)) + (m.startTime ? '<br><span class="dwm-time">' + esc(clock(m.startTime)) + '</span>' : '') + '</span>' +
                 '<div class="dwm-main">' +
-                    '<div class="dwm-title" data-testid="dwm-title"><span class="dw-num">' + num(m) + '</span> ' + esc(m.title) + (m.state === 'held' ? ' <span class="dwm-done" title="Held: it counts as work done that day">&#10003;</span>' : '') + '</div>' +
+                    '<div class="dwm-title" data-testid="dwm-title">' + (m.deleted ? '<span class="dw-num">' + num(m) + '</span> ' + esc(m.title)
+                        : '<a class="dwm-title-a" href="/daily-work/meeting.html?id=' + m.id + '" title="Open the meeting: notes, minutes, links, files" data-testid="dwm-open-title"><span class="dw-num">' + num(m) + '</span> ' + esc(m.title) + '</a>') + (m.state === 'held' ? ' <span class="dwm-done" title="Held: it counts as work done that day">&#10003;</span>' : '') + '</div>' +
                     '<div class="dwi-meta">' + meta.join('') + '</div>' +
                 '</div>' +
                 (m.deleted ? '' : starsHtml(m)) +
@@ -503,7 +511,8 @@
                 { label: 'Notes', type: 'html', html: m.notes ? '<div class="sl-md">' + md(m.notes) + '</div>' : '' },
                 { label: 'Brought in from', value: m.fromEntryId ? 'Story W-' + m.fromEntryId : '' }
             ],
-            onEdit: m.deleted ? null : function () { edit(m.id); }
+            onEdit: m.deleted ? null : function () { edit(m.id); },
+            onOpen: m.deleted ? null : function () { window.location.href = '/daily-work/meeting.html?id=' + m.id; }   // Story 7115
         });
     }
 
@@ -558,8 +567,9 @@
                         '<select id="dwmStory" data-testid="dwm-f-story" data-ps-placeholder="No story">' + '<option value=""></option>' +
                             stories.map(function (s) { return opt(s.id, 'W-' + s.id + ' ' + (s.title || s.workDone || ''), String(m.entryId) === String(s.id)); }).join('') + '</select></div>' +
                 '</div>' +
-                '<label class="dw-nm-label" for="dwmNotes">Notes</label>' +
-                '<textarea id="dwmNotes" class="dw-nm-text" rows="7" data-testid="dwm-f-notes" placeholder="Agenda, what was decided, what you took away">' + esc(m.notes || '') + '</textarea>' +
+                // Story 7115: a meeting has many dated notes (its own page, Notes tab); a new one may start with its first
+                (id ? '' : '<label class="dw-nm-label" for="dwmNotes">First note (optional)</label>' +
+                '<textarea id="dwmNotes" class="dw-nm-text" rows="6" data-testid="dwm-f-notes" placeholder="Agenda, what was decided, what you took away">' + esc(m.notes || '') + '</textarea>') +
                 '<label class="dwi-check dwm-cancel-check"><input type="checkbox" id="dwmCancelled" data-testid="dwm-f-cancelled"' + (m.cancelled ? ' checked' : '') + '> It was cancelled (it then does not count as work done)</label>' +
                 '<div id="dwmReasonBox"' + (m.cancelled ? '' : ' hidden') + '>' +
                     '<label class="dw-nm-label" for="dwmReason">Why it was cancelled <span class="dw-req">*</span></label>' +
@@ -618,7 +628,7 @@
                     rating: +sh.querySelector('#dwmRating').value || null,
                     cancelled: cancelled,
                     cancelledReason: sh.querySelector('#dwmReason').value.trim(),
-                    notes: sh.querySelector('#dwmNotes').value,
+                    notes: id ? null : sh.querySelector('#dwmNotes').value,
                     entryId: +sh.querySelector('#dwmStory').value || null
                 };
                 if (!body.title) { warn('Give the meeting a title.'); sh.querySelector('#dwmTitle').focus(); return false; }
@@ -797,7 +807,7 @@
 
     window.DWMeetings = {
         mount: mount, reload: load, reportHtml: reportHtml, held: held, upcoming: upcoming, lineHtml: lineHtml,
-        printLine: printLine, starsText: starsText, todoBand: todoBand, view: view, edit: edit, bring: bring,
+        printLine: printLine, starsText: starsText, todoBand: todoBand, view: view, edit: edit, bring: bring, again: again,
         setTeams: function (t) { M.teams = (t || []).slice(); }
     };
 })();

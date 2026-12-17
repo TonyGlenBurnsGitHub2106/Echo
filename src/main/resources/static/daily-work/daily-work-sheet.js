@@ -64,7 +64,8 @@
         mEl.addEventListener('keydown', function (e) {
             if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save(); return; }
             // Enter in a one-line box saves (a checklist item is one line).
-            if (e.key === 'Enter' && e.target && e.target.tagName === 'INPUT' && e.target.type === 'text' && !e.target.closest('.ps-popup')) {
+            if (e.key === 'Enter' && e.target && e.target.tagName === 'INPUT' && e.target.type === 'text' && !e.target.closest('.ps-popup') &&
+                !e.target.closest('.pt-wrap')) {   // Leonardo Story 7115: Enter in a chip picker (PicassoTags) adds the chip
                 e.preventDefault(); save();
             }
         });

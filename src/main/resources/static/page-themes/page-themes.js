@@ -57,7 +57,7 @@
     var PAGES = [
         { key: 'dashboard',   name: 'Dashboard',            url: '/',                               paths: ['/', '/index.html'] },
         { key: 'solutions',   name: 'Solutions',            url: '/solutions/solutions.html',       paths: ['/solutions/solutions.html', '/solutions/solution.html'], also: 'every solution' },
-        { key: 'daily-work',  name: 'Daily Work',           url: '/daily-work/daily-work.html',     paths: ['/daily-work/daily-work.html', '/daily-work/story.html'], also: 'every story page' },
+        { key: 'daily-work',  name: 'Daily Work',           url: '/daily-work/daily-work.html',     paths: ['/daily-work/daily-work.html', '/daily-work/story.html', '/daily-work/meeting.html'], also: 'every story and meeting page' },   // Story 7115: meeting pages
         { key: 'quick-launch', name: 'Manage Quick Launch', url: '/quick-launch/manage.html',       paths: ['/quick-launch/manage.html'] },
         { key: 'api-clients', name: 'API Clients',          url: '/admin/api-clients.html',         paths: ['/admin/api-clients.html'] },
         { key: 'settings',    name: 'Settings',             url: '/settings/settings.html',         paths: ['/settings/settings.html'] },

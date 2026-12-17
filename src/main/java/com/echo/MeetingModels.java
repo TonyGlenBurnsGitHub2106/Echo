@@ -26,7 +26,60 @@ public final class MeetingModels {
                           Integer teamId, String teamName, Integer rating, boolean cancelled, String cancelledReason,
                           String notes, boolean notesCut, Integer entryId, String storyTitle, Integer fromEntryId,
                           String state, boolean deleted, LocalDateTime deletedOn, String deletedBy, String createdBy,
-                          LocalDateTime createdDate, String modifiedBy, LocalDateTime modifiedDate) { }
+                          LocalDateTime createdDate, String modifiedBy, LocalDateTime modifiedDate, int noteCount,
+                          int fileCount, int minuteCount, int openActionCount, int attendeeCount, int linkCount) {
+        /** Story 7115: the shape before the counts (older callers and specs). */
+        public Meeting(int id, String title, LocalDate meetingDate, String startTime, Integer typeId, String typeName,
+                       Integer teamId, String teamName, Integer rating, boolean cancelled, String cancelledReason,
+                       String notes, boolean notesCut, Integer entryId, String storyTitle, Integer fromEntryId,
+                       String state, boolean deleted, LocalDateTime deletedOn, String deletedBy, String createdBy,
+                       LocalDateTime createdDate, String modifiedBy, LocalDateTime modifiedDate) {
+            this(id, title, meetingDate, startTime, typeId, typeName, teamId, teamName, rating, cancelled, cancelledReason,
+                notes, notesCut, entryId, storyTitle, fromEntryId, state, deleted, deletedOn, deletedBy, createdBy,
+                createdDate, modifiedBy, modifiedDate, 0, 0, 0, 0, 0, 0);
+        }
+    }
+
+    // ---- Leonardo Story 7115: a meeting's notes, who was there, minutes, links and files on notes ----------------------
+    // Tony (2026-12-17): "Meetings need files attached ... They need notes. I need to be able to record what minutes of a
+    // meeting with contacts if I choose to." and "Also, make a place to put web links".
+
+    /** A dated note (formatted text); label blank = its first line shows. */
+    public record Note(int id, int meetingId, LocalDate noteDate, String label, String text, String createdBy,
+                       LocalDateTime createdDate, String modifiedBy, LocalDateTime modifiedDate) { }
+
+    /** One person who was there (a person is a ContactID). */
+    public record Attendee(int id, int contactId, String name) { }
+
+    /** One line of the minutes. kind: note | decision | action; dueDate and done only mean something on an action. */
+    public record Minute(int id, int meetingId, String kind, String text, Integer contactId, String contactName,
+                         LocalDate dueDate, boolean done, int sortOrder, String createdBy, LocalDateTime createdDate) { }
+
+    public record Link(int id, int meetingId, String url, String name, int sortOrder) { }
+
+    /** A meeting file linked to one of its notes. */
+    public record NoteFile(int noteId, int fileId, String title, String originalFileName, long sizeBytes) { }
+
+    /** Everything a meeting's own page shows (the files come from the Files tab's own calls). */
+    public record Detail(Meeting meeting, List<Note> notes, List<Attendee> attendees, List<Minute> minutes, List<Link> links,
+                         List<NoteFile> noteFiles) { }
+
+    /** A story file and where Bring in from stories puts it (stp_Meeting_FromStoryFiles). */
+    public record StoryFile(int fileId, String title, String originalFileName, String storedFolder, String storedFileName,
+                            String contentType, long sizeBytes, String notes, String uploadedBy, int meetingId,
+                            List<Integer> meetingNoteIds) { }
+
+    public record NoteDraft(String noteDate, String label, String text) { }
+
+    public record AttendeesRequest(List<Integer> contactIds) { }
+
+    public record MinuteDraft(String kind, String text, Integer contactId, String dueDate, Boolean done) { }
+
+    public record DoneRequest(Boolean done) { }
+
+    public record LinkDraft(String url, String name) { }
+
+    public record NoteFileRequest(Integer fileId) { }
 
     /** A story "Bring in from stories" offers, with how many notes it has and on how many days. */
     public record StoryCandidate(int entryId, String title, LocalDateTime workDate, Integer kindId, String kindName,

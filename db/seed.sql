@@ -551,3 +551,22 @@ BEGIN
     END CATCH
 END
 GO
+-- ---- Leonardo Story 7115 (2026-12-17): each meeting's old Notes box becomes its first dated note ----
+-- Tony chose "Many notes, like stories ... The current Notes box becomes the meeting's first note". Copied ONCE (a
+-- database mark records it), dated the meeting's day; Meeting.Notes itself is left as it was, a safety copy. A meeting
+-- that already has notes is skipped.
+IF NOT EXISTS (SELECT 1 FROM sys.extended_properties WHERE class = 0 AND name = N'Seed_MeetingNotes_FromNotes')
+BEGIN
+    INSERT INTO dbo.MeetingNote (MeetingID, NoteDate, NoteText, CreatedBy, CreatedDate)
+    SELECT m.MeetingID, m.MeetingDate, m.Notes, m.CreatedBy, m.CreatedDate
+    FROM   dbo.Meeting m
+    WHERE  NULLIF(LTRIM(RTRIM(ISNULL(m.Notes, N''))), N'') IS NOT NULL
+      AND  NOT EXISTS (SELECT 1 FROM dbo.MeetingNote n WHERE n.MeetingID = m.MeetingID)
+    BEGIN TRY
+        EXEC sys.sp_addextendedproperty @name = N'Seed_MeetingNotes_FromNotes', @value = N'Leonardo Story 7115, 2026-12-17'
+    END TRY
+    BEGIN CATCH
+        PRINT 'Could not mark the meeting notes copy as done: ' + ERROR_MESSAGE()
+    END CATCH
+END
+GO

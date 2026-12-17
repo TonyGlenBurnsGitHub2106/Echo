@@ -108,6 +108,24 @@ Nobody's attendance is kept, on purpose. Value is 1 to 5 stars, or none.
 | Stories that look like meetings | `GET $E/api/daily-work/meetings/story-candidates?q=` | none |
 | Make stories into meetings (only when Tony asks) | `POST $E/api/daily-work/meetings/from-stories` | `{"entryIds":[12],"perDay":true,"typeId":null}`; each story becomes one meeting per note day (or one in all) and is then soft-deleted. Answers `{meetingIds, storiesMoved, refused}` |
 
+**A meeting's notes, minutes, links and files (Echo 1.70.0).** Each meeting has a page of its own with these. Tony
+(2026-12-17): "Meetings need files attached ... They need notes. I need to be able to record what minutes of a meeting
+with contacts if I choose to." Who was there is optional; never fill it in unless Tony gives the names.
+
+| Do | Call | Body |
+|---|---|---|
+| Everything on a meeting | `GET $E/api/daily-work/meetings/{id}/detail` | none; `{meeting, notes, attendees, minutes, links, noteFiles}` |
+| Add a note | `POST $E/api/daily-work/meetings/{id}/notes` | `{"noteDate":"2026-12-17","label":"Optional","text":"Markdown"}` (a label alone is the note); answers `{id}` |
+| Change / delete a note | `PUT $E/api/daily-work/meetings/{id}/notes/{noteId}` / `DELETE $E/api/daily-work/meetings/notes/{noteId}` | the same body / none |
+| Who was there | `PUT $E/api/daily-work/meetings/{id}/attendees` | `{"contactIds":[3,7]}`, the WHOLE list (empty = nobody); contacts from `lookups` |
+| Add a line of the minutes | `POST $E/api/daily-work/meetings/{id}/minutes` | `{"kind":"action","text":"Send the report","contactId":7,"dueDate":"2026-12-20","done":false}`; kind note, decision or action (only an action keeps dueDate and done) |
+| Change / tick / delete a line | `PUT .../{id}/minutes/{minuteId}`, `PUT .../minutes/{minuteId}/done {"done":true}`, `DELETE .../minutes/{minuteId}` | |
+| Links | `POST .../{id}/links {"url","name"}`, `PUT .../{id}/links/{linkId}`, `DELETE .../links/{linkId}` | the same address twice is a 409 |
+| Files | `GET/POST $E/api/daily-work/meetings/{id}/files` (multipart `file`), `GET .../meetings/files/{fileId}` ... | the same as a story's files |
+| A file on a note | `POST $E/api/daily-work/meetings/notes/{noteId}/files {"fileId":12}`, `DELETE .../notes/{noteId}/files/{fileId}` | the file must be on the same meeting |
+
+A meeting's `notes` field (in lists and reports) is built from its dated notes. `notes` sent when ADDING a meeting
+becomes its first note; on a change it is ignored (change notes through the notes calls).
 The same title on the same day at the same time is refused (409). A cancelled meeting with no reason is a 400.
 ## Answers
 

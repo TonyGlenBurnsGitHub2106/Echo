@@ -1,6 +1,13 @@
 package com.echo;
 
+import com.echo.MeetingModels.AttendeesRequest;
+import com.echo.MeetingModels.Detail;
+import com.echo.MeetingModels.DoneRequest;
 import com.echo.MeetingModels.FromStoriesRequest;
+import com.echo.MeetingModels.LinkDraft;
+import com.echo.MeetingModels.MinuteDraft;
+import com.echo.MeetingModels.NoteDraft;
+import com.echo.MeetingModels.NoteFileRequest;
 import com.echo.MeetingModels.Meeting;
 import com.echo.MeetingModels.MeetingDraft;
 import com.echo.MeetingModels.RatingRequest;
@@ -36,7 +43,26 @@ import java.util.function.Supplier;
  *   POST   /api/daily-work/meetings/types               {name}: find or make one; answers {id, name}
  *   GET    /api/daily-work/meetings/story-candidates?q= stories to bring in (with no q: kind or title says meet)
  *   POST   /api/daily-work/meetings/from-stories        {entryIds, typeId?, perDay?}: make each story into meetings
- *              and soft-delete it; answers {meetingIds, storiesMoved, refused}
+ *              and soft-delete it; answers {meetingIds, storiesMoved, refused}. Since Story 7115 the story's notes, links
+ *              and files come too (a file that cannot be copied is named in refused).
+ *
+ * Leonardo Story 7115 (Tony: "Meetings need files attached ... They need notes ... minutes of a meeting with contacts if I
+ * choose to" and "make a place to put web links"):
+ *   GET    /api/daily-work/meetings/{id}/detail             {meeting, notes, attendees, minutes, links, noteFiles}
+ *   POST   /api/daily-work/meetings/{id}/notes              {noteDate, label, text}: answers {id}
+ *   PUT    /api/daily-work/meetings/{id}/notes/{noteId}     the same body
+ *   DELETE /api/daily-work/meetings/notes/{noteId}
+ *   PUT    /api/daily-work/meetings/{id}/attendees          {contactIds}: who was there, the whole list; answers {count}
+ *   POST   /api/daily-work/meetings/{id}/minutes            {kind: note|decision|action, text, contactId?, dueDate?, done?}
+ *   PUT    /api/daily-work/meetings/{id}/minutes/{minuteId} the same body
+ *   PUT    /api/daily-work/meetings/minutes/{minuteId}/done {done}: an action item only
+ *   DELETE /api/daily-work/meetings/minutes/{minuteId}
+ *   POST   /api/daily-work/meetings/{id}/links              {url, name?}
+ *   PUT    /api/daily-work/meetings/{id}/links/{linkId}     the same body
+ *   DELETE /api/daily-work/meetings/links/{linkId}
+ *   POST   /api/daily-work/meetings/notes/{noteId}/files    {fileId}: a file of the same meeting onto the note
+ *   DELETE /api/daily-work/meetings/notes/{noteId}/files/{fileId}
+ *   (the meeting's files themselves: MeetingFileController)
  *
  * Under /api/daily-work/, so an agent key that allows Daily Work reaches it too (Story 7060: Echo's users have full
  * rights to every vertical). Its reference for agents is the echo-daily-work skill.
@@ -113,6 +139,79 @@ public class MeetingController {
     @PostMapping("/from-stories")
     public ResponseEntity<?> fromStories(@RequestBody(required = false) FromStoriesRequest req) {
         return answer(() -> service.fromStories(req, user()));
+    }
+
+    // ---- Leonardo Story 7115 ----------------------------------------------------------------------------------------
+
+    @GetMapping("/{id:\\d+}/detail")
+    public ResponseEntity<?> detail(@PathVariable int id) {
+        Detail d = service.detail(id);
+        return d == null ? gone() : ResponseEntity.ok(d);
+    }
+
+    @PostMapping("/{id:\\d+}/notes")
+    public ResponseEntity<?> addNote(@PathVariable int id, @RequestBody(required = false) NoteDraft draft) {
+        return answer(() -> Map.of("id", service.saveNote(id, 0, draft, user())));
+    }
+
+    @PutMapping("/{id:\\d+}/notes/{noteId:\\d+}")
+    public ResponseEntity<?> saveNote(@PathVariable int id, @PathVariable int noteId, @RequestBody(required = false) NoteDraft draft) {
+        return answer(() -> Map.of("id", service.saveNote(id, noteId, draft, user())));
+    }
+
+    @DeleteMapping("/notes/{noteId:\\d+}")
+    public ResponseEntity<?> deleteNote(@PathVariable int noteId) {
+        return answerOrGone(() -> service.deleteNote(noteId) ? Map.of("ok", true) : null);
+    }
+
+    @PutMapping("/{id:\\d+}/attendees")
+    public ResponseEntity<?> attendees(@PathVariable int id, @RequestBody(required = false) AttendeesRequest req) {
+        return answer(() -> Map.of("count", service.setAttendees(id, req, user())));
+    }
+
+    @PostMapping("/{id:\\d+}/minutes")
+    public ResponseEntity<?> addMinute(@PathVariable int id, @RequestBody(required = false) MinuteDraft draft) {
+        return answer(() -> Map.of("id", service.saveMinute(id, 0, draft, user())));
+    }
+
+    @PutMapping("/{id:\\d+}/minutes/{minuteId:\\d+}")
+    public ResponseEntity<?> saveMinute(@PathVariable int id, @PathVariable int minuteId, @RequestBody(required = false) MinuteDraft draft) {
+        return answer(() -> Map.of("id", service.saveMinute(id, minuteId, draft, user())));
+    }
+
+    @PutMapping("/minutes/{minuteId:\\d+}/done")
+    public ResponseEntity<?> minuteDone(@PathVariable int minuteId, @RequestBody(required = false) DoneRequest req) {
+        return answerOrGone(() -> service.setMinuteDone(minuteId, req == null ? null : req.done(), user()) ? Map.of("ok", true) : null);
+    }
+
+    @DeleteMapping("/minutes/{minuteId:\\d+}")
+    public ResponseEntity<?> deleteMinute(@PathVariable int minuteId) {
+        return answerOrGone(() -> service.deleteMinute(minuteId) ? Map.of("ok", true) : null);
+    }
+
+    @PostMapping("/{id:\\d+}/links")
+    public ResponseEntity<?> addLink(@PathVariable int id, @RequestBody(required = false) LinkDraft draft) {
+        return answer(() -> Map.of("id", service.saveLink(id, 0, draft, user())));
+    }
+
+    @PutMapping("/{id:\\d+}/links/{linkId:\\d+}")
+    public ResponseEntity<?> saveLink(@PathVariable int id, @PathVariable int linkId, @RequestBody(required = false) LinkDraft draft) {
+        return answer(() -> Map.of("id", service.saveLink(id, linkId, draft, user())));
+    }
+
+    @DeleteMapping("/links/{linkId:\\d+}")
+    public ResponseEntity<?> deleteLink(@PathVariable int linkId) {
+        return answerOrGone(() -> service.deleteLink(linkId) ? Map.of("ok", true) : null);
+    }
+
+    @PostMapping("/notes/{noteId:\\d+}/files")
+    public ResponseEntity<?> linkNoteFile(@PathVariable int noteId, @RequestBody(required = false) NoteFileRequest req) {
+        return answer(() -> { service.linkNoteFile(noteId, req == null ? null : req.fileId(), user()); return Map.of("ok", true); });
+    }
+
+    @DeleteMapping("/notes/{noteId:\\d+}/files/{fileId:\\d+}")
+    public ResponseEntity<?> unlinkNoteFile(@PathVariable int noteId, @PathVariable int fileId) {
+        return answerOrGone(() -> service.unlinkNoteFile(noteId, fileId) ? Map.of("ok", true) : null);
     }
 
     // ---- answers -----------------------------------------------------------------------------------------------------

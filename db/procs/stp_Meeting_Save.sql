@@ -36,6 +36,8 @@ VERSION HISTORY
 Date        Developer    Description
 ----------  -----------  ------------------------------------------------------------------------------------------
 12/17/2026  Felix        Leonardo Story 7114 (Echo, Story 5653): new.
+12/17/2026  Felix        Leonardo Story 7115: notes live in MeetingNote now. @prmNotes on a NEW meeting becomes its first
+                         dated note (the meeting's day); on a change it is ignored. Meeting.Notes is never written.
 
 */
 
@@ -80,15 +82,17 @@ BEGIN TRY
         UPDATE dbo.Meeting
         SET    Title = @title, MeetingDate = @prmMeetingDate, StartTime = @time, MeetingTypeID = @prmMeetingTypeID,
                TeamID = @prmTeamID, Rating = @prmRating, IsCancelled = @cancel, CancelledReason = @reason,
-               Notes = @notes, DailyWorkEntryID = @prmDailyWorkEntryID, ModifiedBy = @prmUser, ModifiedDate = GETDATE()
+               DailyWorkEntryID = @prmDailyWorkEntryID, ModifiedBy = @prmUser, ModifiedDate = GETDATE()
         WHERE  MeetingID = @id
     ELSE
     BEGIN
         INSERT INTO dbo.Meeting (Title, MeetingDate, StartTime, MeetingTypeID, TeamID, Rating, IsCancelled,
-                                 CancelledReason, Notes, DailyWorkEntryID, CreatedBy)
+                                 CancelledReason, DailyWorkEntryID, CreatedBy)
         VALUES (@title, @prmMeetingDate, @time, @prmMeetingTypeID, @prmTeamID, @prmRating, @cancel,
-                @reason, @notes, @prmDailyWorkEntryID, @prmUser)
+                @reason, @prmDailyWorkEntryID, @prmUser)
         SET @id = CAST(SCOPE_IDENTITY() AS INT)
+        IF @notes IS NOT NULL   -- Story 7115: the first note
+            INSERT INTO dbo.MeetingNote (MeetingID, NoteDate, NoteText, CreatedBy) VALUES (@id, @prmMeetingDate, @notes, @prmUser)
     END
     COMMIT TRANSACTION
 END TRY

@@ -18,25 +18,30 @@ data to the meetings tab". Before this tab, meetings were logged as stories, oft
 time it met. So:
 
   @prmPerDay = 1  one meeting for each day the story has notes, holding that day's notes (a story with no notes
-                  makes one meeting on its own day, holding its Description)
-  @prmPerDay = 0  one meeting on the story's day holding the Description, then every note under its date
+                  makes one meeting on its own day)
+  @prmPerDay = 0  one meeting on the story's day holding every note
 
 Each meeting takes the story's title and team. Its type is @prmMeetingTypeID, else a type named like the story's kind
-of work (found or made). The story's links go at the end of the notes. The story is then soft-deleted (Restore on
-the Stories tab brings it back) and every meeting remembers it in FromEntryID. All in one transaction: a refusal
-saves nothing. Refused: a deleted or missing story, a story already brought in, and a meeting that would repeat a
-live one (same title, day and time). Returns MeetingID of each meeting made.
+of work (found or made). Each story note becomes a meeting note (its day and label kept, FromDailyWorkNoteID naming it),
+the story's description becomes a note labeled Description on the first meeting, and the story's links go on every
+meeting it makes. The story is then soft-deleted (Restore on the Stories tab brings it back) and every meeting
+remembers it in FromEntryID. Its files are copied after this, by the program (stp_Meeting_FromStoryFiles says which
+file goes to which meeting and note). All in one transaction: a refusal saves nothing. Refused: a deleted or missing
+story, a story already brought in, and a meeting that would repeat a live one (same title, day and time). Returns
+MeetingID of each meeting made.
 
 TEST
 ----
 
-    BEGIN TRAN; EXEC dbo.stp_Meeting_FromStory 1, NULL, 1, N'tony'; SELECT * FROM dbo.Meeting; ROLLBACK
+    BEGIN TRAN; EXEC dbo.stp_Meeting_FromStory 1, NULL, 1, N'tony'; SELECT * FROM dbo.Meeting; SELECT * FROM dbo.MeetingNote; ROLLBACK
 
 VERSION HISTORY
 
 Date        Developer    Description
 ----------  -----------  ------------------------------------------------------------------------------------------
 12/17/2026  Felix        Leonardo Story 7114 (Echo, Story 5653): new.
+12/17/2026  Felix        Leonardo Story 7115: the story's notes become meeting notes (not one Notes text), its links
+                         become meeting links, and its description a Description note; files follow in the program.
 
 */
 
@@ -57,48 +62,18 @@ BEGIN RAISERROR('That story was already brought in as a meeting. Nothing was sav
 IF @prmMeetingTypeID IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.MeetingType WHERE MeetingTypeID = @prmMeetingTypeID)
 BEGIN RAISERROR('That kind of meeting is no longer in Echo. Nothing was saved.', 16, 1) RETURN END
 
-DECLARE @nl NCHAR(1) = NCHAR(10)
 DECLARE @time VARCHAR(5) = CASE WHEN CONVERT(VARCHAR(5), @workDate, 108) = '00:00' THEN NULL ELSE CONVERT(VARCHAR(5), @workDate, 108) END
-
--- The notes, each with its date (style 101, mm/dd/yyyy) and label in bold.
-DECLARE @notes TABLE (NoteDate DATE, Body NVARCHAR(MAX), Seq INT)
-INSERT INTO @notes (NoteDate, Body, Seq)
-SELECT n.NoteDate,
-       N'**' + CONVERT(NVARCHAR(10), n.NoteDate, 101) + ISNULL(N' - ' + NULLIF(LTRIM(RTRIM(n.NoteLabel)), N''), N'') + N'**' + @nl + @nl + n.NoteText,
-       ROW_NUMBER() OVER (ORDER BY n.NoteDate, n.DailyWorkNoteID)
-FROM   dbo.DailyWorkNote n
-WHERE  n.DailyWorkEntryID = @id
-
-DECLARE @links NVARCHAR(MAX) = NULL
-IF EXISTS (SELECT 1 FROM dbo.DailyWorkEntryLink WHERE DailyWorkEntryID = @id)
-    SET @links = N'Links:' + @nl + (
-        SELECT @nl + N'- ' + CASE WHEN NULLIF(LTRIM(RTRIM(l.LinkName)), N'') IS NULL THEN l.LinkUrl
-                                  ELSE N'[' + l.LinkName + N'](' + l.LinkUrl + N')' END
-        FROM dbo.DailyWorkEntryLink l WHERE l.DailyWorkEntryID = @id ORDER BY l.SortOrder, l.DailyWorkEntryLinkID
-        FOR XML PATH(''), TYPE).value('.', 'NVARCHAR(MAX)')
+DECLARE @perDay BIT = CASE WHEN ISNULL(@prmPerDay, 1) = 1 AND EXISTS (SELECT 1 FROM dbo.DailyWorkNote WHERE DailyWorkEntryID = @id) THEN 1 ELSE 0 END
 
 -- What to make: one row per meeting.
-DECLARE @make TABLE (Seq INT IDENTITY(1,1), MeetingDate DATE, StartTime VARCHAR(5), Notes NVARCHAR(MAX))
-IF ISNULL(@prmPerDay, 1) = 1 AND EXISTS (SELECT 1 FROM @notes)
-    INSERT INTO @make (MeetingDate, StartTime, Notes)
-    SELECT d.NoteDate,
-           CASE WHEN d.NoteDate = CAST(@workDate AS DATE) THEN @time END,
-           (SELECT CASE WHEN x.Seq = (SELECT MIN(Seq) FROM @notes y WHERE y.NoteDate = d.NoteDate) THEN N'' ELSE @nl + @nl END + x.Body
-            FROM @notes x WHERE x.NoteDate = d.NoteDate ORDER BY x.Seq FOR XML PATH(''), TYPE).value('.', 'NVARCHAR(MAX)')
-    FROM (SELECT DISTINCT NoteDate FROM @notes) d
+DECLARE @make TABLE (Seq INT IDENTITY(1,1), MeetingDate DATE, StartTime VARCHAR(5), MeetingID INT NULL)
+IF @perDay = 1
+    INSERT INTO @make (MeetingDate, StartTime)
+    SELECT d.NoteDate, CASE WHEN d.NoteDate = CAST(@workDate AS DATE) THEN @time END
+    FROM (SELECT DISTINCT NoteDate FROM dbo.DailyWorkNote WHERE DailyWorkEntryID = @id) d
     ORDER BY d.NoteDate
 ELSE
-    INSERT INTO @make (MeetingDate, StartTime, Notes)
-    SELECT CAST(@workDate AS DATE), @time,
-           NULLIF(ISNULL(@desc, N'') +
-                  ISNULL((SELECT @nl + @nl + x.Body FROM @notes x ORDER BY x.Seq FOR XML PATH(''), TYPE).value('.', 'NVARCHAR(MAX)'), N''), N'')
-
--- The story's description goes on the first meeting too, when there is one per day.
-IF ISNULL(@prmPerDay, 1) = 1 AND @desc IS NOT NULL AND EXISTS (SELECT 1 FROM @notes)
-    UPDATE @make SET Notes = @desc + @nl + @nl + Notes WHERE Seq = 1
-IF @links IS NOT NULL
-    UPDATE @make SET Notes = ISNULL(Notes + @nl + @nl, N'') + @links
-UPDATE @make SET Notes = LTRIM(Notes) WHERE Notes IS NOT NULL
+    INSERT INTO @make (MeetingDate, StartTime) VALUES (CAST(@workDate AS DATE), @time)
 
 IF EXISTS (SELECT 1 FROM @make k JOIN dbo.Meeting m ON m.IsDeleted = 0 AND LOWER(m.Title) = LOWER(@title)
                                AND m.MeetingDate = k.MeetingDate AND ISNULL(m.StartTime, '') = ISNULL(k.StartTime, ''))
@@ -107,7 +82,6 @@ BEGIN
     RAISERROR(@dup, 16, 1) RETURN
 END
 
-DECLARE @made TABLE (MeetingID INT)
 SET XACT_ABORT ON
 BEGIN TRY
     BEGIN TRANSACTION
@@ -123,10 +97,35 @@ BEGIN TRY
         ELSE UPDATE dbo.MeetingType SET IsActive = 1 WHERE MeetingTypeID = @typeId AND IsActive = 0
     END
 
-    INSERT INTO dbo.Meeting (Title, MeetingDate, StartTime, MeetingTypeID, TeamID, Notes, FromEntryID, CreatedBy)
-    OUTPUT Inserted.MeetingID INTO @made (MeetingID)
-    SELECT @title, MeetingDate, StartTime, @typeId, @teamId, Notes, @id, @prmUser
-    FROM   @make ORDER BY Seq
+    DECLARE @seq INT = 1, @last INT = (SELECT MAX(Seq) FROM @make), @mid INT
+    WHILE @seq <= @last
+    BEGIN
+        INSERT INTO dbo.Meeting (Title, MeetingDate, StartTime, MeetingTypeID, TeamID, FromEntryID, CreatedBy)
+        SELECT @title, MeetingDate, StartTime, @typeId, @teamId, @id, @prmUser FROM @make WHERE Seq = @seq
+        SET @mid = CAST(SCOPE_IDENTITY() AS INT)
+        UPDATE @make SET MeetingID = @mid WHERE Seq = @seq
+        SET @seq = @seq + 1
+    END
+
+    -- The description, as the first meeting's first note.
+    IF @desc IS NOT NULL
+        INSERT INTO dbo.MeetingNote (MeetingID, NoteDate, NoteLabel, NoteText, CreatedBy)
+        SELECT MeetingID, MeetingDate, N'Description', @desc, @prmUser FROM @make WHERE Seq = 1
+
+    -- Every story note, on its day's meeting (or the one meeting).
+    INSERT INTO dbo.MeetingNote (MeetingID, NoteDate, NoteLabel, NoteText, CreatedBy, CreatedDate, FromDailyWorkNoteID)
+    SELECT CASE WHEN @perDay = 1 THEN (SELECT k.MeetingID FROM @make k WHERE k.MeetingDate = n.NoteDate)
+                ELSE (SELECT k.MeetingID FROM @make k WHERE k.Seq = 1) END,
+           n.NoteDate, NULLIF(LTRIM(RTRIM(n.NoteLabel)), N''), n.NoteText, ISNULL(n.CreatedBy, @prmUser), n.CreatedDate, n.DailyWorkNoteID
+    FROM   dbo.DailyWorkNote n
+    WHERE  n.DailyWorkEntryID = @id
+    ORDER BY n.NoteDate, n.DailyWorkNoteID
+
+    -- The story's links, on every meeting it makes.
+    INSERT INTO dbo.MeetingLink (MeetingID, LinkUrl, LinkName, SortOrder, CreatedBy)
+    SELECT k.MeetingID, l.LinkUrl, NULLIF(LTRIM(RTRIM(l.LinkName)), N''), l.SortOrder, @prmUser
+    FROM   @make k CROSS JOIN dbo.DailyWorkEntryLink l
+    WHERE  l.DailyWorkEntryID = @id
 
     UPDATE dbo.DailyWorkEntry
     SET    IsDeleted = 1, DeletedOn = GETDATE(), DeletedBy = @prmUser, ModifiedBy = @prmUser, ModifiedDate = GETDATE()
@@ -140,6 +139,6 @@ BEGIN CATCH
     RETURN
 END CATCH
 
-SELECT MeetingID FROM @made ORDER BY MeetingID
+SELECT MeetingID FROM @make ORDER BY Seq
 
 GO

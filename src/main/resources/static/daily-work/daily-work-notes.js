@@ -79,7 +79,8 @@
                 (opts.day ? '<span class="dwn-day">' + esc(usShort(n.noteDate)) + '</span>' : '') +
                 '<span class="dwn-label" data-testid="dw-note-label">' + (done ? '&#10003; ' : '') +
                     (n.itemId && !done ? '<span class="dwn-on">' + esc(n.itemTitle || 'An item') + ':</span> ' : '') + esc(labelOf(n)) + '</span>' +
-                (opts.tools === false ? '' : toolsHtml(n, opts)) +
+                // Leonardo Story 7115: a meeting's note passes its own tools (opts.toolsHtml), on the meeting's own doors
+                (opts.tools === false ? '' : (opts.toolsHtml != null ? opts.toolsHtml : toolsHtml(n, opts))) +
             '</div>' +
             filesHtml(n, opts.files) +
             (more ? '<div class="dwn-body sl-md" data-testid="dw-note-text">' + md(n.text, n.cut) + (n.cut ? '<div class="dwn-cut">(View shows all of it)</div>' : '') + '</div>' : '') +

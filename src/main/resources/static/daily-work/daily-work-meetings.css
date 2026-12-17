@@ -61,3 +61,31 @@
     .dwm-form-row > div:last-child { grid-column: 1 / -1; }
     .dwm-row-head .dw-head-acts { width: 100%; justify-content: flex-end; }
 }
+
+/* ---- Leonardo Story 7115: a meeting's own page (meeting.html) and the row's link to it ---- */
+.dwm-title-a { color: inherit; text-decoration: none; }
+.dwm-title-a:hover { text-decoration: underline; }
+.dwi-chip.mt-held { background: #DCFCE7; color: #166534; }
+.mt-head-stars { display: inline-flex; vertical-align: middle; margin-left: 4px; }
+.mt-head-stars .dwm-star { font-size: 21px; }
+.mt-people { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px; }
+.mt-minutes-head { border-top: 1px solid #E5E7EB; margin-top: 6px; }
+.mt-min-filter { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px 4px; }
+.mt-min-filter .dw-btn { padding: 4px 10px; font-size: 12.5px; }
+.mt-min-filter .dw-btn.on { background: #EFF6FF; border-color: #2563EB; color: #1D4ED8; }
+.mt-min { display: flex; align-items: flex-start; gap: 8px; padding: 7px 12px; border-top: 1px solid #EEF0F3; }
+.mt-min.done { background: #F0FDF4; box-shadow: inset 3px 0 0 #4ADE80; }
+.mt-min.done .mt-min-text { color: #4B5563; }
+.mt-min-tick-none { width: 24px; flex: 0 0 24px; }
+.mt-kind { flex: 0 0 auto; font-size: 11px; font-weight: 700; border-radius: 9px; padding: 2px 8px; margin-top: 2px; white-space: nowrap; }
+.mt-kind-note { background: #E5E7EB; color: #374151; }
+.mt-kind-decision { background: #EDE9FE; color: #5B21B6; }
+.mt-kind-action { background: #FEF3C7; color: #92400E; }
+.mt-min-main { flex: 1 1 auto; min-width: 0; }
+.mt-min-text { font-size: 13.5px; color: #111827; overflow-wrap: anywhere; white-space: pre-wrap; }
+.mt-min-textarea { min-height: 70px; resize: vertical; font-family: inherit; }
+.mt-min-action { margin-top: 4px; }
+.mt-link { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 7px 12px; border-top: 1px solid #EEF0F3; font-size: 13.5px; }
+.mt-link a { font-weight: 600; overflow-wrap: anywhere; }
+.mt-link-url { font-size: 12px; overflow-wrap: anywhere; flex: 1 1 200px; }
+.mt-link .dw-note-tools, .mt-min .dw-note-tools { margin-left: auto; }

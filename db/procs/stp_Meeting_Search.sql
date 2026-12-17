@@ -46,6 +46,9 @@ VERSION HISTORY
 Date        Developer    Description
 ----------  -----------  ------------------------------------------------------------------------------------------
 12/17/2026  Felix        Leonardo Story 7114 (Echo, Story 5653): new.
+12/17/2026  Felix        Leonardo Story 7115: Notes is built from the meeting's dated notes (MeetingNote), each under its date and
+                         label; counts of notes, files, minutes, open actions, who was there and links; words also match
+                         notes, minutes, links and the people who were there.
 
 */
 
@@ -81,8 +84,14 @@ END
 SELECT TOP (@top)
        m.MeetingID, m.Title, m.MeetingDate, m.StartTime, m.MeetingTypeID, t.TypeName, m.TeamID, tm.TeamName,
        m.Rating, m.IsCancelled, m.CancelledReason,
-       CASE WHEN @prmWithNotes = 1 OR @prmMeetingID IS NOT NULL THEN m.Notes ELSE LEFT(m.Notes, 300) END AS Notes,
-       CASE WHEN @prmWithNotes = 0 AND @prmMeetingID IS NULL AND LEN(m.Notes) > 300 THEN 1 ELSE 0 END AS NotesCut,
+       CASE WHEN @prmWithNotes = 1 OR @prmMeetingID IS NOT NULL THEN nt.Notes ELSE LEFT(nt.Notes, 300) END AS Notes,
+       CASE WHEN @prmWithNotes = 0 AND @prmMeetingID IS NULL AND LEN(nt.Notes) > 300 THEN 1 ELSE 0 END AS NotesCut,
+       (SELECT COUNT(*) FROM dbo.MeetingNote x WHERE x.MeetingID = m.MeetingID) AS NoteCount,
+       (SELECT COUNT(*) FROM dbo.MeetingFile x WHERE x.MeetingID = m.MeetingID) AS FileCount,
+       (SELECT COUNT(*) FROM dbo.MeetingMinute x WHERE x.MeetingID = m.MeetingID) AS MinuteCount,
+       (SELECT COUNT(*) FROM dbo.MeetingMinute x WHERE x.MeetingID = m.MeetingID AND x.KindCode = 'action' AND x.IsDone = 0) AS OpenActionCount,
+       (SELECT COUNT(*) FROM dbo.MeetingAttendee x WHERE x.MeetingID = m.MeetingID) AS AttendeeCount,
+       (SELECT COUNT(*) FROM dbo.MeetingLink x WHERE x.MeetingID = m.MeetingID) AS LinkCount,
        m.DailyWorkEntryID, COALESCE(NULLIF(e.Title, N''), LEFT(e.WorkDone, 200)) AS StoryTitle, m.FromEntryID,
        CASE WHEN m.IsCancelled = 1 THEN 'cancelled' WHEN m.MeetingDate <= @today THEN 'held' ELSE 'upcoming' END AS StateCode,
        m.IsDeleted, m.DeletedOn, m.DeletedBy, m.CreatedBy, m.CreatedDate, m.ModifiedBy, m.ModifiedDate
@@ -90,6 +99,12 @@ FROM   dbo.Meeting m
 LEFT JOIN dbo.MeetingType t ON t.MeetingTypeID = m.MeetingTypeID
 LEFT JOIN dbo.Team tm ON tm.TeamID = m.TeamID
 LEFT JOIN dbo.DailyWorkEntry e ON e.DailyWorkEntryID = m.DailyWorkEntryID AND e.IsDeleted = 0
+-- Story 7115: the notes, oldest first, each under its date (and label) in bold
+OUTER APPLY (SELECT NULLIF(STUFF((
+                 SELECT NCHAR(10) + NCHAR(10) + N'**' + CONVERT(NVARCHAR(10), n.NoteDate, 101) +
+                        ISNULL(N' - ' + NULLIF(LTRIM(RTRIM(n.NoteLabel)), N''), N'') + N'**' + NCHAR(10) + NCHAR(10) + n.NoteText
+                 FROM dbo.MeetingNote n WHERE n.MeetingID = m.MeetingID ORDER BY n.NoteDate, n.MeetingNoteID
+                 FOR XML PATH(''), TYPE).value('.', 'NVARCHAR(MAX)'), 1, 2, N''), N'') AS Notes) nt
 WHERE  (@prmMeetingID IS NOT NULL AND m.MeetingID = @prmMeetingID)
    OR  (@prmMeetingID IS NULL
         AND (@num IS NOT NULL AND m.MeetingID = @num AND m.IsDeleted = ISNULL(@prmDeleted, 0)
@@ -107,7 +122,13 @@ WHERE  (@prmMeetingID IS NOT NULL AND m.MeetingID = @prmMeetingID)
                  AND @num IS NULL
                  AND NOT EXISTS (SELECT 1 FROM @words w
                                  WHERE m.Title NOT LIKE N'%' + w.Word + N'%'
-                                   AND ISNULL(m.Notes, N'') NOT LIKE N'%' + w.Word + N'%'
+                                   AND NOT EXISTS (SELECT 1 FROM dbo.MeetingNote n WHERE n.MeetingID = m.MeetingID
+                                                   AND (n.NoteText LIKE N'%' + w.Word + N'%' OR ISNULL(n.NoteLabel, N'') LIKE N'%' + w.Word + N'%'))
+                                   AND NOT EXISTS (SELECT 1 FROM dbo.MeetingMinute x WHERE x.MeetingID = m.MeetingID AND x.MinuteText LIKE N'%' + w.Word + N'%')
+                                   AND NOT EXISTS (SELECT 1 FROM dbo.MeetingLink x WHERE x.MeetingID = m.MeetingID
+                                                   AND (x.LinkUrl LIKE N'%' + w.Word + N'%' OR ISNULL(x.LinkName, N'') LIKE N'%' + w.Word + N'%'))
+                                   AND NOT EXISTS (SELECT 1 FROM dbo.MeetingAttendee x JOIN dbo.Contact c ON c.ContactID = x.ContactID
+                                                   WHERE x.MeetingID = m.MeetingID AND c.ContactName LIKE N'%' + w.Word + N'%')
                                    AND ISNULL(t.TypeName, N'') NOT LIKE N'%' + w.Word + N'%'
                                    AND ISNULL(tm.TeamName, N'') NOT LIKE N'%' + w.Word + N'%'
                                    AND ISNULL(m.CancelledReason, N'') NOT LIKE N'%' + w.Word + N'%'))))
