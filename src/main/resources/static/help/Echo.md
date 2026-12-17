@@ -739,6 +739,11 @@ tap the same star again to clear it. Echo does not keep who was there.
   has notes, or one for the whole story, and tap **Bring in**. Echo asks twice. Each meeting gets the story's title, team,
   notes and links; its type is named like the story's kind of work unless you pick one. The story then leaves Daily
   Work: **Stories, Deleted** has **Restore**.
+**Word files** (since 12/17/2026, Echo 1.72.0). A Word file (.docx) on any Files tab, or on a meeting's row, has **View**
+like a PDF or a picture. View shows its text in the sepia file window: paragraphs, bulleted lists, and tables as lines
+with the cells separated by a bar. **Reader** and **Print** work on it. **Download** gives you the Word file itself. An old-style
+.doc file has only Download.
+
 **Files and When on the Meetings tab** (since 12/17/2026, Echo 1.71.0). Tap a meeting row's paperclip count, or open
 the row, to see its files. Each has **View** and **Download**. View is the sepia file window, the same one a story's,
 a review's and a meeting's Files tabs open. It is one shared window everywhere in Echo, with Download, Open folder,

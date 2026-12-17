@@ -921,7 +921,7 @@
         if (card) card.scrollIntoView({ block: 'center', behavior: 'smooth' });
     }
 
-    function fetchBlob(id) { return window.FileViewer.fetchBlob(FILE_API, id); }
+    function fetchBlob(id) { return window.FileViewer.fetchBlob(FILE_API, id, byId(id)); }   // Story 7119: a Word file's text
     function download(id) { return window.FileViewer.download(byId(id) || { id: id, originalFileName: 'file' }, FILE_API); }
     function openReader(f) { window.FileViewer.reader(f, FILE_API); }
 

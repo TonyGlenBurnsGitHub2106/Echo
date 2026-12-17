@@ -50,3 +50,7 @@
 .fv-root .sl-fv-versions-head { margin-bottom: 4px; }
 .fv-root .sl-fv-version { padding: 3px 0; }
 .fv-root .sl-fv-change { color: #6f6144; margin-left: 12px; }
+
+/* Story 7119: a Word file's text */
+.fv-root .fv-word p { margin: 0 0 12px; white-space: pre-wrap; }
+.fv-root .fv-word ul { margin: 0 0 12px 22px; padding: 0; }

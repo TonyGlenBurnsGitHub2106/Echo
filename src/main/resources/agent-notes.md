@@ -8,6 +8,10 @@
      When Echo starts on a new version it leaves each new version's section in the Rex Inbox nook (AgentNotes.java).
      tools\Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.72.0
+
+A Word file's text: `GET .../files/{fileId}/plain` on the Daily Work, Reviews and Meetings file doors (`/api/daily-work/files/`, `/api/reviews/files/`, `/api/daily-work/meetings/files/`) answers a .docx file's text as plain UTF-8. It returns 400 for any other file, and 422 when the file cannot be read. You can use it to read a Word document Tony attached without downloading it. No skill to re-install.
+
 ## 1.71.0
 
 Meetings have attendance: `PUT /api/daily-work/meetings/{id}/attendance {"attendance": "attended" | "declined" | null}`. A declined meeting counts as nothing, like a cancelled one: `when=held` and `cancelled=false` leave it out. An open meeting counts as attended once its day comes. Attended is refused before the meeting's day, and both are refused on a cancelled meeting. A meeting now carries `attendance`, and `state` can be `attended` or `declined`. Set attendance only when Tony says. Re-run `install-agent-skills.cmd` for the updated **echo-daily-work** skill.

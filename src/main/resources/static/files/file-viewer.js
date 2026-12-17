@@ -31,6 +31,9 @@
                       conf: 1, java: 1, js: 1, ts: 1, css: 1, ps1: 1, bat: 1, cmd: 1, sh: 1, py: 1, cs: 1, groovy: 1, gradle: 1,
                       kt: 1, edi: 1, x12: 1, '835': 1, '837': 1 };
     var IMAGE_EXT = { png: 1, jpg: 1, jpeg: 1, gif: 1, webp: 1, bmp: 1, svg: 1 };
+    // Leonardo Story 7119 (Tony: "How come the .docx does not have a view link on it?"): a Word file is read from its
+    // text, which the file door pulls out (GET .../files/{id}/plain, WordDocText.java) -- Leonardo's way (its Story 6820).
+    var WORD_EXT  = { docx: 1 };
     // Story 5653 / 5695 (Echo): the Reader is offered only where its own renderer cannot be steered by the file's content:
     // PDFs, pictures and plain text. Markdown and web pages are read with View, drawn the safe way.
     var READER_EXT = { pdf: 1, png: 1, jpg: 1, jpeg: 1, gif: 1, webp: 1, bmp: 1, txt: 1, log: 1, csv: 1 };
@@ -61,6 +64,7 @@
         if (MD_EXT[e]) return 'md';
         if (TEXT_EXT[e]) return 'text';
         if (IMAGE_EXT[e]) return 'image';
+        if (WORD_EXT[e]) return 'word';   // Story 7119
         var t = String(f.contentType || '').toLowerCase();
         if (t.indexOf('application/pdf') === 0) return 'pdf';
         if (t.indexOf('text/html') === 0) return 'html';
@@ -68,8 +72,8 @@
         if (t.indexOf('image/') === 0) return 'image';
         return '';
     }
-    function canPrint(f) { var k = kindOf(f); return k === 'pdf' || k === 'image' || k === 'text' || k === 'md'; }
-    function readerOk(f) { return !!READER_EXT[ext(f)]; }
+    function canPrint(f) { var k = kindOf(f); return k === 'pdf' || k === 'image' || k === 'text' || k === 'md' || k === 'word'; }
+    function readerOk(f) { return !!READER_EXT[ext(f)] || kindOf(f) === 'word'; }   // Story 7119: the Reader reads its text
 
     function noPreviewHtml(msg) {
         return '<div class="ef-pv-none" data-testid="entity-file-preview-none"><div>' + esc(msg) + '</div></div>';
@@ -127,6 +131,7 @@
         }
         return blob.text().then(function (text) {
             if (!current()) return;
+            if (kind === 'word') { drawWord(body, text, testid); return; }   // Story 7119
             var cut = text.length > TEXT_CAP;
             if (cut) text = text.slice(0, TEXT_CAP);
             body.innerHTML = '';
@@ -159,6 +164,31 @@
                 body.appendChild(note);
             }
         });
+    }
+
+    /** Story 7119: a Word file's text, paragraph by paragraph (a list paragraph as a bullet), as text -- nothing in it runs. */
+    function drawWord(body, text, testid) {
+        body.innerHTML = '';
+        var wrap = document.createElement('div');
+        wrap.className = 'sl-fileview-md fv-word';
+        wrap.setAttribute('data-testid', testid + '-word');
+        var list = null;
+        String(text || '').split(/\n{2,}/).forEach(function (para) {
+            if (!para.trim()) return;
+            if (/^- /.test(para)) {
+                if (!list) { list = document.createElement('ul'); wrap.appendChild(list); }
+                var li = document.createElement('li');
+                li.textContent = para.slice(2);
+                list.appendChild(li);
+                return;
+            }
+            list = null;
+            var p = document.createElement('p');
+            p.textContent = para;
+            wrap.appendChild(p);
+        });
+        if (!wrap.children.length) { body.innerHTML = noPreviewHtml('This Word file has no text to show. Download it to open it.'); return; }
+        body.appendChild(wrap);
     }
 
     /** Every page of a PDF drawn to the element's width, one under the next. */
@@ -200,8 +230,9 @@
 
     // ---- the bytes ---------------------------------------------------------------------------------------------------
 
-    async function fetchBlob(fileApi, id) {
-        var r = await window.LWAuth.apiGetForBlob(fileApi + id + '/content');
+    /** The bytes to draw. f (optional) is the file row: a Word file is drawn from its text (Story 7119). */
+    async function fetchBlob(fileApi, id, f) {
+        var r = await window.LWAuth.apiGetForBlob(fileApi + id + (f && kindOf(f) === 'word' ? '/plain' : '/content'));
         return (r && r.ok && r.blob) ? r.blob : null;
     }
 
@@ -220,8 +251,9 @@
 
     /** The Reader, for PDFs, pictures and plain text (READER_EXT). It fetches the file with the session. */
     function reader(f, fileApi) {
-        var url = '/reader/reader.html?src=' + encodeURIComponent(fileApi + f.id + '/content')
-                + '&type=' + encodeURIComponent(ext(f)) + '&title=' + encodeURIComponent(f.title || f.originalFileName || 'File');
+        var word = kindOf(f) === 'word';   // Story 7119: the Reader reads a Word file's text, as Leonardo's does
+        var url = '/reader/reader.html?src=' + encodeURIComponent(fileApi + f.id + (word ? '/plain' : '/content'))
+                + '&type=' + encodeURIComponent(word ? 'txt' : ext(f)) + '&title=' + encodeURIComponent(f.title || f.originalFileName || 'File');
         window.open(url, '_blank');
     }
 
@@ -313,7 +345,7 @@
         $('fvLinks').innerHTML = '';
         versions(id, $('fvVersions'));
         if (!kind) { body.innerHTML = noPreviewHtml('There is no preview for ' + (ext(f) ? 'a .' + ext(f) + ' file' : 'this file') + '. Download it to open it.'); return true; }
-        var blob = await fetchBlob(opts.fileApi, id);
+        var blob = await fetchBlob(opts.fileApi, id, f);
         if (!current()) return false;
         if (!blob) { body.innerHTML = '<div class="sl-empty">That file could not be opened.</div>'; return false; }
         await draw(body, kind, blob, f, current, function (url) { V.url = url; }, function (doc) { V.pdf = doc; }, 'files-view');

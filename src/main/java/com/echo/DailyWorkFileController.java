@@ -34,6 +34,7 @@ import java.util.Map;
  *   PUT    /api/daily-work/files/{fileId}                       {title, notes}
  *   DELETE /api/daily-work/files/{fileId}                       rows go; the bytes MOVE to the trash beside them
  *   GET    /api/daily-work/files/{fileId}/content               the bytes, ALWAYS as a download
+ *   GET    .../files/{fileId}/plain    Story 7119: a Word file's text (.docx), for View
  *   POST   /api/daily-work/files/{fileId}/versions              multipart: file, [changeNote]
  *   GET    /api/daily-work/files/{fileId}/versions              {currentVersion, versions}
  *   GET    /api/daily-work/files/versions/{versionId}/content   an earlier version's bytes, as a download
@@ -144,6 +145,13 @@ public class DailyWorkFileController {
     public ResponseEntity<?> delete(@PathVariable int fileId) throws IOException {
         service.delete(fileId);
         return ResponseEntity.ok(Map.of("ok", true, "deletedId", fileId));
+    }
+
+    /** Leonardo Story 7119: the text of a Word file (.docx), for the sepia View (WordDocText, shared by every file door). */
+    @GetMapping("/files/{fileId:\\d+}/plain")
+    public ResponseEntity<?> plain(@PathVariable int fileId) {
+        FileRow f = service.get(fileId);
+        return WordDocText.answer(service.pathOf(f), f.originalFileName());
     }
 
     @GetMapping("/files/{fileId:\\d+}/content")

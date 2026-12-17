@@ -6,6 +6,11 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.72.0 (2026-12-17)
+
+- A **Word file (.docx)** now has a **View** link on every Files tab, the same as a PDF or a picture: on a story, a review, a meeting, and on a meeting's row on the Meetings tab. View shows its text in the sepia file window: its paragraphs, bulleted lists, and tables as lines with the cells separated by a bar. **Reader** and **Print** work on it too. Download still gives you the Word file itself. (An old-style .doc file still has only Download.)
+
+
 ## 1.71.0 (2026-12-17)
 
 - Meetings tab: a meeting's row now shows its **files**. Tap the paperclip count, or open the row, and each file has **View** and **Download**. View is the same sepia window you know from a story's Files tab.
