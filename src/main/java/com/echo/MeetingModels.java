@@ -27,7 +27,19 @@ public final class MeetingModels {
                           String notes, boolean notesCut, Integer entryId, String storyTitle, Integer fromEntryId,
                           String state, boolean deleted, LocalDateTime deletedOn, String deletedBy, String createdBy,
                           LocalDateTime createdDate, String modifiedBy, LocalDateTime modifiedDate, int noteCount,
-                          int fileCount, int minuteCount, int openActionCount, int attendeeCount, int linkCount) {
+                          int fileCount, int minuteCount, int openActionCount, int attendeeCount, int linkCount,
+                          String attendance) {
+        /** Story 7118: the shape before attendance (attended | declined | null = open). */
+        public Meeting(int id, String title, LocalDate meetingDate, String startTime, Integer typeId, String typeName,
+                       Integer teamId, String teamName, Integer rating, boolean cancelled, String cancelledReason,
+                       String notes, boolean notesCut, Integer entryId, String storyTitle, Integer fromEntryId,
+                       String state, boolean deleted, LocalDateTime deletedOn, String deletedBy, String createdBy,
+                       LocalDateTime createdDate, String modifiedBy, LocalDateTime modifiedDate, int noteCount,
+                       int fileCount, int minuteCount, int openActionCount, int attendeeCount, int linkCount) {
+            this(id, title, meetingDate, startTime, typeId, typeName, teamId, teamName, rating, cancelled, cancelledReason,
+                notes, notesCut, entryId, storyTitle, fromEntryId, state, deleted, deletedOn, deletedBy, createdBy,
+                createdDate, modifiedBy, modifiedDate, noteCount, fileCount, minuteCount, openActionCount, attendeeCount, linkCount, null);
+        }
         /** Story 7115: the shape before the counts (older callers and specs). */
         public Meeting(int id, String title, LocalDate meetingDate, String startTime, Integer typeId, String typeName,
                        Integer teamId, String teamName, Integer rating, boolean cancelled, String cancelledReason,
@@ -36,7 +48,7 @@ public final class MeetingModels {
                        LocalDateTime createdDate, String modifiedBy, LocalDateTime modifiedDate) {
             this(id, title, meetingDate, startTime, typeId, typeName, teamId, teamName, rating, cancelled, cancelledReason,
                 notes, notesCut, entryId, storyTitle, fromEntryId, state, deleted, deletedOn, deletedBy, createdBy,
-                createdDate, modifiedBy, modifiedDate, 0, 0, 0, 0, 0, 0);
+                createdDate, modifiedBy, modifiedDate, 0, 0, 0, 0, 0, 0, null);
         }
     }
 
@@ -76,6 +88,9 @@ public final class MeetingModels {
     public record MinuteDraft(String kind, String text, Integer contactId, String dueDate, Boolean done) { }
 
     public record DoneRequest(Boolean done) { }
+
+    /** Story 7118: attended | declined | null (open again). */
+    public record AttendanceRequest(String attendance) { }
 
     public record LinkDraft(String url, String name) { }
 

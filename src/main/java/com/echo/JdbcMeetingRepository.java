@@ -70,6 +70,11 @@ public class JdbcMeetingRepository implements MeetingRepository {
     }
 
     @Override
+    public boolean setAttendance(int id, String code, String user) {   // Story 7118
+        return scalar("RowsAffected", "EXEC dbo.stp_Meeting_SetAttendance ?, ?, ?", id, code, user) > 0;
+    }
+
+    @Override
     public boolean delete(int id, String user) { return scalar("Deleted", "EXEC dbo.stp_Meeting_Delete ?, ?", id, user) > 0; }
 
     @Override
@@ -193,7 +198,8 @@ public class JdbcMeetingRepository implements MeetingRepository {
             numOrNull(r.get("FromEntryID")), str(r.get("StateCode")), bool(r.get("IsDeleted")), ts(r.get("DeletedOn")),
             str(r.get("DeletedBy")), str(r.get("CreatedBy")), ts(r.get("CreatedDate")), str(r.get("ModifiedBy")),
             ts(r.get("ModifiedDate")), num(r.get("NoteCount")), num(r.get("FileCount")), num(r.get("MinuteCount")),
-            num(r.get("OpenActionCount")), num(r.get("AttendeeCount")), num(r.get("LinkCount")));   // Story 7115
+            num(r.get("OpenActionCount")), num(r.get("AttendeeCount")), num(r.get("LinkCount")),   // Story 7115
+            str(r.get("AttendanceCode")));   // Story 7118
     }
 
     private List<Map<String, Object>> rows(String sql, Object... args) {

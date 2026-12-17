@@ -6,6 +6,13 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.71.0 (2026-12-17)
+
+- Meetings tab: a meeting's row now shows its **files**. Tap the paperclip count, or open the row, and each file has **View** and **Download**. View is the same sepia window you know from a story's Files tab.
+- That sepia file window is now **one shared piece of Echo**. The story, review and meeting Files tabs and the Meetings tab all open the same one, so it looks and works the same everywhere: Download, Open folder, New version, Reader, Print and earlier versions.
+- Meetings tab, **When**: a new **Done this workweek (Mon to Fri)** shows only the meetings held this week, Monday to Friday, leaving out cancelled ones. **Coming up (today on)** is now called **Today and later**. Your choice is remembered, as before.
+- Meetings: **Attended?** marks a meeting you went to (it shows **Attended**), and **Decline** marks one you did not go to after all. A declined meeting counts as nothing, like a cancelled one: it leaves the Days tab, the reports and To Do. An open meeting is taken as attended once its day comes. Both buttons are on each row of the Meetings tab and at the top of a meeting's page. Echo asks before changing either, and tapping the button again makes the meeting open again.
+
 ## 1.70.0 (2026-12-17)
 
 - Every meeting has a **page of its own**: tap its title (or **Open**) on the Meetings tab. Its tabs are **Details**, **Notes**, **Minutes**, **Links** and **Files**.

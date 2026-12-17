@@ -31,7 +31,10 @@
         todo: 'echo.dw.mt.todo.folded'    // the To Do band
     };
     var WHENS = [
-        { v: 'upcoming', label: 'Coming up (today on)' },
+        // Leonardo Story 7117 (Tony: "a remembered filter to only show meetings done in this workweek ... an option to only show
+        // today or in the future"): Done this workweek = held (not cancelled, day come) Monday to Friday of this week.
+        { v: 'workweek', label: 'Done this workweek (Mon to Fri)' },
+        { v: 'upcoming', label: 'Today and later' },
         { v: 'past', label: 'Past' },
         { v: 'week', label: 'This week' },
         { v: 'last30', label: 'Last 30 days' },
@@ -145,6 +148,7 @@
             '<b>' + esc(num(m) + ' ' + m.title) + '</b>' + (m.typeName ? ' (' + esc(m.typeName) + ')' : '') +
             (m.teamName ? ', ' + esc(m.teamName) : '') + (m.rating ? ' ' + starsText(m.rating) : '') +
             (m.state === 'cancelled' ? ' <i>cancelled: ' + esc(m.cancelledReason || '') + '</i>' : '') +
+            (m.state === 'declined' ? ' <i>declined</i>' : '') + (m.state === 'attended' ? ' <i>attended</i>' : '') +
             (opts.notes && m.notes ? '<div style="margin:2px 0 0 14px">' + md(m.notes) + '</div>' : '') + '</div>';
     }
 
@@ -164,13 +168,14 @@
     function span(f) {
         var t = today();
         if (f.when === 'week') { var m = monday(t); return { from: iso(m), to: iso(addDays(m, 6)), label: 'this week' }; }
+        if (f.when === 'workweek') { var mw = monday(t); return { from: iso(mw), to: iso(addDays(mw, 4)), label: 'done this workweek, ' + us(mw) + ' to ' + us(addDays(mw, 4)) }; }   // 7117
         if (f.when === 'last30') return { from: iso(addDays(t, -29)), to: iso(t), label: 'the last 30 days' };
         if (f.when === 'dates') {
             var a = parse(f.from) || addDays(t, -6), b = parse(f.to) || t;
             if (b < a) { var x = a; a = b; b = x; }
             return { from: iso(a), to: iso(b), label: us(a) + ' to ' + us(b) };
         }
-        return { from: null, to: null, label: f.when === 'upcoming' ? 'coming up' : (f.when === 'past' ? 'past' : 'all') };
+        return { from: null, to: null, label: f.when === 'upcoming' ? 'today and later' : (f.when === 'past' ? 'past' : 'all') };
     }
 
     function summary(f) {
@@ -217,7 +222,7 @@
     /** House rule: Fold All steps through the levels -- all folded -> groups open, rows folded -> all open -> all folded. */
     function foldNext(groups) {
         var folded = idSet(K.folded), open = idSet(K.open);
-        var anyRowOpen = M.list.some(function (m) { return open[String(m.id)] && m.notes; });
+        var anyRowOpen = M.list.some(function (m) { return open[String(m.id)] && (m.notes || m.fileCount); });   // 7116: files fold too
         if (anyRowOpen) return 'fold-all';
         var anyGroupOpen = groups.some(function (g) { return !folded[g.key]; });
         if (anyGroupOpen && groups.length) return 'open-all';
@@ -273,17 +278,20 @@
     }
 
     function rowHtml(m, open) {
-        var d = parse(m.meetingDate), cls = m.state === 'cancelled' ? ' cancelled' : (m.state === 'held' ? ' held' : ' upcoming');
-        var hasNotes = !!m.notes, isOpen = open && hasNotes;
+        var d = parse(m.meetingDate), cls = m.state === 'cancelled' || m.state === 'declined' ? ' cancelled' : (m.state === 'held' || m.state === 'attended' ? ' held' : ' upcoming');
+        // Story 7116: a row with files folds too; open, it lists them, each with the one sepia View (files/file-viewer.js)
+        var hasNotes = !!m.notes, hasFiles = !m.deleted && m.fileCount > 0, foldable = hasNotes || hasFiles, isOpen = open && foldable;
         var meta = [];
         if (m.typeName) meta.push('<span class="dwi-chip">' + esc(m.typeName) + '</span>');
         if (m.teamName) meta.push('<span class="dwi-chip person">' + esc(m.teamName) + '</span>');
         if (m.state === 'upcoming') meta.push('<span class="dwi-chip wait">Coming up</span>');
         if (m.state === 'cancelled') meta.push('<span class="dwi-chip warn" data-testid="dwm-cancelled">Cancelled: ' + esc(m.cancelledReason || '') + '</span>');
+        if (m.state === 'declined') meta.push('<span class="dwi-chip warn" data-testid="dwm-declined" title="You did not go: it is left out of the reports">Declined</span>');   // Story 7118
+        if (m.state === 'attended') meta.push('<span class="dwi-chip mt-held" data-testid="dwm-attended">&#10003; Attended</span>');
         if (m.entryId) meta.push('<a class="dwi-chip" href="/daily-work/story.html?id=' + m.entryId + '" title="The story it is about">W-' + m.entryId + ' ' + esc(m.storyTitle || '') + '</a>');
         if (m.fromEntryId) meta.push('<span class="dwi-muted" title="Brought in from a story">from W-' + m.fromEntryId + '</span>');
         // Leonardo Story 7115: what the meeting holds, at a glance
-        if (m.fileCount) meta.push('<span class="dwi-chip" title="Files" data-testid="dwm-files-count">&#128206; ' + m.fileCount + '</span>');
+        if (m.fileCount) meta.push('<button type="button" class="dwi-chip dwm-chip-btn" data-mt-do="files" data-mt="' + m.id + '" title="Show its files" data-testid="dwm-files-count">&#128206; ' + m.fileCount + '</button>');
         if (m.noteCount) meta.push('<span class="dwi-chip" title="Notes" data-testid="dwm-notes-count">&#128221; ' + m.noteCount + '</span>');
         if (m.minuteCount) meta.push('<span class="dwi-chip' + (m.openActionCount ? ' wait' : '') + '" title="Lines in the minutes' + (m.openActionCount ? ', ' + m.openActionCount + ' open action items' : '') + '" data-testid="dwm-minutes-count">Minutes ' + m.minuteCount + (m.openActionCount ? ', ' + m.openActionCount + ' open' : '') + '</span>');
         if (m.attendeeCount) meta.push('<span class="dwi-chip person" title="Who was there">' + m.attendeeCount + (m.attendeeCount === 1 ? ' person' : ' people') + '</span>');
@@ -293,32 +301,114 @@
             : '<a class="dw-hact" href="/daily-work/meeting.html?id=' + m.id + '" data-testid="dwm-open" title="Open the meeting on its own page">&#128196;<span>Open</span></a>' +
               '<button type="button" class="dw-hact" data-mt-do="view" data-mt="' + m.id + '" data-testid="dwm-view" title="View the meeting">&#128065;<span>View</span></button>' +
               '<button type="button" class="dw-hact" data-mt-do="edit" data-mt="' + m.id + '" data-testid="dwm-edit" title="Edit the meeting">&#9998;<span>Edit</span></button>' +
-              '<button type="button" class="dw-hact" data-mt-do="again" data-mt="' + m.id + '" data-testid="dwm-again" title="The same meeting a week later: opens a new one to save">&#10133;<span>Next week</span></button>';
+              '<button type="button" class="dw-hact" data-mt-do="again" data-mt="' + m.id + '" data-testid="dwm-again" title="The same meeting a week later: opens a new one to save">&#10133;<span>Next week</span></button>' +
+              attendanceButtons(m, 'dwm');
         return '<div class="dwm-row' + cls + (isOpen ? '' : ' folded') + (m.deleted ? ' deleted' : '') + '" data-mt-row="' + m.id + '" data-testid="dwm-row">' +
             '<div class="dwm-row-head">' +
-                (hasNotes ? '<button type="button" class="dwm-fold" data-mt-do="row" data-mt="' + m.id + '" data-testid="dwm-row-fold" aria-expanded="' + isOpen + '" title="' + (isOpen ? 'Fold the notes' : 'Show the notes') + '">' +
+                (foldable ? '<button type="button" class="dwm-fold" data-mt-do="row" data-mt="' + m.id + '" data-testid="dwm-row-fold" aria-expanded="' + isOpen + '" title="' + (isOpen ? 'Fold it' : 'Show its notes and files') + '">' +
                     '<span class="dwi-fold-chev">&#9660;</span></button>' : '<span class="dwm-fold-none"></span>') +
                 '<span class="dwm-day" title="' + esc(dayLabel(d)) + '">' + esc(short(d)) + (m.startTime ? '<br><span class="dwm-time">' + esc(clock(m.startTime)) + '</span>' : '') + '</span>' +
                 '<div class="dwm-main">' +
                     '<div class="dwm-title" data-testid="dwm-title">' + (m.deleted ? '<span class="dw-num">' + num(m) + '</span> ' + esc(m.title)
-                        : '<a class="dwm-title-a" href="/daily-work/meeting.html?id=' + m.id + '" title="Open the meeting: notes, minutes, links, files" data-testid="dwm-open-title"><span class="dw-num">' + num(m) + '</span> ' + esc(m.title) + '</a>') + (m.state === 'held' ? ' <span class="dwm-done" title="Held: it counts as work done that day">&#10003;</span>' : '') + '</div>' +
+                        : '<a class="dwm-title-a" href="/daily-work/meeting.html?id=' + m.id + '" title="Open the meeting: notes, minutes, links, files" data-testid="dwm-open-title"><span class="dw-num">' + num(m) + '</span> ' + esc(m.title) + '</a>') + (m.state === 'held' || m.state === 'attended' ? ' <span class="dwm-done" title="It counts as work done that day">&#10003;</span>' : '') + '</div>' +
                     '<div class="dwi-meta">' + meta.join('') + '</div>' +
                 '</div>' +
                 (m.deleted ? '' : starsHtml(m)) +
                 '<span class="dw-head-acts">' + acts + '</span>' +
             '</div>' +
             (hasNotes ? '<div class="dwm-notes sl-md" data-testid="dwm-notes">' + (isOpen ? md(m.notes) + (m.notesCut ? '<p class="dwi-muted">... (View shows all of it)</p>' : '') : '') + '</div>' : '') +
+            (hasFiles && isOpen ? '<div class="dwm-files" data-mt-files="' + m.id + '" data-testid="dwm-files">' + filesHtml(m.id) + '</div>' : '') +
         '</div>';
     }
 
     /** House rule (Story 7102): a group holding two or more rows that fold has its own Fold All icon, acting on that group. */
     function groupFoldHtml(g, open) {
-        var rows = g.items.filter(function (m) { return !!m.notes; });
+        var rows = g.items.filter(function (m) { return !!m.notes || m.fileCount > 0; });   // 7116: files fold too
         if (rows.length < 2) return '';
         var anyOpen = rows.some(function (m) { return open[String(m.id)]; });
         var tip = anyOpen ? 'Fold the meetings in this group' : 'Show the notes of every meeting in this group';
         return '<button type="button" class="dwi-iconbtn" data-mt-do="gfold" data-mt-g="' + esc(g.key) + '" data-next="' + (anyOpen ? 'fold' : 'open') +
             '" data-testid="dwm-group-fold" title="' + tip + '" aria-label="' + tip + '">' + (anyOpen ? '&#9656;&#9656;' : '&#9662;&#9662;') + '</button>';
+    }
+
+    // ---- Story 7116: a meeting's files on its row, each opened in the one sepia View (files/file-viewer.js) --------------
+    // Tony: "Daily Work Stories has a View link in files ... I want that same modal, reused, anywhere Echo has files from
+    // this point forward, starting with files on the meetings tab."
+    var FILE_API = '/api/daily-work/meetings/files/';
+    M.files = {};   // meeting id -> [file rows], read when its row opens
+
+    function filesHtml(id) {
+        var list = M.files[id];
+        if (!list) return '<div class="dwi-muted">Reading its files&hellip;</div>';
+        if (!list.length) return '<div class="dwi-muted">No files.</div>';
+        return list.map(function (f) {
+            var size = window.FileViewer ? window.FileViewer.size(f.sizeBytes) : '';
+            return '<div class="dwm-file" data-testid="dwm-file"><span class="dwm-file-name">&#128206; ' + esc(f.title || f.originalFileName) + '</span>' +
+                '<span class="dwi-muted">' + esc(size) + '</span>' +
+                '<button type="button" class="dw-hact" data-mt-fview="' + f.id + '" data-mt="' + id + '" data-testid="dwm-file-view" title="View the file">&#128065;<span>View</span></button>' +
+                '<button type="button" class="dw-hact" data-mt-fdown="' + f.id + '" data-mt="' + id + '" data-testid="dwm-file-download" title="Download the file">&#11015;<span>Download</span></button></div>';
+        }).join('');
+    }
+
+    /** Read the files of every open row that has files and none read yet, then draw them in place. */
+    function fillFiles() {
+        if (!M.host) return;
+        Array.prototype.forEach.call(M.host.querySelectorAll('[data-mt-files]'), function (el) {
+            var id = +el.getAttribute('data-mt-files');
+            if (M.files[id]) return;
+            window.LWAuth.apiGet(API + '/' + id + '/files').then(function (r) {
+                M.files[id] = r && r.ok && Array.isArray(r.data) ? r.data : [];
+                var box = M.host.querySelector('[data-mt-files="' + id + '"]');
+                if (box) box.innerHTML = filesHtml(id);
+            });
+        });
+    }
+
+    function fileAct(btn) {
+        var id = +btn.getAttribute('data-mt'), list = M.files[id] || [];
+        var fid = +(btn.getAttribute('data-mt-fview') || btn.getAttribute('data-mt-fdown'));
+        var f = list.filter(function (x) { return x.id === fid; })[0];
+        if (!f || !window.FileViewer) return;
+        if (btn.hasAttribute('data-mt-fdown')) return window.FileViewer.download(f, FILE_API);
+        return window.FileViewer.open(f, { fileApi: FILE_API, reload: async function (fileId) {
+            var r = await window.LWAuth.apiGet(API + '/' + id + '/files');
+            M.files[id] = r && r.ok && Array.isArray(r.data) ? r.data : [];
+            return M.files[id].filter(function (x) { return x.id === fileId; })[0] || null;
+        } });
+    }
+
+    // ---- Story 7118: did I attend? ------------------------------------------------------------------------------------
+    // Tony: "a meeting resolved link or something, which means I attended the meeting. I also need a declined something,
+    // meaning I did not attend it after all. Only resolved meetings or open meetings would show on reports. If open, you
+    // would assume I did attend." One pair of buttons, the stories' Resolve look, used on the Meetings tab rows and on the
+    // meeting's own page (meeting.js calls these, never a copy).
+
+    /** Attended (resolved) and Declined, for one meeting. prefix names the testids (dwm-attend, meeting-attend ...). */
+    function attendanceButtons(m, prefix, actAttr) {
+        if (!m || m.deleted || m.state === 'cancelled') return '';
+        var a = actAttr || 'data-mt-do="attend" data-mt="' + m.id + '"';
+        var attended = m.attendance === 'attended', declined = m.attendance === 'declined';
+        var future = m.meetingDate > iso(today());
+        return (future && !attended ? '' :
+                '<button type="button" class="dw-hact resolve' + (attended ? ' ready' : '') + '" ' + a + ' data-code="' + (attended ? '' : 'attended') +
+                '" data-testid="' + prefix + '-attend" aria-pressed="' + attended + '" title="' + (attended ? 'Attended. Tap to make it open again' : 'I attended this meeting') + '">&#10003;<span>' +
+                (attended ? 'Attended' : 'Attended?') + '</span></button>') +
+            '<button type="button" class="dw-hact dwm-decline' + (declined ? ' on' : '') + '" ' + a + ' data-code="' + (declined ? '' : 'declined') +
+                '" data-testid="' + prefix + '-decline" aria-pressed="' + declined + '" title="' + (declined ? 'Declined. Tap to make it open again' : 'I did not go after all: leave it out of the reports') + '">&#10005;<span>' +
+                (declined ? 'Declined' : 'Decline') + '</span></button>';
+    }
+
+    /** Set attendance after asking (a change to what the reports count); answers the fresh meeting, or null. */
+    async function setAttendance(m, code) {
+        if (!m) return null;
+        var what = code === 'attended' ? 'Mark ' + num(m) + ' ' + m.title + ' as attended?'
+                 : code === 'declined' ? 'Decline ' + num(m) + ' ' + m.title + '?\n\nYou did not go after all. It leaves the Days tab and the reports, as a cancelled meeting does.'
+                 : 'Make ' + num(m) + ' ' + m.title + ' open again?\n\nOnce its day has come, an open meeting counts as attended.';
+        if (!(await window.Picasso.yesNo(what, { title: code === 'declined' ? 'Decline' : (code ? 'Attended' : 'Open again') }))) return null;
+        var r = await window.LWAuth.apiPost(API + '/' + m.id + '/attendance', { attendance: code || null }, 'PUT');
+        if (!r || !r.ok) { await window.Picasso.error(fail(r, 'That was not saved.')); return null; }
+        changed();
+        return r.data;
     }
 
     function draw() {
@@ -334,7 +424,7 @@
         }
         html += groups.map(function (g) {
             var isFolded = !!folded[g.key];
-            var heldN = g.items.filter(function (m) { return m.state === 'held'; }).length;
+            var heldN = g.items.filter(function (m) { return m.state === 'held' || m.state === 'attended'; }).length;   // 7118
             var rated = g.items.filter(function (m) { return m.rating; });
             var avg = rated.length ? (rated.reduce(function (s, m) { return s + m.rating; }, 0) / rated.length) : 0;
             var bits = [g.items.length + (g.items.length === 1 ? ' meeting' : ' meetings')];
@@ -353,11 +443,12 @@
         }).join('');
         M.host.innerHTML = html;
         Array.prototype.forEach.call(M.host.querySelectorAll('select'), refresh);
+        fillFiles();   // Story 7116
         var c = document.getElementById('dwMeetingsCount');
         if (c) c.textContent = list.length ? '(' + list.length + (list.length === 1 ? ' meeting' : ' meetings') + ')' : '';
         var sb = document.getElementById('statusBar');
         if (sb) {
-            var heldAll = list.filter(function (m) { return m.state === 'held'; }).length;
+            var heldAll = list.filter(function (m) { return m.state === 'held' || m.state === 'attended'; }).length;
             sb.textContent = 'Echo | Daily Work | Meetings | ' + list.length + (list.length === 1 ? ' meeting' : ' meetings') +
                 (heldAll ? ', ' + heldAll + ' held' : '') + (list.length >= 500 ? ' (the newest 500)' : '');
         }
@@ -366,7 +457,7 @@
 
     async function load() {
         var f = filters(), sp = span(f), seq = ++M.seq;
-        var when = f.when === 'upcoming' || f.when === 'past' ? f.when : 'all';
+        var when = f.when === 'upcoming' || f.when === 'past' ? f.when : (f.when === 'workweek' ? 'held' : 'all');   // 7117: done = held
         var r = await window.LWAuth.apiGet(API + '?' + q({ q: f.q, when: when, from: sp.from, to: sp.to, typeId: f.typeId, teamId: f.teamId,
             cancelled: f.cancelled ? '' : 'false', deleted: f.deleted ? 'true' : '', top: 500 }));
         if (seq !== M.seq) return;
@@ -377,6 +468,7 @@
             return;
         }
         M.list = r.data;
+        M.files = {};   // Story 7116: read again when a row opens
         draw();
     }
 
@@ -392,6 +484,8 @@
         if (host.getAttribute('data-mt-wired')) return;
         host.setAttribute('data-mt-wired', '1');
         host.addEventListener('click', async function (e) {
+            var fv = e.target.closest('[data-mt-fview], [data-mt-fdown]');   // Story 7116: a meeting's file, in the one viewer
+            if (fv) { e.stopPropagation(); return fileAct(fv); }
             var star = e.target.closest('[data-mt-star]');
             if (star && star.getAttribute('data-mt')) { e.stopPropagation(); return rate(+star.getAttribute('data-mt'), +star.getAttribute('data-mt-star')); }
             var b = e.target.closest('[data-mt-do]');
@@ -411,8 +505,13 @@
                 if (what === 'view') return view(id);
                 if (what === 'edit') return edit(id);
                 if (what === 'again') return again(id);
+                if (what === 'attend') return setAttendance(M.list.filter(function (x) { return x.id === id; })[0], b.getAttribute('data-code'));
                 if (what === 'restore') return restore(id);
                 if (what === 'bring') return bring();
+                if (what === 'files') {   // Story 7116: the paperclip count opens the row to its files
+                    var of = idSet(K.open); of[String(id)] = true; setIds(K.open, of);
+                    return draw();
+                }
                 if (what === 'row') {
                     var open = idSet(K.open);
                     open[String(id)] = !open[String(id)];
@@ -503,7 +602,8 @@
             title: m.title,
             fields: [
                 { label: 'When', value: dayLabel(d) + (m.startTime ? ', ' + clock(m.startTime) : '') },
-                { label: 'State', value: m.state === 'cancelled' ? 'Cancelled: ' + (m.cancelledReason || '') : (m.state === 'held' ? 'Held (counts as work done that day)' : 'Coming up') },
+                { label: 'State', value: m.state === 'cancelled' ? 'Cancelled: ' + (m.cancelledReason || '') : (m.state === 'declined' ? 'Declined (left out of the reports)'
+                    : (m.state === 'attended' ? 'Attended' : (m.state === 'held' ? 'Held (taken as attended; counts as work done that day)' : 'Coming up'))) },
                 { label: 'Type', value: m.typeName || '' },
                 { label: 'Team', value: m.teamName || '' },
                 { label: 'Value', value: m.rating ? starsText(m.rating) + ' (' + m.rating + ' of 5)' : 'Not rated' },
@@ -762,7 +862,7 @@
         var list = M.list.slice().sort(order(asc));
         var groups = groupsOf(list, f.group, asc);
         var now = new Date();
-        var held = list.filter(function (m) { return m.state === 'held'; }).length;
+        var held = list.filter(function (m) { return m.state === 'held' || m.state === 'attended'; }).length;
         var html = '<h1>Daily Work - Meetings</h1><p>' + esc(summary(f)) + ' | ' + list.length + (list.length === 1 ? ' meeting' : ' meetings') +
             (held ? ', ' + held + ' held' : '') + ' | printed ' + esc(us(now) + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes())) + '</p>';
         if (!list.length) return html + '<p>Nothing to show.</p>';
@@ -775,7 +875,7 @@
                     var d = parse(m.meetingDate);
                     return '<tr><td ' + CELL + '>' + esc(short(d)) + (m.startTime ? '<br>' + esc(clock(m.startTime)) : '') + '</td>' +
                         '<td ' + CELL + '><b>' + esc(num(m) + ' ' + m.title) + '</b>' + (m.state === 'cancelled' ? '<br><i>Cancelled: ' + esc(m.cancelledReason || '') + '</i>' : '') +
-                            (m.state === 'upcoming' ? '<br><i>Coming up</i>' : '') + '</td>' +
+                            (m.state === 'upcoming' ? '<br><i>Coming up</i>' : '') + (m.state === 'declined' ? '<br><i>Declined</i>' : '') + (m.state === 'attended' ? '<br><i>Attended</i>' : '') + '</td>' +
                         '<td ' + CELL + '>' + esc([m.typeName, m.teamName].filter(Boolean).join(', ')) + '</td>' +
                         '<td ' + CELL + '>' + (m.rating ? starsText(m.rating) : '') + '</td>' +
                         '<td ' + CELL + '>' + (m.notes ? md(m.notes) + (m.notesCut ? '...' : '') : '') + '</td></tr>';
@@ -808,6 +908,7 @@
     window.DWMeetings = {
         mount: mount, reload: load, reportHtml: reportHtml, held: held, upcoming: upcoming, lineHtml: lineHtml,
         printLine: printLine, starsText: starsText, todoBand: todoBand, view: view, edit: edit, bring: bring, again: again,
+        attendanceButtons: attendanceButtons, setAttendance: setAttendance,   // Story 7118
         setTeams: function (t) { M.teams = (t || []).slice(); }
     };
 })();

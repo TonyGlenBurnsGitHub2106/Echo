@@ -31,6 +31,9 @@ public interface MeetingRepository {
 
     boolean setRating(int id, Integer rating, String user);
 
+    /** Story 7118: attended | declined | null (open). */
+    boolean setAttendance(int id, String code, String user);
+
     boolean delete(int id, String user);
 
     boolean restore(int id, String user);

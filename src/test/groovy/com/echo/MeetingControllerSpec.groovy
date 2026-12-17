@@ -448,4 +448,27 @@ class MeetingControllerSpec extends EchoWebSpec {
         MockHttpServletRequestBuilder b = request(HttpMethod.valueOf(method), path)
         body == null ? b : json(b, body)
     }
+
+    // ---- Story 7118: attendance ----------------------------------------------------------------------------------------
+
+    def "attendance answers the meeting, 404 when gone, 400 when refused"() {
+        given:
+        service.setAttendance(12, 'declined', 'tony') >> meeting()
+        service.setAttendance(9, 'attended', 'tony') >> null
+        service.setAttendance(12, 'maybe', 'tony') >> { throw new IllegalArgumentException('Attendance is attended, declined, or open.') }
+
+        expect:
+        mvc.perform(json(asUser(put('/api/daily-work/meetings/12/attendance')), '{"attendance":"declined"}')).andExpect(status().isOk())
+        mvc.perform(json(asUser(put('/api/daily-work/meetings/9/attendance')), '{"attendance":"attended"}')).andExpect(status().isNotFound())
+        mvc.perform(json(asUser(put('/api/daily-work/meetings/12/attendance')), '{"attendance":"maybe"}'))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath('$.error').value('Attendance is attended, declined, or open.'))
+    }
+
+    def "attendance the database refuses is a 409"() {
+        given:
+        service.setAttendance(12, 'attended', 'tony') >> { throw new SaveRefusedException('That meeting has not happened yet. Nothing was saved.') }
+
+        expect:
+        mvc.perform(json(asUser(put('/api/daily-work/meetings/12/attendance')), '{"attendance":"attended"}')).andExpect(status().isConflict())
+    }
 }

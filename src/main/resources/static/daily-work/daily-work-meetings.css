@@ -89,3 +89,15 @@
 .mt-link a { font-weight: 600; overflow-wrap: anywhere; }
 .mt-link-url { font-size: 12px; overflow-wrap: anywhere; flex: 1 1 200px; }
 .mt-link .dw-note-tools, .mt-min .dw-note-tools { margin-left: auto; }
+/* ---- Leonardo Story 7116: a meeting's files on its row, each opened in the one sepia View ---- */
+.dwm-chip-btn { border: none; cursor: pointer; font: inherit; font-size: 11px; font-weight: 600; }
+.dwm-chip-btn:hover { background: #D1D5DB; }
+.dwm-files { padding: 0 12px 10px 114px; }
+.dwm-file { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 4px 0; border-top: 1px dashed #E5E7EB; font-size: 13px; }
+.dwm-file:first-child { border-top: none; }
+.dwm-file-name { font-weight: 600; color: #111827; overflow-wrap: anywhere; flex: 1 1 200px; }
+@media (max-width: 620px) { .dwm-files { padding-left: 12px; } }
+/* ---- Leonardo Story 7118: Attended (the stories' Resolve look) and Declined ---- */
+.dw-hact.dwm-decline { color: #991B1B; border-color: #FECACA; }
+.dw-hact.dwm-decline.on { background: #991B1B; border-color: #991B1B; color: #fff; }
+.mt-attend { display: inline-flex; gap: 6px; flex-wrap: wrap; }

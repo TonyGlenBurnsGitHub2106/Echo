@@ -87,6 +87,8 @@
 
     function stateChip(m) {
         if (m.state === 'cancelled') return '<span class="dwi-chip warn" data-testid="meeting-state">Cancelled</span>';
+        if (m.state === 'declined') return '<span class="dwi-chip warn" data-testid="meeting-state">Declined</span>';   // Story 7118
+        if (m.state === 'attended') return '<span class="dwi-chip mt-held" data-testid="meeting-state">&#10003; Attended</span>';
         if (m.state === 'held') return '<span class="dwi-chip mt-held" data-testid="meeting-state">&#10003; Held</span>';
         return '<span class="dwi-chip wait" data-testid="meeting-state">Coming up</span>';
     }
@@ -107,6 +109,7 @@
             b.textContent = b.textContent.replace(/\s*\(\d+\)$/, '') + (tabs[k] ? ' (' + tabs[k] + ')' : '');
         });
         $('statusBar').textContent = 'Echo | Daily Work | ' + num(m) + ' ' + m.title;
+        $('mtAttend').innerHTML = window.DWMeetings.attendanceButtons(m, 'meeting');   // Story 7118: the shared pair
     }
 
     function starsButtons(r) {
@@ -130,7 +133,8 @@
         var m = D.meeting;
         var rows = [
             ['When', dayLabel(m.meetingDate) + (m.startTime ? ', ' + clock(m.startTime) : '')],
-            ['State', m.state === 'cancelled' ? 'Cancelled: ' + (m.cancelledReason || '') : (m.state === 'held' ? 'Held (counts as work done that day)' : 'Coming up')],
+            ['State', m.state === 'cancelled' ? 'Cancelled: ' + (m.cancelledReason || '') : (m.state === 'declined' ? 'Declined (left out of the reports)'
+                : (m.state === 'attended' ? 'Attended' : (m.state === 'held' ? 'Held (taken as attended; counts as work done that day)' : 'Coming up')))],
             ['Type', m.typeName || ''],
             ['Team', m.teamName || ''],
             ['Value', m.rating ? window.DWMeetings.starsText(m.rating) + ' (' + m.rating + ' of 5)' : 'Not rated'],
@@ -569,7 +573,7 @@
         var fr = await api('GET', API + mId + '/files');
         var files = fr && fr.ok && Array.isArray(fr.data) ? fr.data : [];
         var html = '<h1>' + esc(num(m) + ' ' + m.title) + '</h1><p>' + esc(dayLabel(m.meetingDate) + (m.startTime ? ', ' + clock(m.startTime) : '')) +
-            ' | ' + esc(m.state === 'cancelled' ? 'Cancelled: ' + (m.cancelledReason || '') : (m.state === 'held' ? 'Held' : 'Coming up')) +
+            ' | ' + esc(m.state === 'cancelled' ? 'Cancelled: ' + (m.cancelledReason || '') : (m.state === 'declined' ? 'Declined' : (m.state === 'attended' ? 'Attended' : (m.state === 'held' ? 'Held' : 'Coming up')))) +
             (m.typeName ? ' | ' + esc(m.typeName) : '') + (m.teamName ? ' | ' + esc(m.teamName) : '') + (m.rating ? ' | ' + window.DWMeetings.starsText(m.rating) : '') +
             ' | printed ' + esc(us(iso(now)) + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes())) + '</p>';
         if (D.attendees.length) html += '<h2>Who was there</h2><p>' + esc(D.attendees.map(function (a) { return a.name; }).join(', ')) + '</p>';
@@ -602,6 +606,7 @@
     function onClick(e) {
         var b;
         if ((b = e.target.closest('[data-mt-rate]'))) return rate(+b.getAttribute('data-mt-rate'));
+        if ((b = e.target.closest('[data-mt-do="attend"]'))) return window.DWMeetings.setAttendance(D.meeting, b.getAttribute('data-code'));   // Story 7118
         if ((b = e.target.closest('[data-mn-files]'))) { e.stopPropagation(); return openNoteFiles(+b.getAttribute('data-mn-files')); }
         if ((b = e.target.closest('[data-mn-copy]'))) { e.stopPropagation(); return copyNote(b, noteById(+b.getAttribute('data-mn-copy'))); }
         if ((b = e.target.closest('[data-mn-edit]'))) { e.stopPropagation(); return editNote(noteById(+b.getAttribute('data-mn-edit'))); }

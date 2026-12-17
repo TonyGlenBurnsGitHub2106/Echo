@@ -357,10 +357,10 @@
             return (by ? '<h2 ' + S.h2 + '>' + esc(k) + ' (' + groups[k].length + ')</h2>' : '') +
                 groups[k].map(function (m) { return window.DWMeetings.printLine(m, { showDay: true, notes: p.optWhat !== false }); }).join('');
         }).join('');
-        var held = list.filter(function (m) { return m.state === 'held'; }), off = list.filter(function (m) { return m.state === 'cancelled'; });
+        var held = list.filter(function (m) { return m.state === 'held' || m.state === 'attended'; }), off = list.filter(function (m) { return m.state === 'cancelled' || m.state === 'declined'; });   // 7118: declined counts as nothing
         var rated = list.filter(function (m) { return m.rating; });
         var summary = p.optSummary ? '<table style="border-collapse:collapse;font-size:10pt;margin:0 0 10px">' +
-            [['Meetings', String(list.length)], ['Held', String(held.length)], ['Cancelled', String(off.length)],
+            [['Meetings', String(list.length)], ['Held or attended', String(held.length)], ['Cancelled or declined', String(off.length)],
              ['Still to come', String(list.length - held.length - off.length)],
              ['Average value', rated.length ? (rated.reduce(function (s, m) { return s + m.rating; }, 0) / rated.length).toFixed(1) + ' of 5 (' + rated.length + ' rated)' : 'none rated']]
                 .map(function (r) { return '<tr><td style="padding:1px 12px 1px 0;color:#555">' + r[0] + '</td><td style="padding:1px 0"><b>' + esc(r[1]) + '</b></td></tr>'; }).join('') + '</table>' : '';
@@ -376,8 +376,8 @@
         function row(k, l) {
             var rated = l.filter(function (m) { return m.rating; });
             var avg = rated.length ? rated.reduce(function (s, m) { return s + m.rating; }, 0) / rated.length : 0;
-            return { k: k, n: l.length, held: l.filter(function (m) { return m.state === 'held'; }).length,
-                     off: l.filter(function (m) { return m.state === 'cancelled'; }).length, rated: rated.length, avg: avg };
+            return { k: k, n: l.length, held: l.filter(function (m) { return m.state === 'held' || m.state === 'attended'; }).length,
+                     off: l.filter(function (m) { return m.state === 'cancelled' || m.state === 'declined'; }).length, rated: rated.length, avg: avg };
         }
         var rows = Object.keys(by).map(function (k) { return row(k, by[k]); }).sort(function (a, b) { return b.avg - a.avg || b.n - a.n; });
         var all = row('All meetings', list);
@@ -388,7 +388,7 @@
                 '</td><td ' + TD + '>' + r.rated + '</td></tr>';
         }
         var body = list.length ? '<table style="border-collapse:collapse;font-size:10pt;width:100%"><thead><tr>' +
-            ['Type', 'Meetings', 'Held', 'Cancelled', 'Average value', 'Rated'].map(function (h) { return '<th ' + TH + '>' + h + '</th>'; }).join('') +
+            ['Type', 'Meetings', 'Held or attended', 'Cancelled or declined', 'Average value', 'Rated'].map(function (h) { return '<th ' + TH + '>' + h + '</th>'; }).join('') +
             '</tr></thead><tbody>' + rows.map(function (r) { return tr(r); }).join('') + tr(all, true) + '</tbody></table>' : '<p>No meetings.</p>';
         return page(kind.title, sp.label + filterLabel(p) + ' | highest value first', body, null);
     }

@@ -18,6 +18,7 @@
     <link rel="stylesheet" href="/picasso-base.css?v=6">
     <link rel="stylesheet" href="/solutions/solutions.css?v=62">
     <link rel="stylesheet" href="/files/file-kit.css?v=6">
+    <link rel="stylesheet" href="/files/file-viewer.css?v=1">
     <link rel="stylesheet" href="/contacts/entity-files.css?v=10">
     <link rel="stylesheet" href="/picasso-picker.css?v=2">
     <link rel="stylesheet" href="/picasso-select.css?v=5">
@@ -27,7 +28,7 @@
     <link rel="stylesheet" href="daily-work-items.css?v=14">
     <link rel="stylesheet" href="daily-work.css?v=23">
     <link rel="stylesheet" href="story.css?v=6">
-    <link rel="stylesheet" href="daily-work-meetings.css?v=2">
+    <link rel="stylesheet" href="daily-work-meetings.css?v=4">
     <!-- Page Themes (Story 6946): this page wears Daily Work's theme -->
     <script src="/theme-concepts/theme-concepts-data.js?v=1"></script>
     <script src="/theme-concepts/theme-concepts-more.js?v=1"></script>
@@ -48,6 +49,8 @@
     <div class="st-bar" data-testid="meeting-bar">
         <div class="st-status" id="mtStatusLine" data-testid="meeting-status"></div>
         <div class="st-actions">
+            <!-- Leonardo Story 7118: Attended / Declined, the Meetings tab's own buttons (DWMeetings.attendanceButtons) -->
+            <span class="mt-attend" id="mtAttend" data-testid="meeting-attendance"></span>
             <button type="button" class="dw-act" id="btnEdit" data-testid="meeting-edit"><span class="dw-act-ico">&#9998;</span>Edit</button>
             <button type="button" class="dw-act" id="btnAgain" data-testid="meeting-again" title="The same meeting a week later: opens a new one to save"><span class="dw-act-ico">&#10133;</span>Next week</button>
             <button type="button" class="dw-act" id="btnDelete" data-testid="meeting-delete"><span class="dw-act-ico">&#128465;</span>Delete</button>
@@ -186,7 +189,7 @@
 <script src="daily-work-notes.js?v=8"></script>
 <script src="/contacts/entity-detail.js?v=127"></script>
 <script src="/contacts/entity-detail-echo.js?v=2"></script>
-<script src="daily-work-meetings.js?v=2"></script>
+<script src="daily-work-meetings.js?v=4"></script>
 <!-- The Files tab: Daily Work's (daily-work-files.js) on the meeting's own doors and tables -->
 <script>
     window.DWFilesConfig = { ownerApi: '/api/daily-work/meetings/', fileApi: '/api/daily-work/meetings/files/',
@@ -194,7 +197,8 @@
         noteLinks: false, viewStatePrefix: 'echo.mt.files.' };
 </script>
 <script src="/files/file-kit.js?v=8"></script>
-<script src="daily-work-files.js?v=4"></script>
-<script src="meeting.js?v=1"></script>
+<script src="/files/file-viewer.js?v=1"></script>
+<script src="daily-work-files.js?v=5"></script>
+<script src="meeting.js?v=2"></script>
 </body>
 </html>

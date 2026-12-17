@@ -49,6 +49,8 @@ Date        Developer    Description
 12/17/2026  Felix        Leonardo Story 7115: Notes is built from the meeting's dated notes (MeetingNote), each under its date and
                          label; counts of notes, files, minutes, open actions, who was there and links; words also match
                          notes, minutes, links and the people who were there.
+12/17/2026  Felix        Leonardo Story 7118: AttendanceCode; StateCode declined / attended; held (work done) and
+                         cancelled = 0 leave a declined meeting out, as a cancelled one.
 
 */
 
@@ -93,7 +95,9 @@ SELECT TOP (@top)
        (SELECT COUNT(*) FROM dbo.MeetingAttendee x WHERE x.MeetingID = m.MeetingID) AS AttendeeCount,
        (SELECT COUNT(*) FROM dbo.MeetingLink x WHERE x.MeetingID = m.MeetingID) AS LinkCount,
        m.DailyWorkEntryID, COALESCE(NULLIF(e.Title, N''), LEFT(e.WorkDone, 200)) AS StoryTitle, m.FromEntryID,
-       CASE WHEN m.IsCancelled = 1 THEN 'cancelled' WHEN m.MeetingDate <= @today THEN 'held' ELSE 'upcoming' END AS StateCode,
+       CASE WHEN m.IsCancelled = 1 THEN 'cancelled' WHEN m.AttendanceCode = 'declined' THEN 'declined'
+            WHEN m.AttendanceCode = 'attended' THEN 'attended' WHEN m.MeetingDate <= @today THEN 'held' ELSE 'upcoming' END AS StateCode,
+       m.AttendanceCode,
        m.IsDeleted, m.DeletedOn, m.DeletedBy, m.CreatedBy, m.CreatedDate, m.ModifiedBy, m.ModifiedDate
 FROM   dbo.Meeting m
 LEFT JOIN dbo.MeetingType t ON t.MeetingTypeID = m.MeetingTypeID
@@ -114,8 +118,8 @@ WHERE  (@prmMeetingID IS NOT NULL AND m.MeetingID = @prmMeetingID)
                  AND (@when = 'all'
                       OR (@when = 'upcoming' AND m.MeetingDate >= @today)
                       OR (@when = 'past' AND m.MeetingDate < @today)
-                      OR (@when = 'held' AND m.IsCancelled = 0 AND m.MeetingDate <= @today))
-                 AND (ISNULL(@prmIncludeCancelled, 1) = 1 OR m.IsCancelled = 0)
+                      OR (@when = 'held' AND m.IsCancelled = 0 AND ISNULL(m.AttendanceCode, '') <> 'declined' AND m.MeetingDate <= @today))
+                 AND (ISNULL(@prmIncludeCancelled, 1) = 1 OR (m.IsCancelled = 0 AND ISNULL(m.AttendanceCode, '') <> 'declined'))
                  AND (@prmMeetingTypeID IS NULL OR m.MeetingTypeID = @prmMeetingTypeID)
                  AND (@prmTeamID IS NULL OR m.TeamID = @prmTeamID)
                  AND (@prmDailyWorkEntryID IS NULL OR m.DailyWorkEntryID = @prmDailyWorkEntryID)

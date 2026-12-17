@@ -739,6 +739,19 @@ tap the same star again to clear it. Echo does not keep who was there.
   has notes, or one for the whole story, and tap **Bring in**. Echo asks twice. Each meeting gets the story's title, team,
   notes and links; its type is named like the story's kind of work unless you pick one. The story then leaves Daily
   Work: **Stories, Deleted** has **Restore**.
+**Files and When on the Meetings tab** (since 12/17/2026, Echo 1.71.0). Tap a meeting row's paperclip count, or open
+the row, to see its files. Each has **View** and **Download**. View is the sepia file window, the same one a story's,
+a review's and a meeting's Files tabs open. It is one shared window everywhere in Echo, with Download, Open folder,
+New version, Reader, Print and earlier versions. **When** has **Done this workweek (Mon to Fri)**: only the meetings held
+Monday to Friday of this week, without cancelled ones. **Today and later** shows today's meetings and the ones to come.
+Echo remembers which you chose.
+
+**Attended and Declined** (since 12/17/2026, Echo 1.71.0). Each meeting row on the Meetings tab, and the top of a meeting's
+page, has **Attended?** and **Decline**. Attended marks a meeting you went to. Decline marks one you did not go to after all.
+A declined meeting counts as nothing, the same as a cancelled one: it leaves the Days tab, the reports and To Do. A meeting
+left open is taken as attended once its day comes, so you only need Decline for the ones you missed. Echo asks first, and
+tapping the button again makes the meeting open again. Attended waits for the meeting's day; a meeting still to come can
+be declined ahead of time.
 **A meeting's own page** (since 12/17/2026, Echo 1.70.0). Tap a meeting's title, or **Open**, on the Meetings tab.
 Its row there already shows how many files, notes, lines of minutes (and open action items), people and links it has.
 The page has five tabs:

@@ -38,6 +38,7 @@ Date        Developer    Description
 12/17/2026  Felix        Leonardo Story 7114 (Echo, Story 5653): new.
 12/17/2026  Felix        Leonardo Story 7115: notes live in MeetingNote now. @prmNotes on a NEW meeting becomes its first
                          dated note (the meeting's day); on a change it is ignored. Meeting.Notes is never written.
+12/17/2026  Felix        Leonardo Story 7118: cancelling a meeting clears its attendance.
 
 */
 
@@ -82,7 +83,9 @@ BEGIN TRY
         UPDATE dbo.Meeting
         SET    Title = @title, MeetingDate = @prmMeetingDate, StartTime = @time, MeetingTypeID = @prmMeetingTypeID,
                TeamID = @prmTeamID, Rating = @prmRating, IsCancelled = @cancel, CancelledReason = @reason,
-               DailyWorkEntryID = @prmDailyWorkEntryID, ModifiedBy = @prmUser, ModifiedDate = GETDATE()
+               DailyWorkEntryID = @prmDailyWorkEntryID,
+               AttendanceCode = CASE WHEN @cancel = 1 THEN NULL ELSE AttendanceCode END,   -- Story 7118: a cancelled meeting has no attendance
+               ModifiedBy = @prmUser, ModifiedDate = GETDATE()
         WHERE  MeetingID = @id
     ELSE
     BEGIN

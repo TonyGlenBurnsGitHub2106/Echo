@@ -124,6 +124,10 @@ with contacts if I choose to." Who was there is optional; never fill it in unles
 | Files | `GET/POST $E/api/daily-work/meetings/{id}/files` (multipart `file`), `GET .../meetings/files/{fileId}` ... | the same as a story's files |
 | A file on a note | `POST $E/api/daily-work/meetings/notes/{noteId}/files {"fileId":12}`, `DELETE .../notes/{noteId}/files/{fileId}` | the file must be on the same meeting |
 
+**Attendance (Echo 1.71.0).** `PUT $E/api/daily-work/meetings/{id}/attendance {"attendance":"attended"}` (or `"declined"`,
+or `null` for open). Declined counts as nothing (like cancelled); open is taken as attended once its day comes. Attended is
+refused before the meeting's day; both are refused on a cancelled meeting. Only when Tony says.
+
 A meeting's `notes` field (in lists and reports) is built from its dated notes. `notes` sent when ADDING a meeting
 becomes its first note; on a change it is ignored (change notes through the notes calls).
 The same title on the same day at the same time is refused (409). A cancelled meeting with no reason is a 400.

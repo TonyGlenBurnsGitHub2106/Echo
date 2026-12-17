@@ -8,6 +8,9 @@
      When Echo starts on a new version it leaves each new version's section in the Rex Inbox nook (AgentNotes.java).
      tools\Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.71.0
+
+Meetings have attendance: `PUT /api/daily-work/meetings/{id}/attendance {"attendance": "attended" | "declined" | null}`. A declined meeting counts as nothing, like a cancelled one: `when=held` and `cancelled=false` leave it out. An open meeting counts as attended once its day comes. Attended is refused before the meeting's day, and both are refused on a cancelled meeting. A meeting now carries `attendance`, and `state` can be `attended` or `declined`. Set attendance only when Tony says. Re-run `install-agent-skills.cmd` for the updated **echo-daily-work** skill.
 ## 1.70.0
 
 Meetings have notes, minutes, who was there, links and files, all under `/api/daily-work/meetings/`, which your key already reaches. `GET .../meetings/{id}/detail` answers `{meeting, notes, attendees, minutes, links, noteFiles}`. Notes: `POST .../{id}/notes {noteDate, label, text}`, `PUT .../{id}/notes/{noteId}`, `DELETE .../notes/{noteId}`. Who was there: `PUT .../{id}/attendees {contactIds}` (the whole list). Minutes: `POST .../{id}/minutes {kind: note|decision|action, text, contactId, dueDate, done}`, `PUT .../{id}/minutes/{minuteId}`, `PUT .../minutes/{minuteId}/done {done}`, `DELETE .../minutes/{minuteId}`. Links: `POST .../{id}/links {url, name}`, `PUT .../{id}/links/{linkId}`, `DELETE .../links/{linkId}`. Files: the same calls as a story's files, on `.../meetings/{id}/files` and `.../meetings/files/{fileId}`; a file on a note: `POST .../meetings/notes/{noteId}/files {fileId}`. A meeting's `notes` field is now built from its dated notes; `notes` sent with a NEW meeting becomes its first note and is ignored on a change. Re-run `install-agent-skills.cmd` for the updated **echo-daily-work** skill.

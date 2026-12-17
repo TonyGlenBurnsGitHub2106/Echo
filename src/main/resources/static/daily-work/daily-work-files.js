@@ -45,7 +45,6 @@
     var QUICK_CHIPS = 5;
     var PREVIEW_DELAY_MS = 200;
     var PREVIEW_MAX_BYTES = 40 * 1024 * 1024;
-    var TEXT_CAP = 2 * 1024 * 1024;              // characters of a text file drawn on screen
 
     var GROUPS = [
         { key: 'category', label: 'Category' },
@@ -61,19 +60,7 @@
         { key: 'type',    label: 'Type' }
     ];
 
-    var HTML_EXT  = { html: 1, htm: 1, xhtml: 1 };
-    var MD_EXT    = { md: 1, markdown: 1 };
-    var TEXT_EXT  = { txt: 1, log: 1, json: 1, xml: 1, csv: 1, tsv: 1, sql: 1, yml: 1, yaml: 1, properties: 1, ini: 1, cfg: 1,
-                      conf: 1, java: 1, js: 1, ts: 1, css: 1, ps1: 1, bat: 1, cmd: 1, sh: 1, py: 1, cs: 1, groovy: 1, gradle: 1,
-                      kt: 1, edi: 1, x12: 1, '835': 1, '837': 1 };
-    var IMAGE_EXT = { png: 1, jpg: 1, jpeg: 1, gif: 1, webp: 1, bmp: 1, svg: 1 };
-    // Story 5653 / 5695 (Echo): Echo's Reader predates Leonardo's 2026-10-29 change that made it safe for
-    // an agent's Markdown and web pages, so Echo keeps the narrower rule -- never take READER_KIND from a
-    // merge until that Reader change comes across too.
-    // The Leonardo Reader is offered only where its own renderer cannot be steered by the file's
-    // content: PDFs, pictures and plain text. Markdown and web pages -- which an outside agent can
-    // upload to a shared solution -- are read with View, drawn the safe way.
-    var READER_EXT = { pdf: 1, png: 1, jpg: 1, jpeg: 1, gif: 1, webp: 1, bmp: 1, txt: 1, log: 1, csv: 1 };
+    // Story 7116: the file kinds (and which go to the Reader) live in files/file-viewer.js, the one viewer.
 
     // ---- state ---------------------------------------------------------------------------------
 
@@ -83,8 +70,8 @@
         search: '', cats: [], split: null, pv: 0, pvSeq: 0, pvBlobUrl: null, pvPdf: null, pvWidth: 0,
         folds: null, foldsFor: 0
     };
-    var mEditId = 0, mViewId = 0, mViewUrl = null, mViewPdf = null, mViewSeq = 0, mLoading = null;
-    var _pdfReady = null, _splitReady = null;
+    var mEditId = 0, mLoading = null;
+    var _splitReady = null;
 
     var _kit = null;
     /** FileKit's chips and helpers, with Daily Work's OWN category list (never Solutions' /api/file-categories). */
@@ -157,27 +144,11 @@
         return (bytes || 0) + ' bytes';
     }
 
-    function ext(f) {
-        var m = /\.([A-Za-z0-9]+)$/.exec(f.originalFileName || '');
-        return m ? m[1].toLowerCase() : String(f.ext || '').toLowerCase();
-    }
-
-    function kindOf(f) {
-        var e = ext(f);
-        if (e === 'pdf') return 'pdf';
-        if (HTML_EXT[e]) return 'html';
-        if (MD_EXT[e]) return 'md';
-        if (TEXT_EXT[e]) return 'text';
-        if (IMAGE_EXT[e]) return 'image';
-        var t = String(f.contentType || '').toLowerCase();
-        if (t.indexOf('application/pdf') === 0) return 'pdf';
-        if (t.indexOf('text/html') === 0) return 'html';
-        if (t.indexOf('text/') === 0) return 'text';
-        if (t.indexOf('image/') === 0) return 'image';
-        return '';
-    }
-    function canPrint(f) { var k = kindOf(f); return k === 'pdf' || k === 'image' || k === 'text' || k === 'md'; }
-    function readerOk(f) { return !!READER_EXT[ext(f)]; }
+    // Story 7116: one answer everywhere -- FileViewer's
+    function ext(f) { return window.FileViewer.ext(f); }
+    function kindOf(f) { return window.FileViewer.kindOf(f); }
+    function canPrint(f) { return window.FileViewer.canPrint(f); }
+    function readerOk(f) { return window.FileViewer.readerOk(f); }
 
     function byId(id) { for (var i = 0; i < st.rows.length; i++) if (st.rows[i].id === id) return st.rows[i]; return null; }
 
@@ -299,27 +270,6 @@
         return _splitReady;
     }
 
-    /** pdf.js -- the Reader's own copy -- loaded the first time a PDF is drawn. It draws pictures of
-     *  the pages; nothing in a PDF runs. */
-    function pdfAssets() {
-        if (_pdfReady) return _pdfReady;
-        _pdfReady = new Promise(function (resolve) {
-            function ready() {
-                if (!window.pdfjsLib) { resolve(false); return; }
-                window.pdfjsLib.GlobalWorkerOptions.workerSrc = '/reader/pdf.worker.min.js?v=1';
-                window.pdfjsLib.GlobalWorkerOptions.isEvalSupported = false;
-                resolve(true);
-            }
-            if (window.pdfjsLib) { ready(); return; }
-            var sc = document.createElement('script');
-            sc.src = '/reader/pdf.min.js?v=1';
-            sc.onload = ready;
-            sc.onerror = function () { _pdfReady = null; resolve(false); };
-            document.head.appendChild(sc);
-        });
-        return _pdfReady;
-    }
-
     function attachSplit() {
         splitAssets().then(function (ok) {
             if (!ok || st.split || !st.pane.querySelector('.ef-split')) return;
@@ -433,117 +383,15 @@
         }, PREVIEW_DELAY_MS);
     }
 
-    function noPreviewHtml(msg) {
-        return '<div class="ef-pv-none" data-testid="entity-file-preview-none"><div>' + esc(msg) + '</div></div>';
-    }
-
-    /**
-     * Draw the bytes of a file into an element, by kind, so that nothing in it can run. Used by the
-     * preview pane and the View sheet alike. keepUrl / keepPdf hand back what the caller must let go
-     * of later; testid prefixes the drawn element's test id.
-     */
+    // Story 7116: drawing a file safely is FileViewer's (the View and this preview pane share it)
+    function noPreviewHtml(msg) { return window.FileViewer.noPreviewHtml(msg); }
     function draw(body, kind, blob, f, current, keepUrl, keepPdf, testid) {
-        if (kind === 'image') {
-            var url = URL.createObjectURL(blob);
-            keepUrl(url);
-            body.innerHTML = '';
-            var wrap = document.createElement('div');
-            wrap.className = 'ef-pv-img';
-            var img = document.createElement('img');
-            img.alt = f.title || '';
-            img.src = url;
-            img.setAttribute('data-testid', testid + '-image');
-            wrap.appendChild(img);
-            body.appendChild(wrap);
-            return Promise.resolve();
-        }
-        if (kind === 'pdf') {
-            return Promise.all([pdfAssets(), blob.arrayBuffer()]).then(function (res) {
-                if (!current()) return;
-                if (!res[0]) { body.innerHTML = noPreviewHtml('The PDF viewer could not load. Download the file to read it.'); return; }
-                return window.pdfjsLib.getDocument({ data: res[1], isEvalSupported: false }).promise.then(function (doc) {
-                    if (!current()) { try { doc.destroy(); } catch (e) {} return; }
-                    keepPdf(doc);
-                    return renderPdf(doc, body, current, testid);
-                });
-            }).catch(function () {
-                if (current()) body.innerHTML = noPreviewHtml('Could not show this PDF. Download it to read it.');
-            });
-        }
-        return blob.text().then(function (text) {
-            if (!current()) return;
-            var cut = text.length > TEXT_CAP;
-            if (cut) text = text.slice(0, TEXT_CAP);
-            body.innerHTML = '';
-            if (kind === 'html') {
-                // No allow-scripts and no allow-same-origin: the page is drawn, nothing in it runs, and it
-                // cannot reach this tab, its storage or its session.
-                var frame = document.createElement('iframe');
-                frame.className = 'ef-pv-frame';
-                frame.setAttribute('sandbox', '');
-                frame.setAttribute('referrerpolicy', 'no-referrer');
-                frame.setAttribute('title', f.title || 'File');
-                frame.setAttribute('data-testid', testid + '-frame');
-                frame.srcdoc = text;
-                body.appendChild(frame);
-            } else if (kind === 'md') {
-                var md = document.createElement('div');
-                md.className = 'sl-md sl-fileview-md';
-                md.setAttribute('data-testid', testid + '-text');
-                SL.renderMarkdown(md, text);
-                body.appendChild(md);
-            } else {
-                var pre = document.createElement('pre');
-                pre.className = 'ef-pv-text sl-fileview-pre';
-                pre.setAttribute('data-testid', testid + '-text');
-                pre.textContent = text;
-                body.appendChild(pre);
-            }
-            if (cut) {
-                var note = document.createElement('div');
-                note.className = 'ef-pv-none';
-                note.textContent = 'Only the first part is shown. Download the file to read all of it.';
-                body.appendChild(note);
-            }
-        });
-    }
-
-    /** Every page of a PDF drawn to the element's width, one under the next. */
-    function renderPdf(doc, body, current, testid) {
-        var top = body.scrollTop;
-        var wrap = document.createElement('div');
-        wrap.className = 'ef-pv-pages';
-        wrap.setAttribute('data-testid', testid + '-pdf');
-        body.innerHTML = '';
-        body.appendChild(wrap);
-        var width = Math.max(200, body.clientWidth - 24);
         if (body === (st.pane && st.pane.querySelector('.ef-pv-body'))) st.pvWidth = body.clientWidth;
-        var dpr = window.devicePixelRatio || 1;
-        var chain = Promise.resolve();
-        for (var i = 1; i <= doc.numPages; i++) {
-            (function (n) {
-                chain = chain.then(function () {
-                    if (!current()) return null;
-                    return doc.getPage(n).then(function (page) {
-                        if (!current()) return null;
-                        var vp = page.getViewport({ scale: width / page.getViewport({ scale: 1 }).width });
-                        var canvas = document.createElement('canvas');
-                        canvas.width = Math.floor(vp.width * dpr);
-                        canvas.height = Math.floor(vp.height * dpr);
-                        canvas.style.width = Math.floor(vp.width) + 'px';
-                        canvas.setAttribute('aria-label', 'Page ' + n);
-                        var ctx = canvas.getContext('2d');
-                        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-                        wrap.appendChild(canvas);
-                        if (n === 1 && top) body.scrollTop = top;
-                        return page.render({ canvasContext: ctx, viewport: vp }).promise;
-                    });
-                });
-            })(i);
-        }
-        return chain.catch(function () {
-            if (current() && !wrap.children.length) body.innerHTML = noPreviewHtml('Could not show this PDF.');
-        });
+        return window.FileViewer.draw(body, kind, blob, f, current, keepUrl, keepPdf, testid);
+    }
+    function renderPdf(doc, body, current, testid) {
+        if (body === (st.pane && st.pane.querySelector('.ef-pv-body'))) st.pvWidth = body.clientWidth;
+        return window.FileViewer.renderPdf(doc, body, current, testid);
     }
 
     function watchPreviewWidth() {
@@ -1073,41 +921,11 @@
         if (card) card.scrollIntoView({ block: 'center', behavior: 'smooth' });
     }
 
-    async function fetchBlob(id) {
-        var r = await window.LWAuth.apiGetForBlob(FILE_API + id + '/content');
-        return (r && r.ok && r.blob) ? r.blob : null;
-    }
-
-    async function download(id) {
-        var f = byId(id);
-        var blob = await fetchBlob(id);
-        if (!blob) { SL.toast('That file could not be downloaded.'); return; }
-        var url = URL.createObjectURL(blob);
-        var a = document.createElement('a');
-        a.href = url;
-        a.download = f ? f.originalFileName : 'file';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
-    }
-
-    /** The Leonardo Reader, for PDFs, pictures and plain text (see READER_EXT). It fetches the
-     *  attachment with the session, exactly as it reads a Leonardo File. */
-    function openReader(f) {
-        var e = ext(f);
-        var url = '/reader/reader.html?src=' + encodeURIComponent(FILE_API + f.id + '/content')
-                + '&type=' + encodeURIComponent(e) + '&title=' + encodeURIComponent(f.title || f.originalFileName || 'File');
-        window.open(url, '_blank');
-    }
+    function fetchBlob(id) { return window.FileViewer.fetchBlob(FILE_API, id); }
+    function download(id) { return window.FileViewer.download(byId(id) || { id: id, originalFileName: 'file' }, FILE_API); }
+    function openReader(f) { window.FileViewer.reader(f, FILE_API); }
 
     // ---- view: read the file here, without letting it run --------------------------------------
-
-    function releaseView() {
-        mViewSeq++;
-        if (mViewUrl) { URL.revokeObjectURL(mViewUrl); mViewUrl = null; }
-        if (mViewPdf) { try { mViewPdf.destroy(); } catch (e) {} mViewPdf = null; }
-    }
 
     /** Open a file in the View sheet; resolves once it is drawn (Print waits for that). */
     async function openFile(id) {
@@ -1123,66 +941,13 @@
         await openView(id);
     }
 
-    async function openView(id) {
-        var f = byId(id);
-        if (!f) return false;
-        var kind = kindOf(f);
-        releaseView();
-        mViewId = id;
-        var seq = mViewSeq;
-        function current() { return seq === mViewSeq && mViewId === id; }
-        $('fvTitle').textContent = f.title;
-        $('fvMeta').textContent = f.originalFileName + ' | ' + size(f.sizeBytes) + ' | ' + SL.dateTime(f.createdDate)
-            + (f.categoryName ? ' | ' + f.categoryName : ' | Staging');
-        $('fvReader').hidden = !readerOk(f);
-        $('fvPrint').hidden = !canPrint(f);
-        var body = $('fvBody');
-        body.className = 'sl-fileview-body' + (kind === 'image' ? ' image' : kind === 'html' ? ' frame' : '');
-        body.innerHTML = '<div class="sl-empty">Opening&hellip;</div>';
-        SL.open('fileViewOverlay');
-        $('fvLinks').innerHTML = '';
-        fileVersions(id, $('fvVersions'));
-
-        var blob = await fetchBlob(id);
-        if (!current()) return false;
-        if (!blob) { body.innerHTML = '<div class="sl-empty">That file could not be opened.</div>'; return false; }
-        await draw(body, kind, blob, f, current, function (url) { mViewUrl = url; }, function (doc) { mViewPdf = doc; }, 'files-view');
-        return current();
+    // Story 7116 (Tony: "I want that same modal, reused, anywhere Echo has files"): the View is FileViewer's.
+    function viewOpts() {
+        return { fileApi: FILE_API, reload: async function (id) { mLoading = load(); await mLoading; return byId(id); } };
     }
-
-    function closeView() {
-        mViewId = 0;
-        SL.close('fileViewOverlay');
-        $('fvBody').innerHTML = '';
-        $('fvLinks').innerHTML = '';
-        releaseView();
-    }
-
-    /** Print what View drew, through the Leonardo Print menu. A PDF's pages are pictures on a canvas,
-     *  which a copy of the page would lose, so they are turned into images first. Web pages are never
-     *  printed this way: their HTML would be handed to the print renderer. */
-    function printView() {
-        var f = byId(mViewId);
-        if (!f || !canPrint(f)) return;
-        var area = document.createElement('div');
-        area.id = 'slFilePrintArea';
-        area.style.display = 'none';
-        var head = document.createElement('h2');
-        head.textContent = f.title || f.originalFileName;
-        area.appendChild(head);
-        var copy = $('fvBody').cloneNode(true);
-        var live = $('fvBody').querySelectorAll('canvas');
-        Array.prototype.forEach.call(copy.querySelectorAll('canvas'), function (c, i) {
-            var img = document.createElement('img');
-            try { img.src = live[i].toDataURL('image/png'); } catch (e) { return; }
-            img.style.width = '100%';
-            c.parentNode.replaceChild(img, c);
-        });
-        area.appendChild(copy);
-        document.body.appendChild(area);
-        window.Picasso.printThisPage({ selector: '#slFilePrintArea', title: f.title || 'File' });
-        setTimeout(function () { if (area.parentNode) area.parentNode.removeChild(area); }, 2000);
-    }
+    function openView(id) { return window.FileViewer.open(byId(id), viewOpts()); }
+    function closeView() { window.FileViewer.close(); }
+    function printView() { window.FileViewer.print(); }
 
     async function printFile(id) {
         if (await openView(id)) printView();
@@ -1190,11 +955,7 @@
 
     // ---- open the folder on this computer ------------------------------------------------------
 
-    async function openFolder(id) {
-        var r = await SL.post(FILE_API + id + '/open-folder', {});
-        if (!r || !r.ok) { SL.toast(SL.failText(r, 'The folder could not be opened.')); return; }
-        SL.toast('Opened in Explorer on the computer: ' + r.data.folder);
-    }
+    function openFolder(id) { return window.FileViewer.folder(id, FILE_API); }
 
     // ---- edit (title, notes AND filing), delete, storage ---------------------------------------
 
@@ -1278,56 +1039,7 @@
         if (st.pane) drawList();
     }
 
-    // ---- versions (Solutions: solution-changes.js) ------------------------------------------------
-
-    var mVersionFile = 0;
-
-    async function fileVersions(fileId, host) {
-        host.innerHTML = '';
-        var r = await SL.get(FILE_API + fileId + '/versions');
-        if (!r || !r.ok || !r.data || !host.isConnected) return;
-        var d = r.data;
-        host.innerHTML = '<div class="sl-fv-versions" data-testid="file-view-versions">' +
-            '<div class="sl-fv-versions-head"><strong>Version ' + d.currentVersion + '</strong>' +
-            (d.versions.length ? ' <span class="sl-muted">| ' + d.versions.length + (d.versions.length === 1 ? ' earlier version' : ' earlier versions') + '</span>' : '') + '</div>' +
-            d.versions.map(function (v) {
-                return '<div class="sl-fv-version" data-testid="file-version-row">' +
-                    '<a href="#" data-version-get="' + v.id + '" data-version-name="' + esc(v.originalFileName || 'file') + '" data-testid="file-version-download">Version ' + v.versionNumber + '</a> ' +
-                    '<span class="sl-muted">' + esc([v.originalFileName, size(v.sizeBytes), SL.dateTime(v.uploadedDate), v.uploadedByName].filter(Boolean).join(' | ')) + '</span>' +
-                    (v.changeNote ? '<div class="sl-fv-change">Then: ' + esc(v.changeNote) + '</div>' : '') + '</div>';
-            }).join('') + '</div>';
-        Array.prototype.forEach.call(host.querySelectorAll('[data-version-get]'), function (a) {
-            a.addEventListener('click', function (e) { e.preventDefault(); downloadVersion(+a.getAttribute('data-version-get'), a.getAttribute('data-version-name')); });
-        });
-    }
-
-    async function downloadVersion(versionId, name) {
-        var r = await window.LWAuth.apiGetForBlob(FILE_API + 'versions/' + versionId + '/content');
-        if (!r || !r.ok || !r.blob) { window.Picasso.error('That version could not be downloaded.'); return; }
-        var url = URL.createObjectURL(r.blob);
-        var a = document.createElement('a'); a.href = url; a.download = name || 'file';
-        document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
-    }
-
-    function newVersion(fileId) {
-        mVersionFile = fileId;
-        $('nvFile').value = ''; $('nvNote').value = '';
-        SL.warn('nvWarn', '');
-        SL.open('newVersionOverlay');
-    }
-
-    async function saveVersion() {
-        var file = $('nvFile').files && $('nvFile').files[0];
-        if (!file) { SL.warn('nvWarn', 'Choose the file.'); return; }
-        var fd = new FormData();
-        fd.append('file', file);
-        if ($('nvNote').value.trim()) fd.append('changeNote', $('nvNote').value.trim());
-        var r = await window.LWAuth.apiPostForm(FILE_API + mVersionFile + '/versions', fd);
-        if (!r || !r.ok) { SL.warn('nvWarn', SL.failText(r, 'The new version was not saved.')); return; }
-        SL.close('newVersionOverlay');
-        mLoading = load(); await mLoading; await openView(mVersionFile);
-    }
+    // ---- versions: FileViewer shows them in the View and takes a New version (Story 7116) ----
 
     // ---- wiring ---------------------------------------------------------------------------------
 
@@ -1537,17 +1249,8 @@
             $('btnFileView').addEventListener('click', flipView);
             $('fileCancel').addEventListener('click', function () { SL.close('fileOverlay'); });
             $('fileSave').addEventListener('click', function () { SL.guard($('fileSave'), saveEdit); });
-            $('fvClose').addEventListener('click', closeView);
-            $('fvDownload').addEventListener('click', function () { if (mViewId) download(mViewId); });
-            $('fvNewVersion').addEventListener('click', function () { if (mViewId) newVersion(mViewId); });
-            $('nvCancel').addEventListener('click', function () { SL.close('newVersionOverlay'); });
-            $('nvSave').addEventListener('click', function () { SL.guard($('nvSave'), saveVersion); });
-            $('fvFolder').addEventListener('click', function () { if (mViewId) SL.guard($('fvFolder'), function () { return openFolder(mViewId); }); });
-            $('fvReader').addEventListener('click', function () { var f = byId(mViewId); if (f) openReader(f); });
-            $('fvPrint').addEventListener('click', printView);
+            // Story 7116: the View's own buttons, New version and its Escape are wired by FileViewer
             document.addEventListener('keydown', function (e) {
-                if (e.key === 'Escape' && $('newVersionOverlay').classList.contains('open')) { SL.close('newVersionOverlay'); return; }
-                if (e.key === 'Escape' && $('fileViewOverlay').classList.contains('open')) { closeView(); return; }
                 if ((e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || !previewing() || st.selecting) return;
                 if (!st.pane || st.pane.offsetParent === null) return;
                 var a = document.activeElement;

@@ -37,6 +37,8 @@ import java.util.function.Supplier;
  *   POST   /api/daily-work/meetings                     a new meeting (MeetingDraft); answers it
  *   PUT    /api/daily-work/meetings/{id}                the same body; changes one; answers it
  *   PUT    /api/daily-work/meetings/{id}/rating         {rating}: 1 to 5, or null for none; answers it
+ *   PUT    /api/daily-work/meetings/{id}/attendance     Story 7118: {attendance: attended | declined | null}. Declined counts
+ *              as nothing (like cancelled); open is taken as attended once its day comes
  *   DELETE /api/daily-work/meetings/{id}                soft delete
  *   POST   /api/daily-work/meetings/{id}/restore        bring a deleted one back
  *   GET    /api/daily-work/meetings/types               the kinds of meeting
@@ -111,6 +113,12 @@ public class MeetingController {
     @PutMapping("/{id:\\d+}/rating")
     public ResponseEntity<?> rating(@PathVariable int id, @RequestBody(required = false) RatingRequest req) {
         return answerOrGone(() -> service.setRating(id, req == null ? null : req.rating(), user()));
+    }
+
+    /** Story 7118: {attendance: attended | declined | null}; answers the meeting. */
+    @PutMapping("/{id:\\d+}/attendance")
+    public ResponseEntity<?> attendance(@PathVariable int id, @RequestBody(required = false) com.echo.MeetingModels.AttendanceRequest req) {
+        return answerOrGone(() -> service.setAttendance(id, req == null ? null : req.attendance(), user()));
     }
 
     @DeleteMapping("/{id:\\d+}")

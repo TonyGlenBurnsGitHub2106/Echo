@@ -1066,4 +1066,43 @@ class MeetingServiceSpec extends EchoSpockBaseSpec {
         where:
         url << ['https://a.test/x' + (char) 9 + 'y', 'https://a.test/x' + (char) 10 + 'y', 'https://a.test/x' + (char) 13 + 'y']
     }
+
+    // ---- Story 7118: attendance ----------------------------------------------------------------------------------------
+
+    def "#seq. attendance #sent is sent as #code"() {
+        when:
+        def m = service.setAttendance(4, sent, 'tony')
+
+        then:
+        1 * repo.setAttendance(4, code, 'tony') >> true
+        1 * repo.get(4) >> meeting(4)
+        m.id() == 4
+
+        where:
+        seq | sent          || code
+        1   | 'attended'    || 'attended'
+        2   | ' Declined '  || 'declined'
+        3   | null          || null
+        4   | ''            || null
+        5   | 'open'        || null
+    }
+
+    def "a bad attendance is refused before the database"() {
+        when:
+        service.setAttendance(4, 'maybe', 'tony')
+
+        then:
+        thrown(IllegalArgumentException)
+        0 * repo._
+    }
+
+    def "attendance on a gone meeting answers null"() {
+        when:
+        def m = service.setAttendance(4, 'declined', 'tony')
+
+        then:
+        1 * repo.setAttendance(4, 'declined', 'tony') >> false
+        0 * repo.get(_)
+        m == null
+    }
 }

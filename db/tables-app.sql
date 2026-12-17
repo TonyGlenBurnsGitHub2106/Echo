@@ -1921,3 +1921,16 @@ GO
 IF COL_LENGTH('dbo.MeetingNote_LOG', 'FromDailyWorkNoteID') IS NULL
     ALTER TABLE dbo.MeetingNote_LOG ADD FromDailyWorkNoteID INT NULL;
 GO
+
+-- ---- Leonardo Story 7118 (2026-12-17): did I attend? ----
+-- Tony: "a meeting resolved link or something, which means I attended the meeting. I also need a declined something,
+-- meaning I did not attend it after all. Only resolved meetings or open meetings would show on reports. If open, you
+-- would assume I did attend." AttendanceCode: NULL = open (taken as attended once its day comes), 'attended', 'declined'.
+-- A declined meeting counts as nothing, like a cancelled one. A cancelled meeting has no attendance.
+IF COL_LENGTH('dbo.Meeting', 'AttendanceCode') IS NULL
+    ALTER TABLE dbo.Meeting ADD AttendanceCode VARCHAR(10) NULL
+        CONSTRAINT CK_Meeting_Attendance CHECK (AttendanceCode IS NULL OR AttendanceCode IN ('attended', 'declined'));
+GO
+IF COL_LENGTH('dbo.Meeting_LOG', 'AttendanceCode') IS NULL
+    ALTER TABLE dbo.Meeting_LOG ADD AttendanceCode VARCHAR(10) NULL;
+GO

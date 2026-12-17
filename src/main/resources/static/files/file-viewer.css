@@ -1,0 +1,52 @@
+/* The file viewer's own look (files/file-viewer.js), Leonardo Story 7116 (Echo, Story 5653): the sepia View of a file,
+   the same on every page, whether or not the page loads solutions.css. Every rule is scoped to .fv-root (the viewer's
+   two windows), and its values are the ones solutions.css gives the Files tab's View, so the two never disagree. */
+
+.fv-root.sl-overlay { position: fixed; inset: 0; background: rgba(17,24,39,.5); display: none; align-items: center; justify-content: center; z-index: 1600; padding: 10px; }
+.fv-root.sl-overlay.open { display: flex; }
+.fv-root .sl-modal { background: #fff; border-radius: 10px; width: min(620px, 100%); max-height: 92vh; max-height: 92dvh; overflow: auto; padding: 18px 20px; box-sizing: border-box; }
+.fv-root .sl-modal h2 { margin: 0 0 14px; font-size: 17px; color: #111827; }
+.fv-root .sl-modal .fld { margin-bottom: 12px; }
+.fv-root .sl-modal .fld label { display: block; font-size: 12px; color: #4B5563; margin-bottom: 3px; font-weight: 600; }
+.fv-root .sl-modal .fld input[type="text"] { width: 100%; box-sizing: border-box; padding: 8px 9px; border: 1px solid #C9CDD6; border-radius: 4px; font: inherit; font-size: 14px; }
+.fv-root .sl-modal .warn:empty { display: none; }
+.fv-root .sl-modal .warn { background: #FEE2E2; color: #991B1B; border-radius: 5px; padding: 8px 10px; font-size: 13px; margin-bottom: 10px; }
+.fv-root .sl-modal .foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+.fv-root .sl-modal .foot .left { margin-right: auto; display: flex; flex-wrap: wrap; gap: 6px; }
+.fv-root .sl-btn { background: #E5E7EB; color: #111827; border: none; border-radius: 5px; padding: 8px 14px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.fv-root .sl-btn.primary { background: #2563EB; color: #fff; }
+.fv-root .sl-btn:disabled { opacity: .5; cursor: default; }
+.fv-root .sl-btn[hidden] { display: none; }
+.fv-root .sl-muted { color: #6B7280; font-size: 12px; }
+.fv-root .sl-empty { text-align: center; color: #6B7280; padding: 36px 12px; font-size: 13px; }
+
+/* the View: sepia */
+.fv-root .sl-modal.sl-fileview { width: min(1100px, 100%); height: 92vh; height: 92dvh; display: flex; flex-direction: column; overflow: hidden;
+                                 background: #f7f0df; color: #3b3323; }
+.fv-root .sl-modal.sl-fileview h2 { flex: 0 0 auto; overflow-wrap: anywhere; font-size: 22px; font-weight: 800; color: #3b3323; line-height: 1.25; }
+.fv-root .sl-modal.sl-fileview .sl-muted { color: #6f6144; }
+.fv-root .sl-modal.sl-fileview .foot { flex: 0 0 auto; margin: 10px -20px -18px; padding: 10px 16px; border-top: 1px solid #d8c9a6; background: #f3ead6; }
+.fv-root .sl-fileview-body { flex: 1 1 auto; min-height: 0; overflow: auto; border: 1px solid #d8c9a6; border-radius: 6px; background: #fbf6ea; }
+.fv-root .sl-fileview-body.frame { overflow: hidden; background: #fff; }
+.fv-root .sl-fileview-body.frame iframe { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
+.fv-root .sl-fileview-body.image { display: flex; align-items: center; justify-content: center; background: #efe6d3; }
+.fv-root .sl-fileview-body.image img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.fv-root .sl-fileview-pre { margin: 0; padding: 10px 12px; font: 12.5px/1.45 Consolas, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; color: #3b3323; }
+.fv-root .sl-fileview-md { font-family: Georgia, "Times New Roman", serif; font-size: 16.5px; line-height: 1.65; color: #3b3323; padding: 16px 20px; }
+.fv-root .sl-md code, .fv-root .sl-md pre { background: #efe6d3; }
+.fv-root .sl-md a { color: #9a6b2f; }
+.fv-root .sl-md th, .fv-root .sl-md td, .fv-root .sl-md hr { border-color: #d8c9a6; }
+
+/* what draw() puts in the body */
+.fv-root .ef-pv-pages { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 12px; background: #efe6d3; min-height: 100%; }
+.fv-root .ef-pv-pages canvas { display: block; max-width: 100%; height: auto; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); }
+.fv-root .ef-pv-img { padding: 12px; text-align: center; }
+.fv-root .ef-pv-img img { max-width: 100%; height: auto; }
+.fv-root .ef-pv-frame { flex: 1 1 auto; width: 100%; min-height: 100%; border: 0; background: #fff; }
+.fv-root .ef-pv-none { padding: 22px 26px; color: #6f6144; }
+
+/* versions */
+.fv-root .sl-fv-versions { margin-top: 10px; border-top: 1px solid #d8c9a6; padding-top: 8px; font-size: 13px; }
+.fv-root .sl-fv-versions-head { margin-bottom: 4px; }
+.fv-root .sl-fv-version { padding: 3px 0; }
+.fv-root .sl-fv-change { color: #6f6144; margin-left: 12px; }

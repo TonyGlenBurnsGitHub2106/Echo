@@ -50,6 +50,7 @@ public class MeetingService {
     static final int LINK_NAME_MAX = 200;
     static final int ATTENDEES_MAX = 200;
     static final Set<String> MINUTE_KINDS = Set.of("note", "decision", "action");
+    static final Set<String> ATTENDANCE = Set.of("attended", "declined");   // Story 7118
 
     private final MeetingRepository repo;
     private final MeetingFileService files;   // Story 7115: Bring in from stories copies a story's files onto its meetings
@@ -114,6 +115,14 @@ public class MeetingService {
     /** Answers the meeting, or null when it is gone or deleted. */
     public Meeting setRating(int id, Integer rating, String user) {
         return repo.setRating(id, rating(rating), user) ? repo.get(id) : null;
+    }
+
+    /** Story 7118: attended | declined | blank (open again). Answers the meeting, or null when it is gone or deleted. */
+    public Meeting setAttendance(int id, String attendance, String user) {
+        String code = trim(attendance).toLowerCase(java.util.Locale.ROOT);
+        if (code.isEmpty() || "open".equals(code)) code = null;
+        if (code != null && !ATTENDANCE.contains(code)) throw new IllegalArgumentException("Attendance is attended, declined, or open.");
+        return repo.setAttendance(id, code, user) ? repo.get(id) : null;
     }
 
     public boolean delete(int id, String user) { return repo.delete(id, user); }
