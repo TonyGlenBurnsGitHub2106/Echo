@@ -6,6 +6,13 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.73.0 (2026-12-18)
+
+- Everywhere in Echo, folding or opening a whole list is now one **icon**: the double wedge you know from Daily Work. The worded **Expand all** / **Collapse all** / **Open all** / **Fold all** buttons are gone: on a solution's Overview, Items, Log, Notes, Topics, Terms, Testing, QA, Configuration and Files tabs, on Daily Work, a story's notes, Reviews, Release Notes, Settings, Update Times and the dashboard. Hold the pointer on it to read what the next tap does.
+- **Items tab:** the icon sits at the right of the **Items and tools** row, so it stays in sight when the tools fold away. It steps: open the projects (items folded), then open every item, then fold everything. Each project's band has its own icon for just that project.
+- **Overview:** its icon steps through the bands and then the project cards, so the separate project buttons are gone.
+- **Notes tab:** one icon replaces Fold kinds / Fold notes. It opens the kinds, then the notes, then folds everything. On an open note it folds or opens the note and its steps.
+
 ## 1.72.0 (2026-12-17)
 
 - A **Word file (.docx)** now has a **View** link on every Files tab, the same as a PDF or a picture: on a story, a review, a meeting, and on a meeting's row on the Meetings tab. View shows its text in the sepia file window: its paragraphs, bulleted lists, and tables as lines with the cells separated by a bar. **Reader** and **Print** work on it too. Download still gives you the Word file itself. (An old-style .doc file still has only Download.)

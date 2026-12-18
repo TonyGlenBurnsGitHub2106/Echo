@@ -570,8 +570,12 @@
             $('csCopy').addEventListener('click', async function () {
                 SL.toast(await SL.copyText(bySourceText()) ? 'Copied' : 'Could not copy -- the browser refused.');
             });
-            $('btnConfigExpand').addEventListener('click', function () { foldAll(false); });
-            $('btnConfigCollapse').addEventListener('click', function () { foldAll(true); });
+            // Story 7127: one Fold All icon in place of Expand all / Collapse all
+            window.PicassoFoldAll.attach($('btnConfigFoldAll'), {
+                scope: $('pane-config'), what: 'group',
+                anyOpen: function () { return !!document.querySelector('#pane-config [data-cfold] .chev:not(.folded)'); },
+                fold: function () { foldAll(true); }, open: function () { foldAll(false); }
+            });
             $('cnCancel').addEventListener('click', function () { SL.close('configNameOverlay'); });
             $('cnSave').addEventListener('click', function () { SL.guard($('cnSave'), saveName); });
             $('cnDelete').addEventListener('click', function () { SL.guard($('cnDelete'), deleteNamed); });

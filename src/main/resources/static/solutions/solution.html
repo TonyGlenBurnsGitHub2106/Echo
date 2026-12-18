@@ -24,7 +24,7 @@
     <link rel="stylesheet" href="/contacts/entity-web.css?v=2">
     <link rel="stylesheet" href="/contacts/entity-phones.css?v=1">
     <link rel="stylesheet" href="/contacts/entity-logins.css?v=1">
-    <link rel="stylesheet" href="solutions.css?v=62">
+    <link rel="stylesheet" href="solutions.css?v=63">
     <script src="/picasso-voice.js?v=14" defer></script>
     <!-- Story 6946: Page Themes, worn from the icon band's palette (after this page's stylesheets). -->
     <script src="/theme-concepts/theme-concepts-data.js?v=1"></script>
@@ -71,8 +71,6 @@
         <button type="button" class="sl-btn" id="btnCloseOut" data-testid="solution-close-out-btn" title="Everything still open, before the solution is called done">Close out</button>
         <button type="button" class="sl-btn" id="btnLeftOff" data-testid="solution-leftoff-btn" title="A note to yourself for the next time you open this solution">Note for next time</button>
         <button type="button" class="sl-btn" id="btnBrief" data-testid="solution-brief-top" title="The instructions to hand the agent this solution is shared with" hidden>Brief</button>
-        <button type="button" class="sl-btn" id="btnProjExpand" data-testid="solution-expand-all">Expand all</button>
-        <button type="button" class="sl-btn" id="btnProjCollapse" data-testid="solution-collapse-all">Collapse all</button>
         <button type="button" class="sl-btn" id="btnProjView" data-testid="solution-view-toggle">Cards</button>
         <button type="button" class="sl-btn" id="btnOvFoldAll" data-testid="overview-fold-all" title="Fold every band" aria-label="Fold every band">&#9656;&#9656;</button>
         <button type="button" class="sl-btn sl-arrange" data-arrange aria-pressed="false" aria-label="Arrange the projects" title="Arrange -- drag to reorder" data-testid="solution-arrange-btn">&#8645;</button>
@@ -85,6 +83,8 @@
     <!-- Story 5653 (2026-11-09): the Items tools roll up under one head row, like Topics and Search. -->
     <div class="sl-toolbar sl-rolltools ef-pane" id="toolbar-items" hidden data-testid="solution-toolbar-items">
         <button type="button" class="ef-tools-toggle" id="itemToolsToggle" aria-expanded="true" title="Fold the item tools away, or bring them back" data-testid="items-tools-toggle"><span class="ef-caret">&#9662;</span><span class="ef-summary" id="itemToolsSummary">Items and tools</span></button>
+        <!-- Story 7127: the Fold All icon, in sight on the head row -->
+        <button type="button" class="sl-btn sl-headfold" id="btnItemsFoldAll" data-testid="items-fold-all"></button>
         <div class="ef-tools sl-tools" data-testid="items-tools">
         <!-- Story 5695 (Echo): the project tree, or the Now / Next / Waiting lens (solution-lens.js) -->
         <div class="sl-seg" role="tablist" aria-label="How the Items tab shows them" data-testid="items-views">
@@ -101,8 +101,6 @@
         <div class="fld"><label for="fItemAssignee">Assigned to</label><select id="fItemAssignee" data-ps-placeholder="Anyone" data-testid="items-filter-assignee"></select></div>
         <label class="check"><input type="checkbox" id="fItemHideClosed" data-testid="items-filter-hide-closed"> Hide closed</label>
         <span class="spacer"></span>
-        <button type="button" class="sl-btn" id="btnItemsExpand" data-testid="items-expand-all">Expand all</button>
-        <button type="button" class="sl-btn" id="btnItemsCollapse" data-testid="items-collapse-all">Collapse all</button>
         <!-- Story 5653 (2026-11-06): show or hide the Reviewed / QA / Automated boxes on every item -->
         <button type="button" class="sl-btn" id="btnItemsChecks" aria-pressed="false" title="Show or hide the Reviewed, QA and Automated boxes on every item" data-testid="items-checks-btn">Checks</button>
         <button type="button" class="sl-btn" id="btnItemsSelect" aria-pressed="false" title="Choose items to change at once" data-testid="items-select-btn">Select</button>
@@ -148,8 +146,7 @@
             </select>
         </div>
         <div class="grow"><label for="fLogSearch">Search</label><input type="search" id="fLogSearch" data-testid="log-filter-search" placeholder="Search the log" autocomplete="off"></div>
-        <button type="button" class="sl-btn" id="btnLogExpand" data-testid="log-expand-all">Expand all</button>
-        <button type="button" class="sl-btn" id="btnLogCollapse" data-testid="log-collapse-all">Collapse all</button>
+        <button type="button" class="sl-btn" id="btnLogFoldAll" data-testid="log-fold-all"></button>
         </div>
     </div>
 
@@ -158,12 +155,13 @@
          every decision card. -->
     <div class="sl-toolbar sl-rolltools ef-pane" id="toolbar-decisions" hidden data-testid="solution-toolbar-decisions">
         <button type="button" class="ef-tools-toggle" id="decToolsToggle" aria-expanded="true" title="Fold the decision tools away, or bring them back" data-testid="dec-tools-toggle"><span class="ef-caret">&#9662;</span><span class="ef-summary" id="decToolsSummary">Decisions and tools</span></button>
+        <!-- Story 7127: the Fold All icon, in sight on the head row -->
+        <button type="button" class="sl-btn sl-headfold" id="btnDecFoldAll" data-testid="dec-fold-all" title="Fold every decision" aria-label="Fold every decision">&#9656;&#9656;</button>
         <div class="ef-tools sl-tools" data-testid="dec-tools-pane">
         <div class="sl-contents" data-testid="dec-tools">
             <div class="fld"><label for="fDecStatus">Show</label><select id="fDecStatus" data-testid="dec-filter-status"></select></div>
             <div class="grow"><label for="fDecSearch">Search</label><input type="search" id="fDecSearch" data-testid="dec-filter-search" placeholder="Search the decisions, or D-7" autocomplete="off"></div>
             <span class="spacer"></span>
-            <button type="button" class="sl-btn" id="btnDecFoldAll" data-testid="dec-fold-all" title="Fold every decision" aria-label="Fold every decision">&#9656;&#9656;</button>
             <button type="button" class="sl-btn primary" id="btnDecAdd" data-testid="dec-add-btn">+ Decision</button>
         </div>
         </div>
@@ -174,10 +172,7 @@
         <button type="button" class="sl-btn primary" id="btnAddNote" data-testid="notes-add-btn">+ Note</button>
         <span class="spacer"></span>
         <button type="button" class="sl-btn" id="btnNoteView" data-testid="notes-view-toggle">Cards</button>
-        <button type="button" class="sl-btn sl-kindfold" id="btnKindFold" hidden data-testid="notes-kinds-fold"></button>
-        <button type="button" class="sl-btn" id="btnNotesFold" hidden data-testid="notes-fold-toggle"></button>
-        <button type="button" class="sl-btn" id="btnNoteExpand" hidden data-testid="notes-expand-all">Expand all</button>
-        <button type="button" class="sl-btn" id="btnNoteCollapse" hidden data-testid="notes-collapse-all">Collapse all</button>
+        <button type="button" class="sl-btn" id="btnNotesFoldAll" hidden data-testid="notes-fold-all"></button>
         <button type="button" class="sl-btn sl-arrange" data-arrange aria-pressed="false" aria-label="Arrange the kinds, notes and steps" title="Arrange -- drag to reorder" data-testid="notes-arrange-btn">&#8645;</button>
         <button type="button" class="sl-btn" id="btnNoteRead" hidden data-testid="notes-view-btn">View</button>
         <button type="button" class="sl-btn" id="btnNoteEdit" hidden data-testid="notes-edit-btn">Edit</button>
@@ -190,12 +185,13 @@
          (solution-topics.js). Its tools roll up, like the Search tab's. -->
     <div class="sl-toolbar sl-rolltools ef-pane" id="toolbar-topics" hidden data-testid="solution-toolbar-topics">
         <button type="button" class="ef-tools-toggle" id="topicToolsToggle" aria-expanded="true" title="Fold the topic tools away, or bring them back" data-testid="topics-tools-toggle"><span class="ef-caret">&#9662;</span><span class="ef-summary" id="topicToolsSummary">Topics</span></button>
+        <!-- Story 7127: the Fold All icon, in sight on the head row -->
+        <button type="button" class="sl-btn sl-headfold" id="btnTopicsFold" hidden data-testid="topics-fold-toggle"></button>
         <div class="ef-tools sl-tools" data-testid="topics-tools">
             <button type="button" class="sl-btn primary" id="btnAddTopic" data-testid="topics-add-btn">+ Topic</button>
             <div class="fld"><label for="fTopicKind">Show</label><select id="fTopicKind" data-ps-placeholder="Every kind" data-testid="topics-filter-kind"></select></div>
             <div class="grow"><label for="fTopicSearch">Search</label><input type="search" id="fTopicSearch" data-testid="topics-filter-search" placeholder="Search topic names and where they stand" autocomplete="off"></div>
             <span class="spacer"></span>
-            <button type="button" class="sl-btn" id="btnTopicsFold" hidden data-testid="topics-fold-toggle">Collapse all</button>
             <button type="button" class="sl-btn sl-arrange" data-arrange aria-pressed="false" aria-label="Arrange the parts" title="Arrange -- drag to reorder" data-testid="topics-arrange-btn">&#8645;</button>
         </div>
     </div>
@@ -215,7 +211,7 @@
         <div class="fld"><label for="fTermCategory">Category</label><select id="fTermCategory" data-ps-placeholder="Every category" data-testid="terms-filter-category"></select></div>
         <label class="check"><input type="checkbox" id="fTermFav" data-testid="terms-filter-favorites"> Favorites only</label>
         <span class="spacer"></span>
-        <button type="button" class="sl-btn" id="btnTermsFold" data-testid="terms-fold-toggle">Collapse all</button>
+        <button type="button" class="sl-btn" id="btnTermsFold" data-testid="terms-fold-toggle"></button>
         <button type="button" class="sl-btn" id="btnTermsReverse" aria-pressed="false" data-testid="terms-reverse-btn" title="Reverse the order of the groups">Reverse</button>
         <button type="button" class="sl-btn" id="btnTermsRandom" data-testid="terms-random-btn" title="Show a term picked at random">Surprise me</button>
         <button type="button" class="sl-btn" id="btnTermsCopy" data-testid="terms-copy-all-btn" title="Copy every term the filter shows">Copy all</button>
@@ -224,6 +220,8 @@
 
     <div class="sl-toolbar sl-rolltools ef-pane" id="toolbar-tests" hidden data-testid="solution-toolbar-tests">
         <button type="button" class="ef-tools-toggle" data-tp="tools-toggle" aria-expanded="true" title="Fold the checklist tools away, or bring them back" data-testid="tests-tools-toggle"><span class="ef-caret">&#9662;</span><span class="ef-summary" data-tp="tools-summary">Testing checklists and tools</span></button>
+        <!-- Story 7127: the Fold All icon, in sight on the head row -->
+        <button type="button" class="sl-btn sl-headfold" data-tp="foldall" hidden data-testid="tests-fold-all"></button>
         <div class="ef-tools sl-tools" data-testid="tests-tools">
             <div class="fld" id="fTestPlanFld" data-tp="plan-field" hidden><label for="fTestPlan">Checklist</label><select id="fTestPlan" data-tp="plan-select" data-ps-placeholder="Pick a checklist" data-testid="tests-plan-select"></select></div>
             <button type="button" class="sl-btn primary" id="btnAddTestPlan" data-tp="add-plan" data-testid="tests-add-plan">+ Checklist</button>
@@ -231,8 +229,6 @@
             <button type="button" class="sl-btn" id="btnAddTestGroup" data-tp="add-group" hidden data-testid="tests-add-group">+ Group</button>
             <button type="button" class="sl-btn" id="btnAddTestColumn" data-tp="add-column" hidden data-testid="tests-add-column" title="Add a level of testing, for example End to end">+ Column</button>
             <span class="spacer"></span>
-            <button type="button" class="sl-btn" id="btnTestsExpand" data-tp="expand" hidden data-testid="tests-expand-all">Expand all</button>
-            <button type="button" class="sl-btn" id="btnTestsCollapse" data-tp="collapse" hidden data-testid="tests-collapse-all">Collapse all</button>
             <button type="button" class="sl-btn sl-arrange" data-arrange aria-pressed="false" aria-label="Arrange the groups and tests" title="Arrange -- drag to reorder" data-testid="tests-arrange-btn">&#8645;</button>
             <button type="button" class="sl-btn" id="btnClearTests" data-tp="clear" hidden data-testid="tests-clear" title="Untick everything, to run the tests again">Untick all</button>
             <button type="button" class="sl-btn danger" id="btnDeleteTestPlan" data-tp="delete" hidden data-testid="tests-delete-plan">Delete</button>
@@ -241,6 +237,8 @@
 
     <div class="sl-toolbar sl-rolltools ef-pane" id="toolbar-qa" hidden data-testid="solution-toolbar-qa">
         <button type="button" class="ef-tools-toggle" data-tp="tools-toggle" aria-expanded="true" title="Fold the checklist tools away, or bring them back" data-testid="qa-tools-toggle"><span class="ef-caret">&#9662;</span><span class="ef-summary" data-tp="tools-summary">QA checklists and tools</span></button>
+        <!-- Story 7127: the Fold All icon, in sight on the head row -->
+        <button type="button" class="sl-btn sl-headfold" data-tp="foldall" hidden data-testid="qa-fold-all"></button>
         <div class="ef-tools sl-tools" data-testid="qa-tools">
             <div class="fld" id="fQaPlanFld" data-tp="plan-field" hidden><label for="fQaPlan">Checklist</label><select id="fQaPlan" data-tp="plan-select" data-ps-placeholder="Pick a QA checklist" data-testid="qa-plan-select"></select></div>
             <button type="button" class="sl-btn primary" id="btnAddQaPlan" data-tp="add-plan" data-testid="qa-add-plan">+ Checklist</button>
@@ -248,8 +246,6 @@
             <button type="button" class="sl-btn" id="btnAddQaGroup" data-tp="add-group" hidden data-testid="qa-add-group">+ Group</button>
             <button type="button" class="sl-btn" id="btnAddQaColumn" data-tp="add-column" hidden data-testid="qa-add-column" title="Add another column, for example Production">+ Column</button>
             <span class="spacer"></span>
-            <button type="button" class="sl-btn" id="btnQaExpand" data-tp="expand" hidden data-testid="qa-expand-all">Expand all</button>
-            <button type="button" class="sl-btn" id="btnQaCollapse" data-tp="collapse" hidden data-testid="qa-collapse-all">Collapse all</button>
             <button type="button" class="sl-btn sl-arrange" data-arrange aria-pressed="false" aria-label="Arrange the groups and tests" title="Arrange -- drag to reorder" data-testid="qa-arrange-btn">&#8645;</button>
             <button type="button" class="sl-btn" id="btnClearQa" data-tp="clear" hidden data-testid="qa-clear" title="Untick everything, to run the tests again">Untick all</button>
             <button type="button" class="sl-btn danger" id="btnDeleteQaPlan" data-tp="delete" hidden data-testid="qa-delete-plan">Delete</button>
@@ -258,6 +254,8 @@
 
     <div class="sl-toolbar sl-rolltools ef-pane" id="toolbar-config" hidden data-testid="solution-toolbar-config">
         <button type="button" class="ef-tools-toggle" id="configToolsToggle" aria-expanded="true" title="Fold the search and tools away, or bring them back" data-testid="config-tools-toggle"><span class="ef-caret">&#9662;</span><span class="ef-summary" id="configToolsSummary">Search and tools</span></button>
+        <!-- Story 7127: the Fold All icon, in sight on the head row -->
+        <button type="button" class="sl-btn sl-headfold" id="btnConfigFoldAll" data-testid="config-fold-all"></button>
         <div class="ef-tools sl-tools" data-testid="config-tools">
             <div class="sl-searchrow"><input type="search" id="fConfigSearch" data-testid="config-search" aria-label="Search the configuration"
                  placeholder="Search properties, values, sources and notes" autocomplete="off"></div>
@@ -272,13 +270,13 @@
             <button type="button" class="sl-btn" id="btnAddConfigEnv" data-testid="config-add-environment" title="Add an environment, for example Staging">+ Environment</button>
             <span class="spacer"></span>
             <button type="button" class="sl-btn" id="btnConfigBySource" data-testid="config-by-source" title="Group the settings by where they are set, one environment at a time">By source</button>
-            <button type="button" class="sl-btn" id="btnConfigExpand" data-testid="config-expand-all">Expand all</button>
-            <button type="button" class="sl-btn" id="btnConfigCollapse" data-testid="config-collapse-all">Collapse all</button>
         </div>
     </div>
 
     <div class="sl-toolbar sl-rolltools ef-pane" id="toolbar-grid" hidden data-testid="solution-toolbar-grid">
         <button type="button" class="ef-tools-toggle" id="gridToolsToggle" aria-expanded="true" title="Fold the search and tools away, or bring them back" data-testid="grid-tools-toggle"><span class="ef-caret">&#9662;</span><span class="ef-summary" id="gridToolsSummary">Search and tools</span></button>
+        <!-- Story 7127: the Fold All icon, in sight on the head row -->
+        <button type="button" class="sl-btn sl-headfold" id="btnGridFoldAll" data-testid="grid-fold-all"></button>
         <div class="ef-tools sl-tools" data-testid="grid-tools">
             <div class="sl-searchrow"><input type="search" id="fGridSearch" data-testid="grid-search" aria-label="Search Configuration II"
                  placeholder="Search properties, values, sources and notes" autocomplete="off"></div>
@@ -305,8 +303,6 @@
             <button type="button" class="sl-btn" id="btnGridAxes" data-testid="grid-axes" title="The ways the columns are described, for example Environment and Server, and their colors">Axes</button>
             <button type="button" class="sl-btn" id="btnGridImport" hidden data-testid="grid-import" title="Copy the Configuration tab into this one">Copy from Configuration</button>
             <span class="spacer"></span>
-            <button type="button" class="sl-btn" id="btnGridExpand" data-testid="grid-expand-all">Expand all</button>
-            <button type="button" class="sl-btn" id="btnGridCollapse" data-testid="grid-collapse-all">Collapse all</button>
         </div>
     </div>
 
@@ -339,11 +335,12 @@
          the pane; this row keeps Search, Clear and Fold all in reach once the fields have folded away. -->
     <div class="sl-toolbar sl-rolltools ef-pane" id="toolbar-search" hidden data-testid="solution-toolbar-search">
         <button type="button" class="ef-tools-toggle" id="searchToolsToggle" aria-expanded="true" title="Fold the search tools away, or bring them back" data-testid="search-tools-toggle"><span class="ef-caret">&#9662;</span><span class="ef-summary" id="searchToolsSummary">Search every tab of this solution</span></button>
+        <!-- Story 7127: the Fold All icon, in sight on the head row -->
+        <button type="button" class="sl-btn sl-headfold" id="btnSearchFoldAll" hidden aria-label="Fold or open every tab of results" data-testid="search-fold-all">&#9662;&#9662;</button>
         <div class="ef-tools sl-tools" data-testid="search-tools">
             <button type="button" class="sl-btn primary" id="btnSearchGo" data-testid="search-go-btn">Search</button>
             <button type="button" class="sl-btn" id="btnSearchClear" data-testid="search-clear-btn">Clear</button>
             <span class="spacer"></span>
-            <button type="button" class="sl-btn" id="btnSearchFoldAll" hidden aria-label="Fold or open every tab of results" data-testid="search-fold-all">&#9662;&#9662;</button>
         </div>
     </div>
 
@@ -1228,26 +1225,27 @@
 <script src="/picasso-picker.js?v=4"></script>
 <script src="/picasso-view-state.js?v=4"></script>
 <script src="/picasso-tags.js?v=5"></script>
+<script src="/picasso-fold-all.js?v=1"></script>
 <script src="solutions-common.js?v=13"></script>
 <script src="/daily-work/daily-work-format.js?v=3"></script>
-<script src="solution.js?v=42"></script>
-<script src="solution-overview.js?v=6"></script>
-<script src="solution-items.js?v=36"></script>
-<script src="solution-log.js?v=13"></script>
-<script src="solution-notes.js?v=23"></script>
-<script src="solution-terms.js?v=2"></script>
+<script src="solution.js?v=43"></script>
+<script src="solution-overview.js?v=7"></script>
+<script src="solution-items.js?v=37"></script>
+<script src="solution-log.js?v=14"></script>
+<script src="solution-notes.js?v=24"></script>
+<script src="solution-terms.js?v=3"></script>
 <script src="solution-links.js?v=5"></script>
-<script src="solution-topics.js?v=3"></script>
+<script src="solution-topics.js?v=4"></script>
 <script src="solution-decisions.js?v=4"></script>
 <script src="solution-lens.js?v=1"></script>
 <script src="solution-activity.js?v=1"></script>
 <script src="solution-changes.js?v=1"></script>
 <script src="solution-closeout.js?v=1"></script>
 <script src="solution-conv.js?v=9"></script>
-<script src="solution-files.js?v=24"></script>
-<script src="solution-tests.js?v=15"></script>
-<script src="solution-config.js?v=9"></script>
-<script src="solution-config-grid.js?v=3"></script>
+<script src="solution-files.js?v=25"></script>
+<script src="solution-tests.js?v=16"></script>
+<script src="solution-config.js?v=10"></script>
+<script src="solution-config-grid.js?v=4"></script>
 <script src="solution-search.js?v=2"></script>
 <script src="solution-print.js?v=8"></script>
 <script src="solution-status.js?v=1"></script>

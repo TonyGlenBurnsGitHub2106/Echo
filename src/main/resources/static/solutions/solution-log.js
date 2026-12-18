@@ -327,8 +327,12 @@
                 clearTimeout(mSearchTimer);
                 mSearchTimer = setTimeout(loadFirst, 350);
             });
-            $('btnLogExpand').addEventListener('click', function () { foldAll(false); });
-            $('btnLogCollapse').addEventListener('click', function () { foldAll(true); });
+            // Story 7127: one Fold All icon in place of Expand all / Collapse all
+            window.PicassoFoldAll.attach($('btnLogFoldAll'), {
+                scope: $('pane-log'), what: 'entry',
+                anyOpen: function () { return mEntries.some(function (e) { return !folded(e); }); },
+                fold: function () { foldAll(true); }, open: function () { foldAll(false); }
+            });
             $('logCancel').addEventListener('click', function () { SL.close('logOverlay'); });
             $('logSave').addEventListener('click', function () { SL.guard($('logSave'), saveCorrection); });
             attachKindPicker('lType');

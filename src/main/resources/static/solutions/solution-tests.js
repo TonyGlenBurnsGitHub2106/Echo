@@ -101,7 +101,7 @@
             return { value: String(p.id), label: p.title + ' (' + p.checkedCount + ' of ' + toRun(p.cellCount, p.skippedCount) + ')' };
         }), mPlanId || '');
         var has = !!mPlan;
-        ['edit-plan', 'add-group', 'add-column', 'expand', 'collapse', 'clear', 'delete']
+        ['edit-plan', 'add-group', 'add-column', 'foldall', 'clear', 'delete']
             .forEach(function (name) { B(name).hidden = !has; });
     }
 
@@ -718,8 +718,12 @@
         B('edit-plan').addEventListener('click', function () { openPlanDialog(false); });
         B('add-group').addEventListener('click', function () { openName('group', 0); });
         B('add-column').addEventListener('click', function () { openName('column', 0); });
-        B('expand').addEventListener('click', function () { foldAll(false); });
-        B('collapse').addEventListener('click', function () { foldAll(true); });
+        // Story 7127: one Fold All icon in place of Expand all / Collapse all
+        window.PicassoFoldAll.attach(B('foldall'), {
+            scope: $('pane-' + cfg.tab), what: 'group',
+            anyOpen: function () { return !!document.querySelector('#pane-' + cfg.tab + ' [data-tfold] .chev:not(.folded)'); },
+            fold: function () { foldAll(true); }, open: function () { foldAll(false); }
+        });
         B('clear').addEventListener('click', clearAll);
         B('delete').addEventListener('click', deletePlan);
     }

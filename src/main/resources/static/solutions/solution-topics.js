@@ -208,11 +208,12 @@
         var keys = gs.length > 1 ? gs.map(function (g) { return 'grp:' + g.key; }) : mTopics.map(function (t) { return String(t.id); });
         b.hidden = keys.length < 2;
         var anyOpen = keys.some(function (k) { return folds().isOpen(k); });
-        b.textContent = anyOpen ? 'Collapse all' : 'Expand all';
+        // Story 7127: the Fold All icon, never the words
+        window.PicassoFoldAll.paint(b, anyOpen, anyOpen ? 'Fold every one' : 'Open every one');
     }
 
     function foldAll() {
-        if ($('btnTopicsFold').textContent === 'Collapse all') folds().collapseAll(); else folds().expandAll();
+        if ($('btnTopicsFold').getAttribute('data-fold-next') === 'fold') folds().collapseAll(); else folds().expandAll();
         draw();
     }
 

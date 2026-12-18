@@ -176,30 +176,38 @@
         return Page.lookups.noteTypes.filter(function (t) { return mNotes.some(function (d) { return d.typeCode === t.code; }); });
     }
 
-    /** The kinds toggle: folds or opens every kind and leaves the notes inside them as they are.
-        Expand all / Collapse all are the other level -- the notes -- and leave the kinds alone. */
-    function foldAllKinds() {
-        var anyOpen = shownKinds().some(function (t) { return !kindFolded(t.id); });
-        shownKinds().forEach(function (t) { setKindFolded(t.id, anyOpen); });
-        drawList();
-    }
-
     function anyNoteOpen() { return mNotes.some(function (d) { return !cardFolded(d.id); }); }
 
-    function paintNotesFold() {
-        var b = $('btnNotesFold');
-        b.hidden = !!mNote || !mNotes.length;
-        b.textContent = anyNoteOpen() ? 'Fold notes' : 'Open notes';
-        b.title = anyNoteOpen() ? 'Fold every note to one line; the kinds stay as they are'
-                                : 'Open every note with its full text; the kinds stay as they are';
+    // ---- Fold All (Story 7127): one icon in place of Fold kinds / Fold notes / Expand all / Collapse all ----
+    // The list steps through its levels (house rule for a grouped list): all folded -> the kinds open, the notes
+    // folded -> the notes open -> all folded. With fewer than two kinds there are no kind headers, so it only
+    // folds and opens the notes. An open note: its body and steps, open or folded.
+    function listStep() {
+        var kinds = shownKinds();
+        if (kinds.length > 1 && !kinds.some(function (t) { return !kindFolded(t.id); })) return 'kinds';
+        return anyNoteOpen() ? 'fold' : 'notes';
     }
-
-    function paintKindFold() {
-        var b = $('btnKindFold'), kinds = shownKinds();
-        b.hidden = !!mNote || kinds.length < 2;
-        var anyOpen = kinds.some(function (t) { return !kindFolded(t.id); });
-        b.textContent = anyOpen ? 'Fold kinds' : 'Open kinds';
-        b.title = anyOpen ? 'Fold every kind; the notes inside keep their own folds' : 'Open every kind; the notes inside keep their own folds';
+    function noteAnyOpen() {
+        if (!mNote) return false;
+        return !bodyFolded() || (mNote.steps || []).some(function (s) { return !Page.fold().isCollapsed('step:' + s.id, false, stepScope()); });
+    }
+    var LIST_TIP = { kinds: 'Open every kind', notes: 'Open every note', fold: 'Fold everything' };
+    function foldAllState() {
+        if (mNote) { var o = noteAnyOpen(); return { fold: o, tip: o ? 'Fold the note and its steps' : 'Open the note and its steps' }; }
+        var n = listStep();
+        return { fold: n === 'fold', tip: LIST_TIP[n] };
+    }
+    function foldAllStep() {
+        if (mNote) { foldAll(noteAnyOpen()); return null; }
+        var n = listStep(), kinds = shownKinds();
+        if (kinds.length > 1) kinds.forEach(function (t) { setKindFolded(t.id, n === 'fold'); });
+        return foldAllList(n !== 'notes');
+    }
+    function paintFoldAll() {
+        var b = $('btnNotesFoldAll');
+        b.hidden = mNote ? false : !mNotes.length;
+        var s = foldAllState();
+        window.PicassoFoldAll.paint(b, s.fold, s.tip);
     }
 
     // ---- the kinds: folded per solution, remembered in the DATABASE so every device agrees ----
@@ -343,13 +351,8 @@
         $('btnNoteDelete').hidden = !open;
         $('btnNoteView').hidden = open;           // Rows / Cards is a list choice
         $('btnNoteView').textContent = mRows ? 'Cards' : 'Rows';
-        // An open note folds its body and steps with Expand all / Collapse all. The list has two
-        // levels, so it has two toggles that say which: Fold kinds / Open kinds and Fold notes /
-        // Open notes -- one button each, so the row fits a phone.
-        $('btnNoteExpand').hidden = !open;
-        $('btnNoteCollapse').hidden = !open;
-        paintKindFold();
-        paintNotesFold();
+        // Story 7127: one Fold All icon -- an open note's body and steps, or the list's kinds then notes
+        paintFoldAll();
         $('btnNoteAddStep').hidden = !(open && mNote.typeCode === 'runbook');
     }
 
@@ -529,11 +532,9 @@
             $('btnNoteVersions').addEventListener('click', openVersions);
             $('btnNoteDelete').addEventListener('click', deleteNote);
             $('btnNoteAddStep').addEventListener('click', function () { openStep(0); });
-            $('btnNoteExpand').addEventListener('click', function () { if (mNote) foldAll(false); else foldAllList(false); });
-            $('btnNoteCollapse').addEventListener('click', function () { if (mNote) foldAll(true); else foldAllList(true); });
             $('btnNoteView').addEventListener('click', flipView);
-            $('btnKindFold').addEventListener('click', foldAllKinds);
-            $('btnNotesFold').addEventListener('click', function () { foldAllList(anyNoteOpen()); });
+            // Story 7127: the one Fold All icon; it repaints itself whenever the pane redraws
+            window.PicassoFoldAll.attach($('btnNotesFoldAll'), { scope: $('pane-notes'), next: foldAllState, step: foldAllStep });
             $('noteCancel').addEventListener('click', function () { SL.close('noteOverlay'); });
             $('noteSave').addEventListener('click', function () { SL.guard($('noteSave'), saveNote); });
             if (window.PicassoPicker) {

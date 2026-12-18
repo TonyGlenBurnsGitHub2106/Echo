@@ -217,7 +217,7 @@
         else if (act === 'delete') remove(id);
     }
 
-    // ---- Expand all / Collapse all: one button, whichever applies ---------------------------------
+    // ---- Fold All: one icon, whichever applies (Story 7127: the icon, never the words) -------------
 
     function bandKeys() {
         return Array.prototype.map.call(document.querySelectorAll('#termList [data-term-group]'), function (b) { return b.getAttribute('data-term-group'); });
@@ -226,11 +226,12 @@
     function drawFoldButton() {
         var keys = bandKeys(), b = $('btnTermsFold');
         b.hidden = !keys.length;
-        b.textContent = keys.some(function (k) { return groups().isOpen(k); }) ? 'Collapse all' : 'Expand all';
+        var anyOpen = keys.some(function (k) { return groups().isOpen(k); });
+        window.PicassoFoldAll.paint(b, anyOpen, anyOpen ? 'Fold every group' : 'Open every group');
     }
 
     function foldAll() {
-        if ($('btnTermsFold').textContent === 'Collapse all') groups().collapseAll(); else groups().expandAll();
+        if ($('btnTermsFold').getAttribute('data-fold-next') === 'fold') groups().collapseAll(); else groups().expandAll();
         draw();
     }
 

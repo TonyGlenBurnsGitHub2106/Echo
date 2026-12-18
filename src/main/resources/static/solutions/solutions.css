@@ -44,6 +44,11 @@ body { background: #EEF0F4; margin: 0; }
 .sl-rolltools .ef-tools-toggle { margin: 0; padding: 5px 0; border-bottom: none; font-size: 12px; color: #374151; }
 .sl-rolltools .ef-tools-toggle .ef-caret { color: #6B7280; }
 .sl-rolltools .sl-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; padding: 2px 0 2px; }
+/* Story 7127: a tab's Fold All icon rides its head row, at the right, so it stays in sight when the tools
+   roll up (the house rule: never inside a roll-up). */
+.sl-toolbar.sl-rolltools { position: relative; }
+.sl-rolltools > .sl-headfold { position: absolute; right: 0; top: 2px; padding: 3px 10px; }
+.sl-rolltools > .ef-tools-toggle { padding-right: 48px; }
 
 .sl-body { flex: 1; overflow: auto; padding: 6px 6px; -webkit-overflow-scrolling: touch; }
 /* Full width: no centred column. Tony wants the screen used edge to edge (2026-09-17). */

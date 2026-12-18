@@ -101,7 +101,8 @@
         var fa = $('btnFoldAll');
         fa.hidden = n < 2;
         var anyShut = mReviews.some(function (x) { return !mOpen[x.id]; });
-        fa.textContent = anyShut ? 'Open all' : 'Fold all';
+        // Story 7127: the Fold All icon, never the words
+        window.PicassoFoldAll.paint(fa, !anyShut, anyShut ? 'Open every review' : 'Fold every review');
     }
 
     function saveOpen() { RV.vsSet(KEY_OPEN, JSON.stringify(Object.keys(mOpen).filter(function (k) { return mOpen[k]; }).map(Number))); }

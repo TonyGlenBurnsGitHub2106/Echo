@@ -12,7 +12,7 @@
     <meta name="apple-mobile-web-app-title" content="Echo">
     <link rel="apple-touch-icon" href="/icons/icon-192.png">
     <link rel="stylesheet" href="/picasso-base.css?v=6">
-    <link rel="stylesheet" href="/solutions/solutions.css?v=62">
+    <link rel="stylesheet" href="/solutions/solutions.css?v=63">
     <link rel="stylesheet" href="/settings/update-echo.css?v=2">
     <style>
         .st-card { background: #FFFFFF; border: 1px solid #E0E0E2; border-radius: 6px; margin: 0 0 14px; }
@@ -73,7 +73,7 @@
 
     <div class="sl-body">
         <div class="sl-wrap">
-            <div class="st-fold-all"><button type="button" class="sl-btn" id="btnFoldAll" data-testid="settings-fold-all">Fold all</button></div>
+            <div class="st-fold-all"><button type="button" class="sl-btn" id="btnFoldAll" data-testid="settings-fold-all"></button></div>
 
             <div class="st-card" data-card="password" data-testid="settings-password-card">
                 <h2>Change your password <span class="chev">&#9662;</span></h2>
@@ -184,6 +184,7 @@
 <script src="/picasso-utils.js?v=66"></script>
 <script src="/auth.js?v=38"></script>
 <script src="/picasso-view-state.js?v=4"></script>
+<script src="/picasso-fold-all.js?v=1"></script>
 <script src="/settings/update-echo.js?v=5"></script>
 <script src="/settings/backups.js?v=2"></script>
 <script>
@@ -198,7 +199,8 @@
     // ---- folds: every card folds and is remembered in the database; Fold all works them all -----
     function paintFoldAll() {
         var anyOpen = cards().some(function (c) { return !c.classList.contains('folded'); });
-        $('btnFoldAll').textContent = anyOpen ? 'Fold all' : 'Open all';
+        // Story 7127: the Fold All icon, never the words
+        window.PicassoFoldAll.paint($('btnFoldAll'), anyOpen, anyOpen ? 'Fold every card' : 'Open every card');
     }
     function setFold(card, folded) {
         card.classList.toggle('folded', folded);
@@ -212,7 +214,7 @@
         c.querySelector('h2').addEventListener('click', function () { setFold(c, !c.classList.contains('folded')); paintFoldAll(); });
     });
     $('btnFoldAll').addEventListener('click', function () {
-        var fold = this.textContent === 'Fold all';
+        var fold = this.getAttribute('data-fold-next') === 'fold';
         cards().forEach(function (c) { setFold(c, fold); });
         paintFoldAll();
     });

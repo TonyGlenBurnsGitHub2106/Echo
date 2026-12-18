@@ -20,6 +20,7 @@
     var mEditId = 0, mEditProjectId = 0, mEditParentId = null;
     var mStatusItemId = 0;
     var mFlashId = 0;
+    var mFoldAll = null;                 // Story 7127: the tab's Fold All icon
     var mFilter = { project: '', status: '', assignee: '', hideClosed: false };
     // Story 5695 (Echo), Release 4: the tab's two views -- the project tree, and the Now / Next / Waiting lens
     // (solution-lens.js). Remembered for the browser session.
@@ -32,6 +33,7 @@
             b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false');
         });
         $('itemTreeTools').hidden = v !== 'tree';
+        $('btnItemsFoldAll').hidden = v !== 'tree' || !Page.projects.length;   // Story 7127: the tree is what folds
         $('itemBulkBar').hidden = v !== 'tree' || !(window.SolutionChanges && window.SolutionChanges.selecting());
     }
     function filterKey() { return 'sl.items.filter.' + Page.id; }
@@ -258,12 +260,45 @@
     function bandFolded(projectId) { return !filtering() && Page.fold().isCollapsed('band:' + projectId, true); }
     function itemFolded(itemId)    { return !filtering() && Page.fold().isCollapsed('item:' + itemId, true); }
 
-    function setAll(collapsed) {
-        // Tony's rule (2026-09-24): remembered, and reaches bands and items added later.
-        Page.fold().setAllForPrefix('band:', collapsed);
-        Page.fold().setAllForPrefix('item:', collapsed);
+    // ---- Fold All (Story 7127): one icon, stepping through the levels ------------------------------
+    // Tony (2026-12-18): "put the standard collapse / expand toggle and get rid of the two buttons". A grouped
+    // list steps (house rule, 2026-11-04): all folded -> the projects open, their items folded -> everything
+    // open -> all folded. Remembered, and reaches projects and items added later (setAllForPrefix).
+    function shownProjects() {
+        return Page.projects.filter(function (p) { return !mFilter.project || String(p.id) === mFilter.project; });
+    }
+    function rawBandOpen(id) { return !Page.fold().isCollapsed('band:' + id, true); }
+    function rawItemOpen(id) { return !Page.fold().isCollapsed('item:' + id, true); }
+    /** 'bands' = open the projects next, 'items' = open the items next, 'fold' = fold everything next. */
+    function nextFold() {
+        var open = shownProjects().filter(function (p) { return rawBandOpen(p.id); });
+        if (!open.length) return 'bands';
+        var ids = {};
+        open.forEach(function (p) { ids[p.id] = true; });
+        var anyItem = mItems.some(function (i) { return ids[i.projectId] && rawItemOpen(i.id); });
+        var anyFolds = mItems.some(function (i) { return ids[i.projectId]; });
+        return anyItem || !anyFolds ? 'fold' : 'items';
+    }
+    var FOLD_TIP = { bands: 'Open every project', items: 'Open every item too', fold: 'Fold everything' };
+    function foldStep() {
+        var n = nextFold();
+        Page.fold().setAllForPrefix('band:', n === 'fold');
+        Page.fold().setAllForPrefix('item:', n !== 'items');
         draw();
     }
+
+    /** One project's own icon on its band head: open it with its items folded -> open its items -> fold it. */
+    function bandNext(projectId) {
+        if (!rawBandOpen(projectId)) return 'bands';
+        return mItems.some(function (i) { return i.projectId === projectId && rawItemOpen(i.id); }) ? 'fold' : 'items';
+    }
+    function bandStep(projectId) {
+        var n = bandNext(projectId);
+        Page.fold().set('band:' + projectId, n === 'fold');
+        Page.fold().setMany(mItems.filter(function (i) { return i.projectId === projectId; }).map(function (i) { return 'item:' + i.id; }), n !== 'items');
+        draw();
+    }
+    var BAND_TIP = { bands: 'Open this project', items: 'Open every item in this project', fold: 'Fold this project' };
 
     // ---- draw -------------------------------------------------------------------
 
@@ -328,6 +363,9 @@
                     '<span class="sl-grip" data-band-grip="' + p.id + '" title="Drag to move this project up or down" aria-label="Drag to move ' + esc(p.name) + '" data-testid="items-band-grip">&#8942;&#8942;</span>' +
                     '<span class="chev">&#9660;</span><span class="name">' + esc(p.name) + '</span>' +
                     '<span class="sl-muted">' + open + ' open of ' + mine.length + '</span>' + Page.copyButton(p) +
+                    // Story 7127: the project's own Fold All icon, when it holds two or more items
+                    (mine.length > 1 ? '<button type="button" class="sl-iconbtn" data-band-fold="' + p.id + '" data-fold-next="' + bandNext(p.id) + '" title="' + BAND_TIP[bandNext(p.id)] +
+                        '" aria-label="' + BAND_TIP[bandNext(p.id)] + ': ' + esc(p.name) + '" data-testid="items-band-fold">' + (bandNext(p.id) === 'fold' ? '&#9656;&#9656;' : '&#9662;&#9662;') + '</button>' : '') +
                     (mine.length ? '<button type="button" class="sl-iconbtn" data-tick-all-in="' + p.id + '" title="Check or uncheck every item in this project" aria-label="Check or uncheck every item in ' +
                         esc(p.name) + '" data-testid="items-band-tick-all">&#10003;&#10003;</button>' : '') +
                     // Story 7033: Resequence the project's top-level items, as Daily Work does (Story 7006)
@@ -429,6 +467,7 @@
                 draw();
             });
         });
+        each('[data-band-fold]', function (b) { b.addEventListener('click', function () { bandStep(+b.getAttribute('data-band-fold')); }); });
         each('[data-add-in]',    function (b) { b.addEventListener('click', function () { openItem(0, +b.getAttribute('data-add-in'), null); }); });
         each('[data-sub-of]',    function (b) { b.addEventListener('click', function () {
             var parent = byId(+b.getAttribute('data-sub-of'));
@@ -950,7 +989,11 @@
             Array.prototype.forEach.call(document.querySelectorAll('[data-items-view]'), function (b) {
                 b.addEventListener('click', function () { setView(b.getAttribute('data-items-view')); Page.tabs.items.show(); });
             });
-            $('btnItemsExpand').addEventListener('click', function () { setAll(false); });
+            mFoldAll = window.PicassoFoldAll.attach($('btnItemsFoldAll'), {
+                scope: $('pane-items'),
+                next: function () { var n = nextFold(); return { fold: n === 'fold', tip: FOLD_TIP[n] }; },
+                step: foldStep
+            });
             $('btnItemsChecks').addEventListener('click', toggleChecks);
             paintChecksButton();
             if (window.PicassoViewState) window.PicassoViewState.sync(ADD_TOP_KEY).then(function (changed) {   // Story 7041
@@ -960,7 +1003,6 @@
                 paintChecksButton();
                 if (changed && currentView() === 'tree' && !$('pane-items').hidden && mItems.length) draw();
             });
-            $('btnItemsCollapse').addEventListener('click', function () { setAll(true); });
             // Story 5653 (2026-11-09): the tools head row expands and collapses, remembered.
             window.Picasso.rollup.attach({ key: 'leo.sl.items.tools.collapsed', pane: $('toolbar-items'), toggle: $('itemToolsToggle') });
             $('itemCancel').addEventListener('click', function () { SL.close('itemOverlay'); });

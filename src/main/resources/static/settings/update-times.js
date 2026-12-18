@@ -249,8 +249,8 @@
     }
     function paintFoldAll() {
         var anyOpen = cards().some(function (c) { return !c.classList.contains('folded'); });
-        $('btnFoldAll').textContent = anyOpen ? 'Fold all' : 'Open all';
-        $('btnFoldAll').title = anyOpen ? 'Fold every card' : 'Open every card';
+        // Story 7127: the Fold All icon, never the words
+        window.PicassoFoldAll.paint($('btnFoldAll'), anyOpen, anyOpen ? 'Fold every card' : 'Open every card');
         $('btnFoldAll').disabled = cards().length === 0;
     }
     function wireCard(card) {
@@ -420,7 +420,7 @@
     });
 
     $('btnFoldAll').addEventListener('click', function () {
-        var fold = this.textContent === 'Fold all';
+        var fold = this.getAttribute('data-fold-next') === 'fold';
         cards().forEach(function (c) { setFold(c, fold, true); });
         paintFoldAll();
     });

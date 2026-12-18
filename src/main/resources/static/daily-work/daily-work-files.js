@@ -206,10 +206,9 @@
             +       ' data-testid="entity-file-layout-toggle">&#11026;</button>'
             +     '<button type="button" class="ed-btn ef-viewbtn" data-ef="preview" aria-pressed="false"'
             +       ' aria-label="Preview view" title="Preview view" data-testid="entity-file-view-toggle">&#9703;</button>'
-            +     '<button type="button" class="ed-btn ef-foldall" data-ef="expand-all" hidden'
-            +       ' data-testid="entity-file-expand-all">Expand all</button>'
-            +     '<button type="button" class="ed-btn ef-foldall" data-ef="collapse-all" hidden'
-            +       ' data-testid="entity-file-collapse-all">Collapse all</button>'
+            // Story 7127: one Fold All icon in place of Expand all / Collapse all
+            +     '<button type="button" class="ed-btn ef-foldall" data-ef="fold-all" hidden'
+            +       ' data-testid="entity-file-fold-all"></button>'
             +     '<button type="button" class="ed-btn ef-arrange" data-ef="arrange" hidden aria-pressed="false"'
             +       ' aria-label="Arrange the category groups" title="Arrange groups"'
             +       ' data-testid="entity-file-arrange">&#8645;</button>'
@@ -679,7 +678,12 @@
     function syncFoldAll() {
         syncArrange();
         var none = !st.pane.querySelector('.ef-band');
-        st.pane.querySelectorAll('.ef-foldall').forEach(function (btn) { btn.hidden = none; });
+        // Story 7127: the icon says what a tap does next
+        var open = Array.prototype.some.call(st.pane.querySelectorAll('.ef-band'), function (x) { return !x.classList.contains('collapsed'); });
+        st.pane.querySelectorAll('.ef-foldall').forEach(function (btn) {
+            btn.hidden = none;
+            window.PicassoFoldAll.paint(btn, open, open ? 'Fold every group' : 'Open every group');
+        });
     }
 
     function syncControls() {
@@ -1163,10 +1167,9 @@
                     st.arranging = !st.arranging;
                     drawList();
                     break;
-                case 'expand-all':
-                case 'collapse-all': {
+                case 'fold-all': {
                     var bands = pane.querySelectorAll('.ef-band');
-                    var foldAll = act === 'collapse-all';
+                    var foldAll = b.getAttribute('data-fold-next') === 'fold';
                     Array.prototype.forEach.call(bands, function (x) {
                         var key = x.getAttribute('data-group');
                         if (foldAll) folds().add(key); else folds().delete(key);

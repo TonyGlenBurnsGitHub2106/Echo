@@ -377,10 +377,9 @@
     function openOnly() { try { return sessionStorage.getItem('sl.projects.open.' + Page.id) === '1'; } catch (e) { return false; } }
     function setOpenOnly(on) { try { sessionStorage.setItem('sl.projects.open.' + Page.id, on ? '1' : '0'); } catch (e) { /* private mode */ } }
 
-    function foldAllProjects(collapsed) {
-        // Tony's rule (2026-09-24): remembered, and reaches projects added later.
-        Page.fold().setAllForPrefix('proj:', collapsed);
-        drawOverview();
+    /** The projects the Overview shows (Open only hides the closed ones). Story 7127: the Fold All icon reads them. */
+    function shownProjects() {
+        return openOnly() ? Page.projects.filter(function (p) { return !p.closed; }) : Page.projects;
     }
 
     /** Who this solution is shared with. Changed with the Share button. */
@@ -613,8 +612,6 @@
         });
         $('btnEditSolution').addEventListener('click', openSolution);
         $('btnShare').addEventListener('click', openShare);
-        $('btnProjExpand').addEventListener('click', function () { foldAllProjects(false); });
-        $('btnProjCollapse').addEventListener('click', function () { foldAllProjects(true); });
         $('fProjOpen').addEventListener('change', function () { setOpenOnly($('fProjOpen').checked); drawOverview(); });
         $('btnProjView').addEventListener('click', function () {
             mRows = !mRows;
@@ -622,7 +619,14 @@
             drawOverview();
         });
         $('btnBrief').addEventListener('click', briefFromBand);
-        $('btnOvFoldAll').addEventListener('click', function () { if (mOvFixed) window.SolutionOverview.foldAll($('ovBands'), mOvFixed); });
+        // Story 7127: the one Fold All icon steps through the bands and then the project cards (the Expand all /
+        // Collapse all pair for the projects is gone).
+        window.SolutionOverview.setProjects({
+            count: function () { return shownProjects().length; },
+            anyOpen: function () { return shownProjects().some(function (p) { return !Page.fold().isCollapsed('proj:' + p.id, true); }); },
+            setAll: function (collapsed) { Page.fold().setAllForPrefix('proj:', collapsed); }
+        });
+        $('btnOvFoldAll').addEventListener('click', function () { if (mOvFixed) { window.SolutionOverview.foldAll(); drawOverview(); } });
         slimHeader();
         $('sbCopyKey').addEventListener('click', function () { copyBrief(true); });
         $('sbCopyPlain').addEventListener('click', function () { copyBrief(false); });

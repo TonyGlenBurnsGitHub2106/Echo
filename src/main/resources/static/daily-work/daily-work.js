@@ -1037,7 +1037,8 @@
     function notesHtml(list, showDay) {
         if (!list || !list.length) return '';
         return '<div class="dw-part-head">Notes <span class="dw-sub">(' + list.length + ')</span>' +
-                (list.length > 1 ? ' <button type="button" class="dw-notes-all" data-notes-all title="Open or fold every note here" data-testid="dw-notes-all">Open all</button>' : '') + '</div>' +
+                // Story 7127: the Fold All icon, never the words
+                (list.length > 1 ? ' <button type="button" class="dw-notes-all" data-notes-all data-fold-next="open" title="Open every note here" aria-label="Open every note here" data-testid="dw-notes-all">&#9662;&#9662;</button>' : '') + '</div>' +
             '<div class="dw-timeline" data-testid="dw-entry-notes">' + list.map(function (n) {
             return '<div class="dw-tnote" data-testid="dw-entry-note">' + window.DWNotes.foldHtml(n, { day: showDay }) + '</div>';
         }).join('') + '</div>';
@@ -1813,13 +1814,22 @@
                 return;
             }
             var fold = t.closest('[data-note-fold]');   // Story 6949: a tap on a note's label rolls it down
-            if (fold && !t.closest('[data-note-edit], [data-note-delete]')) { window.DWNotes.toggle(+fold.getAttribute('data-note-fold')); return; }
+            if (fold && !t.closest('[data-note-edit], [data-note-delete]')) {
+                window.DWNotes.toggle(+fold.getAttribute('data-note-fold'));
+                // Story 7127: keep that story's notes icon true to what a tap does next
+                var tlx = fold.closest('.dw-timeline'), headx = tlx && tlx.previousElementSibling, allx = headx && headx.querySelector('[data-notes-all]');
+                if (allx) {
+                    var shutx = !!tlx.querySelector('.dwn.has-more:not(.open)');
+                    window.PicassoFoldAll.paint(allx, !shutx, shutx ? 'Open every note here' : 'Fold every note here');
+                }
+                return;
+            }
             var all = t.closest('[data-notes-all]');
             if (all) {
                 var tl = all.closest('.dw-part-head').nextElementSibling;
                 var anyShut = !!tl.querySelector('.dwn.has-more:not(.open)');
                 window.DWNotes.setAll(tl, anyShut);
-                all.textContent = anyShut ? 'Fold all' : 'Open all';
+                window.PicassoFoldAll.paint(all, anyShut, anyShut ? 'Fold every note here' : 'Open every note here');
                 return;
             }
             var ne = t.closest('[data-note-edit], [data-note-delete]');   // Story 6949: edit or delete one note

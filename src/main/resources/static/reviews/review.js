@@ -141,7 +141,9 @@
             : '<div class="dw-empty" data-testid="rounds-empty">No rounds yet. + Start round 1 begins the review.</div>';
         var all = $('btnRoundsAll');
         all.hidden = n < 2;
-        all.textContent = D.rounds.some(function (r) { return !mOpen[r.id]; }) ? 'Open all' : 'Fold all';
+        // Story 7127: the Fold All icon, never the words
+        var shut = D.rounds.some(function (r) { return !mOpen[r.id]; });
+        window.PicassoFoldAll.paint(all, !shut, shut ? 'Open every round' : 'Fold every round');
     }
 
     // ---- Findings: the cycle ----------------------------------------------------------------------------------------

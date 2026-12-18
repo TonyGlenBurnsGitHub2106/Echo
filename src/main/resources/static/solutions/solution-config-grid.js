@@ -718,8 +718,12 @@
             $('btnGridAddColumn').addEventListener('click', function () { openColumn(0); });
             $('btnGridAxes').addEventListener('click', openAxes);
             $('btnGridImport').addEventListener('click', function () { SL.guard($('btnGridImport'), importConfig); });
-            $('btnGridExpand').addEventListener('click', function () { foldAll(false); });
-            $('btnGridCollapse').addEventListener('click', function () { foldAll(true); });
+            // Story 7127: one Fold All icon in place of Expand all / Collapse all
+            window.PicassoFoldAll.attach($('btnGridFoldAll'), {
+                scope: $('pane-grid'), what: 'group',
+                anyOpen: function () { return !!document.querySelector('#pane-grid [data-gfold] .chev:not(.folded)'); },
+                fold: function () { foldAll(true); }, open: function () { foldAll(false); }
+            });
             $('ggCancel').addEventListener('click', function () { SL.close('gridGroupOverlay'); });
             $('ggSave').addEventListener('click', function () { SL.guard($('ggSave'), saveGroup); });
             $('ggDelete').addEventListener('click', function () { SL.guard($('ggDelete'), deleteGroup); });

@@ -762,10 +762,12 @@
         });
         $('btnStNote').addEventListener('click', addNote);
         window.DWNotes.wireFolds($('stNotes'));   // Story 6949: a tap on a note's label rolls it down
-        $('btnStNotesAll').addEventListener('click', function () {   // Open all / Fold all
-            var anyShut = !!$('stNotes').querySelector('.dwn.has-more:not(.open)');
-            window.DWNotes.setAll($('stNotes'), anyShut);
-            this.textContent = anyShut ? 'Fold all' : 'Open all';
+        // Story 7127: the Fold All icon for the notes; it repaints itself when a note is tapped open or shut
+        window.PicassoFoldAll.attach($('btnStNotesAll'), {
+            scope: $('stNotes'), what: 'note',
+            anyOpen: function () { return !$('stNotes').querySelector('.dwn.has-more:not(.open)') && !!$('stNotes').querySelector('.dwn.has-more'); },
+            fold: function () { window.DWNotes.setAll($('stNotes'), false); },
+            open: function () { window.DWNotes.setAll($('stNotes'), true); }
         });
         $('stNotes').addEventListener('click', function (ev) {   // Story 7002: a note's paperclip and its file chips
             var fb = ev.target.closest('[data-note-files]');

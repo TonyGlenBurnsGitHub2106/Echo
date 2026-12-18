@@ -525,23 +525,36 @@
         });
     }
 
+    // Story 7127: the Projects band's cards fold too, so the icon steps (the house rule for a grouped list):
+    // all folded -> the bands open, the projects folded -> the projects open -> all folded. solution.js owns
+    // the project cards and hands in projects = { anyOpen(), count(), setAll(collapsed) }.
+    var mProjects = null;
+    function nextStep() {
+        if (!anyOpen()) return 'bands';
+        var pb = document.querySelector('[data-ov-band="projects"]');
+        if (mProjects && pb && !pb.hidden && folds().isOpen('projects') && mProjects.count() > 0 && !mProjects.anyOpen()) return 'projects';
+        return 'fold';
+    }
+    var STEP_TIP = { bands: 'Open every band', projects: 'Open every project too', fold: 'Fold everything' };
+
     function paintFoldAll() {
         var btn = $('btnOvFoldAll');
         if (!btn) return;
-        var open = anyOpen();
-        btn.innerHTML = open ? '&#9656;&#9656;' : '&#9662;&#9662;';
-        btn.title = open ? 'Fold every band' : 'Open every band';
-        btn.setAttribute('aria-label', btn.title);
+        var n = nextStep();
+        window.PicassoFoldAll.paint(btn, n === 'fold', STEP_TIP[n]);
     }
 
-    function foldAll(host, fixed) {
-        if (anyOpen()) folds().collapseAll(); else folds().expandAll();
-
-        paint(host, fixed);
+    /** One step of the icon. The caller redraws (the project cards are solution.js's). */
+    function foldAll() {
+        var n = nextStep();
+        if (n === 'bands') folds().expandAll();
+        else if (n === 'fold') folds().collapseAll();
+        if (mProjects) mProjects.setAll(n !== 'projects');
     }
 
     window.SolutionOverview = {
         draw: draw, foldAll: foldAll, isOpen: function (k) { return folds().isOpen(k); },
+        setProjects: function (p) { mProjects = p; },
         /** Counts the visit and paints the Overview tab's count, whatever tab the page opened on. */
         visit: function () { return readSince(Page.id, false); }
     };

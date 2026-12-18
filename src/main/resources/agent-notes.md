@@ -8,6 +8,10 @@
      When Echo starts on a new version it leaves each new version's section in the Rex Inbox nook (AgentNotes.java).
      tools\Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.73.0
+
+None. Only the look of the pages changed: every Fold All is now the double-wedge icon. No API changed.
+
 ## 1.72.0
 
 A Word file's text: `GET .../files/{fileId}/plain` on the Daily Work, Reviews and Meetings file doors (`/api/daily-work/files/`, `/api/reviews/files/`, `/api/daily-work/meetings/files/`) answers a .docx file's text as plain UTF-8. It returns 400 for any other file, and 422 when the file cannot be read. You can use it to read a Word document Tony attached without downloading it. No skill to re-install.

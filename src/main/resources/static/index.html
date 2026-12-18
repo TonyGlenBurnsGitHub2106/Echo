@@ -189,7 +189,7 @@
         <div class="picasso-header">
             <h1 data-testid="page-title">Echo</h1>
             <span class="picasso-breadcrumb"></span>
-            <button id="foldAllBtn" data-testid="home-fold-all-btn" title="Fold or open every section">Fold all</button>
+            <button id="foldAllBtn" data-testid="home-fold-all-btn" title="Fold every section"></button>
             <button id="pingBtn"    data-testid="home-refresh-btn">Refresh</button>
             <button id="logoutBtn"  data-testid="home-logout-btn">Sign out</button>
         </div>
@@ -243,6 +243,7 @@
 
     <script src="picasso-utils.js?v=66"></script>
     <script src="/picasso-view-state.js?v=4"></script>
+    <script src="/picasso-fold-all.js?v=1"></script>
     <script src="app.js?v=19"></script>
     <script>
     // Folding sections. LeonardoWeb's dashboard keeps these in localStorage; Echo keeps them in the
@@ -261,7 +262,8 @@
         function paintFoldAll() {
             var btn = document.getElementById('foldAllBtn');
             var anyOpen = sections().some(function (s) { return s.style.display !== 'none' && !s.classList.contains('collapsed'); });
-            btn.textContent = anyOpen ? 'Fold all' : 'Open all';
+            // Story 7127: the Fold All icon, never the words
+            window.PicassoFoldAll.paint(btn, anyOpen, anyOpen ? 'Fold every section' : 'Open every section');
         }
         function wireSection(sec) {
             var h2 = sec.querySelector('h2');
@@ -282,7 +284,7 @@
             sections().forEach(wireSection);
             paintFoldAll();
             document.getElementById('foldAllBtn').addEventListener('click', function () {
-                var fold = this.textContent === 'Fold all';
+                var fold = this.getAttribute('data-fold-next') === 'fold';
                 sections().forEach(function (s) {
                     s.classList.toggle('collapsed', fold);
                     if (VS) VS.set(keyOf(s), fold ? '1' : '0');

@@ -355,7 +355,7 @@ Every page has the icon band across the top, exactly as in LeonardoWeb:
 
 The main menu has the **Quick Launch** row, a **Solutions** section, a **Work** section (Daily Work),
 and an **Echo** section for housekeeping (Manage Quick Launch, API Clients, Update Echo, Release Notes, Update Times, Settings, Help). Tap a section's heading to fold or
-open it; **Fold all** / **Open all** works them all at once. Echo remembers which sections you
+open it; the **Fold All icon** (the double wedge) works them all at once. Echo remembers which sections you
 folded, in its database, so every browser you use sees the same menu.
 
 ### Quick Launch
@@ -545,6 +545,14 @@ solution Done** asks first, saying how much is still open. What is open stays as
 fold the views, filters and buttons away and give the list the screen, and tap it again to bring them back.
 Echo remembers which you chose, on every device (11/09/2026).
 
+**Fold or open everything with one icon.** Every list in Echo that folds has the **Fold All icon**: two
+small wedges, with no words. Two closed wedges mean a tap folds; two open wedges mean a tap opens; hold the
+pointer on it to read what the next tap does. On the Items tab it sits at the right of the **Items and
+tools** head row, so it stays in sight when the tools fold away, and it steps: the first tap opens the
+projects with their items folded, the next opens every item, the next folds everything. Each project's band
+has its own icon too, doing the same for that project. The Overview's icon steps the same way through the
+bands and then the project cards (12/18/2026, Story 7127).
+
 **Reviewed, QA and Automated.** **Checks** on the Items tab's tool row puts three small boxes on every
 item and sub-item: **Rev** (Reviewed), **QA** and **Auto** (Automated). Tap **Checks** again to hide them.
 Echo remembers which you chose. Each box is a three-way tick, saved the moment you tap it:
@@ -683,7 +691,7 @@ Days tab (since 12/04/2026, Story 6949), **Open** on its title line, **Open** on
 its own page** on the story form. The way back is over the title (Echo > Daily Work). The page has the
 story's status and **Edit**, **Follow up** and **Resolve**, then a tab for each kind of thing: **Details**
 (first, and where a story opens until you pick another), **Action Items** (the story's items, laid out as on the
-To Do tab), **Notes** (newest first, rolled up to their labels, **+ Add note**, **Open all**, and each note's own
+To Do tab), **Notes** (newest first, rolled up to their labels, **+ Add note**, the **Fold All icon**, and each note's own
 Edit and Delete), **Links**, **Linked stories** (other stories tied to this one, below), **Reviews** and **Files**. **Edit** opens the story form right over the page (since 12/04/2026, Story
 6949): the page stays where it was behind it, and Save or Cancel leaves you on the same tab. **Print** follows
 the tab: on **Details** it prints the whole story; on **Action Items**, **Notes**, **Links** or **Files** it prints only that
@@ -808,7 +816,7 @@ the note about it. Daily Work -> open a story -> **Notes** tab -> the paperclip 
 - The flag marks a file **Important**, and important files come first.
 - **Edit** changes a file's title, category, document date, Important and notes.
 - Group the files by **Category**, **Type**, **Year** or **All**, sort them, and search names and categories.
-  Each band folds, and **Expand all** / **Collapse all** work them all. Arrange drags the category bands.
+  Each band folds, and the **Fold All icon** works them all. Arrange drags the category bands.
   The preview view shows the list and the file side by side, and **Rows** or **Cards** changes the layout.
   Echo remembers all of this.
 - **View** reads a file right there without letting anything in it run. **Reader**, **Download**,
@@ -870,7 +878,7 @@ never opens). The same note twice on the same day is refused, so a double tap ca
 show (the Stories and Days views, the story's Notes tab, View), each note is rolled up to one line: its
 day and its label. Leave the label blank and the line is the note's first line. Tap the line to roll the
 note down and read the rest; Echo remembers which ones you rolled down. Two or more notes on a story get
-**Open all**. The story form shows each note's label above it. Printed notes show the label in bold over
+the **Fold All icon**. The story form shows each note's label above it. Printed notes show the label in bold over
 the text.
 
 **A label with no note** (since 12/10/2026, Story 7066). A note with a label and nothing written saves: the
@@ -1209,7 +1217,7 @@ Since 12/08/2026 (Echo 1.35.0, Story 7015), every update tells you what it broug
 - **The Release Notes page.** On Quick Launch (the **Release Notes** tile, added once by the update. Remove
   it and it stays removed) and on the main menu: Echo -> Release Notes. Every version is a card, folded each
   time you come. Tap one to read it. Versions you have not read yet carry a green **New** mark.
-  **Open all** / **Fold all** works them all, and **I've read these** clears the New marks. **Print** makes a
+  The **Fold All icon** works them all, and **I've read these** clears the New marks. **Print** makes a
   report of the versions you opened, or of every version when none is open.
 - What you have read is kept per person, in Echo's database, so every browser you use agrees. Someone else
   signing in to the same Echo has their own.
@@ -1376,7 +1384,7 @@ Main menu -> Echo -> Settings:
     than its parts.
   - The database step is broken into its parts (tables, procedures, triggers and so on), so you can see which
     part is slow.
-  - Echo remembers which cards you opened. **Fold all** / **Open all** works them all; **Print** prints what the
+  - Echo remembers which cards you opened. The **Fold All icon** works them all; **Print** prints what the
     page shows.
   - **Sorting** (since 12/11/2026, Leonardo Story 7073). Tap any column heading to sort by it: **Time**,
     **Share of the whole**, **Average**, **Longest**, **Steps** and **In** sort by the number, largest first. Tap
