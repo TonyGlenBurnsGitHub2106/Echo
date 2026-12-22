@@ -46,6 +46,9 @@ public class EchoBackupClock {
 
     /** One check: does nothing unless backups are on and no backup from the last seven days exists. */
     String check() {
+        // Story 7147: empty any unencrypted staging copy left behind (the old one in C:\Users\Public included) at
+        // every check, so an update fixes it within minutes of Echo starting, not at the next weekly backup.
+        try { backup.tidyStaging(); } catch (RuntimeException ex) { /* never stops the check */ }
         try {
             if (!backup.enabled()) return "off";
             if (!backup.due(LocalDateTime.now())) return "not due";

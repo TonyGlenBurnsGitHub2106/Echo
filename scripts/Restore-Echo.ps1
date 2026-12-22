@@ -143,7 +143,11 @@ $side = [bool]$AsDatabase
 if ($side) { Assert-EchoDatabaseName $AsDatabase; if ($AsDatabase -eq $liveDb) { throw "-AsDatabase must be a NEW name, not Echo's own database ($liveDb). For the real restore leave -AsDatabase out." } }
 
 # The working folder must be one SQL Server can read the database backup from: the same staging place Echo backs up to.
-$work = Join-Path (Join-Path $env:PUBLIC 'Echo Backup Staging') "restore-$stamp"
+# Story 7147: Echo's own backup-staging folder, locked to you, SYSTEM, Administrators and SQL Server (it was
+# C:\Users\Public, which every local sign-in may read, and this copy is NOT encrypted).
+$sc = New-EchoConnection -SqlServer $SqlServer -Database 'master'
+try { $stagingDir = Get-EchoBackupStaging $root $sc } finally { $sc.Close() }
+$work = Join-Path $stagingDir "restore-$stamp"
 New-Item -ItemType Directory -Force -Path $work | Out-Null
 $zip = Join-Path $work 'backup.zip'
 Write-Host "== Opening $File"

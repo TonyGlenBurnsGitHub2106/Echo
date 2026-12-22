@@ -82,4 +82,27 @@ class EchoBackupClockSpec extends EchoSpockBaseSpec {
         expect:
         clock.check() == 'error: folder gone'
     }
+
+    def "every check should first empty any staging copy left behind, even with backups off"() {
+
+        given:
+        backup.enabled() >> false
+
+        when:
+        clock.check()
+
+        then:
+        1 * backup.tidyStaging()
+    }
+
+    def "a failure while tidying should never stop the check"() {
+
+        given:
+        backup.tidyStaging() >> { throw new IllegalStateException('disk said no') }
+        backup.enabled() >> true
+        backup.due(_) >> false
+
+        expect:
+        clock.check() == 'not due'
+    }
 }

@@ -12,6 +12,8 @@ src/main/resources/application-local.properties
 EchoFiles/
 logs/
 backups/
+# Story 7147: where SQL Server writes the database copy a backup or restore works from (locked, emptied after use).
+backup-staging/
 lib/
 
 # WinSW runtime logs churn on every restart; the wrapper exe + xml stay tracked.

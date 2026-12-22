@@ -135,6 +135,9 @@ try {
 # made once and kept; neither ever stops Echo from starting.
 try { $null = Initialize-EchoLoginVault $root } catch { Write-Warning "The login vault key could not be checked: $($_.Exception.Message)" }
 try { $null = Initialize-EchoReleaseTrust $root } catch { Write-Warning "The release key could not be checked: $($_.Exception.Message)" }
+# Story 7147: config\ holds the keys; lock it to the person, SYSTEM and Administrators once (here, so an update
+# brings it without a new install). Never stops Echo from starting.
+try { $locked = Protect-EchoConfigFolder $root; if ($locked) { Write-StartLog $locked } } catch { Write-StartLog "could not check config's permissions: $($_.Exception.Message)" }
 
 $javaw = Join-Path $info.javaHome 'bin\javaw.exe'
 if (-not (Test-Path $javaw)) { $javaw = Join-Path $info.javaHome 'bin\java.exe' }

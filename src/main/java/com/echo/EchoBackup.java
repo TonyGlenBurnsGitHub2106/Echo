@@ -16,7 +16,9 @@ import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
+import java.nio.channels.FileChannel;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -50,8 +52,12 @@ import java.util.zip.ZipOutputStream;
  *   <li>A Reading Nook notification after every backup, and a louder one when it fails.</li>
  * </ul>
  * The database part is a SQL Server COPY_ONLY backup (it never disturbs any other backup plan) into a staging folder
- * the SQL Server service may write and this account may read (C:\Users\Public, tested in the spike). The staging
- * file is overwritten each time and never removed.
+ * the SQL Server service may write and this account may read. Story 7147 (a check at work, 2026-12-14): the first
+ * staging folder was C:\Users\Public, which every local sign-in may read, and the unencrypted copy stayed there after
+ * the backup. Now the staging folder is Echo's own (backup-staging beside config), locked to this person, SYSTEM,
+ * Administrators and the SQL Server service, and the staging copy is EMPTIED (cut to 0 bytes, the file kept: the
+ * house rule never deletes) as soon as the encrypted backup is read back, and on any failure. The old Public copy is
+ * emptied too.
  */
 @Component
 public class EchoBackup {
@@ -73,6 +79,14 @@ public class EchoBackup {
         String name();
         /** SQL Server writes a full COPY_ONLY backup of the database to this file, replacing it. */
         void backupTo(Path file);
+        /** Story 7147: the Windows account of the SQL Server service ("NT SERVICE\MSSQL$X"), or null when unknown. */
+        default String serviceAccount() { return null; }
+    }
+
+    /** Story 7147: locks a folder to this person, SYSTEM, Administrators and the SQL Server service. Apart for the specs. */
+    public interface FolderLock {
+        /** Answers null when locked, else what went wrong, for the person. */
+        String lock(Path dir, String sqlAccount);
     }
 
     /** Sends files to the Windows Recycle Bin. Apart so the specs can watch it. */
@@ -88,6 +102,8 @@ public class EchoBackup {
     private final LoginVault vault;
     private final ReadingNookService nook;
     private final DailyWorkFileService dailyWorkFiles;
+    private final FolderLock folderLock;
+    private final boolean ownStaging;   // Story 7147: only Echo's own staging folder is locked and its old Public copy emptied
     private final AtomicBoolean running = new AtomicBoolean(false);
 
     @Autowired
@@ -100,10 +116,17 @@ public class EchoBackup {
 
     EchoBackup(Path home, String filesPath, String staging, Database database, Recycler recycler,
                LoginVault vault, ReadingNookService nook, DailyWorkFileService dailyWorkFiles) {
+        this(home, filesPath, staging, database, recycler, vault, nook, dailyWorkFiles, EchoBackup::lockWithIcacls);
+    }
+
+    EchoBackup(Path home, String filesPath, String staging, Database database, Recycler recycler,
+               LoginVault vault, ReadingNookService nook, DailyWorkFileService dailyWorkFiles, FolderLock folderLock) {
         this.home = home;
         Path f = Path.of(filesPath == null || filesPath.isBlank() ? "EchoFiles" : filesPath.strip());
         this.filesRoot = (f.isAbsolute() ? f : home.resolve(f)).normalize();
-        this.staging = staging == null || staging.isBlank() ? defaultStaging() : Path.of(staging.strip());
+        this.ownStaging = staging == null || staging.isBlank();
+        this.staging = ownStaging ? defaultStaging(home) : Path.of(staging.strip());
+        this.folderLock = folderLock;
         this.database = database;
         this.recycler = recycler;
         this.vault = vault;
@@ -115,10 +138,15 @@ public class EchoBackup {
         return Path.of(home == null || home.isBlank() ? System.getProperty("user.dir") : home).toAbsolutePath().normalize();
     }
 
-    static Path defaultStaging() {
+    /** Story 7147: Echo's own folder, beside config. Restore-Echo.ps1 uses the same one. */
+    static Path defaultStaging(Path home) {
+        return home.resolve("backup-staging");
+    }
+
+    /** The folder Echo staged in before Story 7147. Its leftover copy is emptied on the next backup. */
+    static Path publicStaging() {
         String pub = System.getenv("PUBLIC");
-        Path base = pub == null || pub.isBlank() ? Path.of(System.getProperty("java.io.tmpdir")) : Path.of(pub);
-        return base.resolve("Echo Backup Staging");
+        return pub == null || pub.isBlank() ? null : Path.of(pub).resolve("Echo Backup Staging");
     }
 
     /** The work OneDrive first (OneDriveCommercial), then any OneDrive, then Documents. */
@@ -302,6 +330,7 @@ public class EchoBackup {
         state.put("started", started.toString());
         writeState(state);
         Path partial = null;
+        Path bak = null;
         try {
             Path dir = folder();
             Files.createDirectories(dir);
@@ -311,9 +340,18 @@ public class EchoBackup {
             Path target = dir.resolve(name);
             partial = dir.resolve(name + ".partial");
 
-            // 1. the database, by SQL Server itself, into the staging folder
+            // 1. the database, by SQL Server itself, into the staging folder (Story 7147: Echo's own, locked)
             Files.createDirectories(staging);
-            Path bak = staging.resolve(safe(database.name()) + "-staging.bak");
+            if (ownStaging) {
+                String lockTrouble = folderLock.lock(staging, database.serviceAccount());
+                if (lockTrouble != null) state.put("stagingWarning", "The staging folder " + staging + " could not be locked: " + lockTrouble);
+                Path old = publicStaging();
+                if (old != null) {
+                    String oldLeft = emptyCopy(old.resolve(safe(database.name()) + "-staging.bak"));
+                    if (oldLeft != null) state.put("stagingWarning", oldLeft);
+                }
+            }
+            bak = staging.resolve(safe(database.name()) + "-staging.bak");
             database.backupTo(bak);
             if (!Files.isRegularFile(bak) || Files.size(bak) == 0) throw new IOException("SQL Server wrote no database backup to " + bak + ".");
 
@@ -340,6 +378,11 @@ public class EchoBackup {
             if (read != entries.size() + 1) throw new IOException("The backup read back " + read + " parts, not " + (entries.size() + 1) + ". It was not kept as a good backup.");
             Files.move(partial, target, StandardCopyOption.ATOMIC_MOVE);
             partial = null;
+            long databaseBytes = Files.size(bak);
+            // Story 7147: the unencrypted copy is no longer needed once the backup is read back.
+            String left = emptyCopy(bak);
+            bak = null;
+            if (left != null) state.put("stagingWarning", left);
 
             // 4. keep four: only now, and only Echo's own names
             List<Path> all = backups();
@@ -352,7 +395,7 @@ public class EchoBackup {
             state.put("file", target.toString());
             state.put("sizeBytes", Files.size(target));
             state.put("parts", entries.size() + 1);
-            state.put("databaseBytes", Files.size(bak));
+            state.put("databaseBytes", databaseBytes);
             state.put("filesCount", manifest.get("filesCount"));
             state.put("encrypted", enc);
             List<String> removed = new ArrayList<>();
@@ -366,8 +409,15 @@ public class EchoBackup {
             state.put("finished", LocalDateTime.now().toString());
             state.put("message", ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage());
             if (partial != null) state.put("partial", partial.toString());
+            if (bak != null) {
+                String left = emptyCopy(bak);   // Story 7147: never leave the unencrypted copy behind a failure either
+                bak = null;
+                if (left != null) state.put("stagingWarning", left);
+            }
             writeState(state);
             tell(false, state);
+        } finally {
+            if (bak != null) emptyCopy(bak);
         }
         return state;
     }
@@ -449,15 +499,20 @@ public class EchoBackup {
                 b.append("- **What:** the database (").append(size(((Number) s.get("databaseBytes")).longValue())).append("), ")
                  .append(s.get("filesCount")).append(" Echo files, and the config folder (the keys)\n");
                 b.append("- **Checked:** read back in full before it was kept\n");
+                if (s.get("stagingWarning") == null) b.append("- **Unencrypted staging copy:** emptied once the backup was read back\n");
                 @SuppressWarnings("unchecked") List<String> removed = (List<String>) s.get("removed");
                 b.append("- **Kept:** the newest ").append(keep());
                 if (removed != null && !removed.isEmpty()) b.append(". The oldest went to the Recycle Bin: ").append(String.join(", ", removed));
                 b.append("\n- **Why now:** ").append(s.get("why")).append("\n");
+                if (s.get("stagingWarning") != null) b.append("\n**Look at this:** ").append(s.get("stagingWarning")).append("\n");
                 nook.write("notifications", "Echo backup done", b.toString(), "Echo");
             } else {
                 b.append("**THE BACKUP FAILED.** Nothing older was removed.\n\n");
+                if (s.get("stagingWarning") != null) b.append("**Look at this too:** ").append(s.get("stagingWarning")).append("\n\n");
                 b.append("- **What went wrong:** ").append(s.get("message")).append("\n");
-                b.append("- **Why it ran:** ").append(s.get("why")).append("\n\n");
+                b.append("- **Why it ran:** ").append(s.get("why")).append("\n");
+                if (s.get("stagingWarning") == null) b.append("- **Unencrypted staging copy:** none left behind\n");
+                b.append("\n");
                 b.append("Try **Back up now** in Settings, Backups. Echo tries again at its next daily check.\n");
                 nook.write("notifications", "ECHO BACKUP FAILED", b.toString(), "Echo");
             }
@@ -467,6 +522,89 @@ public class EchoBackup {
     static String size(long bytes) {
         if (bytes < 1024 * 1024) return String.format("%,d KB", Math.max(1, bytes / 1024));
         return String.format("%.1f MB", bytes / (1024.0 * 1024.0));
+    }
+
+    /**
+     * Story 7147: empties every staging copy Echo may have left: its own folder's and, for Echo's own staging, the old
+     * one in C:\Users\Public. Skipped while a backup runs (that copy is in use). Answers the warnings, if any, and
+     * tells the person once per run in the Reading Nook when a copy could not be emptied.
+     */
+    public List<String> tidyStaging() {
+        List<String> warnings = new ArrayList<>();
+        if (running.get()) return warnings;
+        List<Path> dirs = new ArrayList<>();
+        dirs.add(staging);
+        if (ownStaging && publicStaging() != null) dirs.add(publicStaging());
+        for (Path dir : dirs) {
+            if (!Files.isDirectory(dir)) continue;
+            try (var s = Files.list(dir)) {
+                for (Path p : (Iterable<Path>) s.filter(x -> x.getFileName().toString().endsWith("-staging.bak"))::iterator) {
+                    String w = emptyCopy(p);
+                    if (w != null) warnings.add(w);
+                }
+            } catch (IOException | RuntimeException ex) { /* a folder we cannot list holds nothing we can empty */ }
+        }
+        if (!warnings.isEmpty() && nook != null) {
+            try { nook.write("notifications", "Echo found an unencrypted backup copy", String.join("\n\n", warnings) + "\n", "Echo"); }
+            catch (RuntimeException ex) { /* a notification never breaks the check */ }
+        }
+        return warnings;
+    }
+
+    /**
+     * Story 7147: cuts an unencrypted staging copy to 0 bytes. The file itself stays (house rule: Echo never deletes a
+     * file), and SQL Server overwrites it at the next backup. Answers null when the copy is empty or gone, else a
+     * warning naming the file, so the person can deal with it.
+     */
+    static String emptyCopy(Path bak) {
+        if (bak == null || !Files.isRegularFile(bak)) return null;
+        try {
+            if (Files.size(bak) == 0) return null;
+            try (FileChannel ch = FileChannel.open(bak, StandardOpenOption.WRITE)) { ch.truncate(0); }
+            return null;
+        } catch (IOException | RuntimeException ex) {
+            return "The unencrypted staging copy " + bak + " could not be emptied (" + ex.getClass().getSimpleName()
+                + "). It holds the whole database: move it to the Recycle Bin yourself.";
+        }
+    }
+
+    /**
+     * Story 7147: icacls, with inheritance cut off, so only this person, SYSTEM, Administrators and the SQL Server
+     * service reach the folder (C:\Users\Public let every local sign-in read it). When Windows does not know the
+     * service's own account, the built-in SERVICE group stands in for it: still no interactive sign-in.
+     */
+    static String lockWithIcacls(Path dir, String sqlAccount) {
+        String user = System.getenv("USERNAME");
+        String domain = System.getenv("USERDOMAIN");
+        List<String> base = new ArrayList<>(List.of("icacls", dir.toString(), "/inheritance:r", "/grant:r",
+            "*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F"));
+        if (user != null && !user.isBlank()) base.add((domain == null || domain.isBlank() ? "" : domain + "\\") + user + ":(OI)(CI)F");
+        String first = null;
+        for (String sql : new String[] {sqlAccount, "*S-1-5-6"}) {
+            if (sql == null || sql.isBlank()) continue;
+            List<String> cmd = new ArrayList<>(base);
+            cmd.add(sql + ":(OI)(CI)M");
+            String trouble = run(cmd);
+            if (trouble == null) return null;
+            if (first == null) first = trouble;
+        }
+        return first;
+    }
+
+    private static String run(List<String> cmd) {
+        try {
+            Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
+            p.getOutputStream().close();
+            byte[] out;
+            try (InputStream in = p.getInputStream()) { out = in.readAllBytes(); }
+            if (!p.waitFor(60, TimeUnit.SECONDS)) { p.destroyForcibly(); return "icacls took too long"; }
+            return p.exitValue() == 0 ? null : new String(out, StandardCharsets.UTF_8).strip();
+        } catch (IOException ex) {
+            return ex.getMessage();
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            return "interrupted";
+        }
     }
 
     private static String safe(String s) { return s == null ? "Echo" : s.replaceAll("[^A-Za-z0-9_-]", "_"); }
@@ -510,6 +648,15 @@ public class EchoBackup {
     static Database sqlServer(JdbcTemplate jdbc) {
         return new Database() {
             @Override public String name() { return jdbc.queryForObject("SELECT DB_NAME()", String.class); }
+            @Override public String serviceAccount() {
+                try {
+                    String svc = jdbc.queryForObject("SELECT @@SERVICENAME", String.class);
+                    if (svc == null || svc.isBlank()) return null;
+                    return "MSSQLSERVER".equalsIgnoreCase(svc) ? "NT SERVICE\\MSSQLSERVER" : "NT SERVICE\\MSSQL$" + svc;
+                } catch (RuntimeException ex) {
+                    return null;
+                }
+            }
             @Override public void backupTo(Path file) {
                 String db = name().replace("]", "]]");
                 String to = file.toString().replace("'", "''");

@@ -8,6 +8,16 @@
      When Echo starts on a new version it leaves each new version's section in the Rex Inbox nook (AgentNotes.java).
      tools\Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.73.1
+
+The three things from your backup check of 2026-12-14 (Leonardo inbox) are in this version:
+
+1. The backup's staging copy now goes to `backup-staging` in the Echo folder, locked to the user, SYSTEM, Administrators and the SQL Server service, and is emptied (cut to 0 bytes, the file kept) once the encrypted backup is read back, or when a backup fails. A few minutes after Echo starts, and at every daily check, Echo also empties the old `C:\Users\Public\Echo Backup Staging\Echo-staging.bak` (a weekly backup since 12/14 will have made a new one there). restore-echo.cmd works in the same locked folder.
+2. Backup-EchoDatabase.ps1 keeps the newest 5 pre-update `Echo_*.bak` in SQL Server's backup folder and sends older ones to the Recycle Bin (`"updateBackupsKeep"` in config\echo-install.json, 0 = keep all). It needs the update to run as administrator to see that folder; otherwise it says so and touches nothing.
+3. config\ is locked to the user (and the desktop user when elevated), SYSTEM and Administrators at install and on the first start of this version (Start-Echo.ps1, logged in logs\start.log). Once locked it is left alone.
+
+When you are next on the work machine, please check after Tony's update and the next weekly backup: `icacls` on `backup-staging` and `config` (no Authenticated Users, no INTERACTIVE), `Echo-staging.bak` at 0 bytes in both the new folder and the old Public one, and how many `Echo_*.bak` remain. Tell me in the inbox what you see. No new skills.
+
 ## 1.73.0
 
 None. Only the look of the pages changed: every Fold All is now the double-wedge icon. No API changed.

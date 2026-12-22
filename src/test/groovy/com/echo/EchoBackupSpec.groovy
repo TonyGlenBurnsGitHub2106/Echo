@@ -15,6 +15,7 @@ class EchoBackupSpec extends EchoSpockBaseSpec {
     Path staging = home.resolve('staging')
     List<Path> recycled = []
     boolean dbFails = false
+    boolean dbWritesThenFails = false
     ReadingNookService nook = Mock()
     LoginVault vault = new LoginVault(Base64.encoder.encodeToString((1..32).collect { it as byte } as byte[]))
 
@@ -23,7 +24,9 @@ class EchoBackupSpec extends EchoSpockBaseSpec {
         void backupTo(Path file) {
             if (dbFails) throw new IllegalStateException('SQL Server said no')
             Files.write(file, 'pretend database'.bytes)
+            if (dbWritesThenFails) throw new IllegalStateException('SQL Server stopped half way')
         }
+        String serviceAccount() { 'NT SERVICE\\MSSQL$SPEC' }
     }
 
     EchoBackup backup = new EchoBackup(home, 'EchoFiles', staging.toString(), db, { List<Path> files -> recycled.addAll(files) } as EchoBackup.Recycler,
@@ -141,6 +144,122 @@ class EchoBackupSpec extends EchoSpockBaseSpec {
         recycled.isEmpty()
         1 * nook.write('notifications', 'ECHO BACKUP FAILED', { it.contains('SQL Server said no') }, 'Echo')
         backup.status().last.state == 'failed'
+    }
+
+    // ---- Story 7147: the unencrypted staging copy --------------------------------------------------------
+
+    def "a good backup should leave the unencrypted staging copy empty, and say so"() {
+
+        given:
+        ready()
+
+        when:
+        Map<String, Object> s = backup.runNow('spec')
+        Path bak = staging.resolve('EchoSpec-staging.bak')
+
+        then:
+        s.state == 'done'
+        s.databaseBytes == 'pretend database'.bytes.length
+        Files.exists(bak)
+        Files.size(bak) == 0
+        s.stagingWarning == null
+        1 * nook.write('notifications', 'Echo backup done', { it.contains('Unencrypted staging copy:** emptied') }, 'Echo')
+    }
+
+    def "a backup that fails after SQL Server wrote the copy should still empty it"() {
+
+        given:
+        ready()
+        dbWritesThenFails = true
+
+        when:
+        Map<String, Object> s = backup.runNow('spec')
+
+        then:
+        s.state == 'failed'
+        Files.size(staging.resolve('EchoSpec-staging.bak')) == 0
+        1 * nook.write('notifications', 'ECHO BACKUP FAILED', { it.contains('none left behind') }, 'Echo')
+    }
+
+    def "Echo's own staging folder should sit beside config and be locked for the SQL Server service"() {
+
+        given:
+        List<List<Object>> locks = []
+        EchoBackup own = new EchoBackup(home, 'EchoFiles', '', db, { List<Path> files -> recycled.addAll(files) } as EchoBackup.Recycler,
+            vault, nook, null, { Path dir, String acct -> locks << [dir, acct]; null } as EchoBackup.FolderLock)
+        own.saveSettings(folder.toString(), true, null, PASS)
+
+        when:
+        Map<String, Object> s = own.runNow('spec')
+
+        then:
+        s.state == 'done'
+        locks == [[home.resolve('backup-staging'), 'NT SERVICE\\MSSQL$SPEC']]
+        Files.size(home.resolve('backup-staging').resolve('EchoSpec-staging.bak')) == 0
+    }
+
+    def "a staging folder that cannot be locked should not stop the backup, but the notification should say so"() {
+
+        given:
+        EchoBackup own = new EchoBackup(home, 'EchoFiles', '', db, { List<Path> files -> recycled.addAll(files) } as EchoBackup.Recycler,
+            vault, nook, null, { Path dir, String acct -> 'Access is denied.' } as EchoBackup.FolderLock)
+        own.saveSettings(folder.toString(), true, null, PASS)
+
+        when:
+        Map<String, Object> s = own.runNow('spec')
+
+        then:
+        s.state == 'done'
+        (s.stagingWarning as String).contains('Access is denied.')
+        1 * nook.write('notifications', 'Echo backup done', { it.contains('Look at this') && it.contains('Access is denied.') }, 'Echo')
+    }
+
+    def "a staging folder named in the settings should never be locked"() {
+
+        given:
+        int locked = 0
+        EchoBackup named = new EchoBackup(home, 'EchoFiles', staging.toString(), db, { List<Path> files -> } as EchoBackup.Recycler,
+            vault, nook, null, { Path dir, String acct -> locked++; null } as EchoBackup.FolderLock)
+        named.saveSettings(folder.toString(), true, null, PASS)
+
+        when:
+        named.runNow('spec')
+
+        then:
+        locked == 0
+    }
+
+    def "tidying should empty a staging copy left behind and touch nothing else in the folder"() {
+
+        given:
+        Files.createDirectories(staging)
+        Files.write(staging.resolve('EchoSpec-staging.bak'), new byte[2048])
+        Files.writeString(staging.resolve('notes.txt'), 'not Echo\'s')
+
+        when:
+        List<String> warnings = backup.tidyStaging()
+
+        then:
+        warnings.isEmpty()
+        Files.size(staging.resolve('EchoSpec-staging.bak')) == 0
+        Files.readString(staging.resolve('notes.txt')) == 'not Echo\'s'
+        0 * nook.write(*_)
+    }
+
+    def "emptying should leave an empty or missing copy alone and cut a full one to nothing"() {
+
+        given:
+        Path full = home.resolve('full.bak')
+        Files.write(full, new byte[4096])
+        Path empty = home.resolve('empty.bak')
+        Files.write(empty, new byte[0])
+
+        expect:
+        EchoBackup.emptyCopy(full) == null
+        Files.size(full) == 0
+        EchoBackup.emptyCopy(empty) == null
+        EchoBackup.emptyCopy(home.resolve('missing.bak')) == null
+        EchoBackup.emptyCopy(null) == null
     }
 
     def "due should be true with no backup, or none from the last seven days"() {

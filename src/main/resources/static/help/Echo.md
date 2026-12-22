@@ -1303,6 +1303,20 @@ Since 12/09/2026 (Echo 1.50.0, Story 7050), Echo backs itself up. Nobody has to 
   backups, not days, so even after months away you still have four.
 - **You are told:** a notification in the Reading Nook after every backup (where, how big, what it held), and a
   louder one, **ECHO BACKUP FAILED**, if one fails. A failed backup removes nothing.
+- **No unencrypted copy left behind:** SQL Server first writes the database into a folder of Echo's own,
+  `backup-staging` in the Echo folder, which only you, Windows (SYSTEM), administrators and the SQL Server service
+  may open. As soon as the encrypted backup is read back, and also when a backup fails, Echo empties that copy (the
+  file stays, at 0 bytes). Before 1.73.1 the copy sat in `C:\Users\Public\Echo Backup Staging`, open to anyone who
+  signs in to the computer, and was never emptied. A few minutes after Echo starts, and at its daily check, it
+  empties any copy left in either place.
+
+**Before every update:** Update Echo backs up the database first, into SQL Server's own backup folder (only
+administrators and the SQL Server service can open it). Echo keeps the newest **five** of those and sends older
+ones to the Recycle Bin, only files it named itself. To keep a different number, add `"updateBackupsKeep": 10` to
+`config\echo-install.json` (0 keeps them all).
+
+**The config folder** holds Echo's keys. Since 1.73.1 Echo locks it, at install and the first time it starts, so
+only you, Windows (SYSTEM) and administrators can open it (before, it took whatever the folder above it allowed).
 
 **Setting it up (once):** Main menu -> Echo -> Settings -> **Backups** -> **Backup settings**. Choose a passphrase
 (12 characters at least, typed twice), leave the folder blank for the OneDrive default, and **Save**. Until a

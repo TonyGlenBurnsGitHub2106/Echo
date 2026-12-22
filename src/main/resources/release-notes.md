@@ -6,6 +6,13 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.73.1 (2026-12-22)
+
+- **Backups no longer leave an unencrypted copy of the database behind.** SQL Server now writes its copy into `backup-staging` in the Echo folder, which only you, Windows, administrators and SQL Server can open, and Echo empties it as soon as the encrypted backup is checked (or the backup fails). The old copy in `C:\Users\Public\Echo Backup Staging` is emptied a few minutes after Echo starts on this version, and Echo checks again every day. The backup notification says the copy was emptied.
+- **Pre-update backups are kept to five.** Every update backs the database up first. Echo now keeps the newest five and sends older ones to the Recycle Bin (only its own). `"updateBackupsKeep"` in `config\echo-install.json` changes the number, 0 keeps all.
+- **The config folder (Echo's keys) is locked** to you, Windows and administrators, the first time Echo starts on this version.
+- **restore-echo.cmd** unpacks into the same locked folder, not `C:\Users\Public`.
+
 ## 1.73.0 (2026-12-18)
 
 - Everywhere in Echo, folding or opening a whole list is now one **icon**: the double wedge you know from Daily Work. The worded **Expand all** / **Collapse all** / **Open all** / **Fold all** buttons are gone: on a solution's Overview, Items, Log, Notes, Topics, Terms, Testing, QA, Configuration and Files tabs, on Daily Work, a story's notes, Reviews, Release Notes, Settings, Update Times and the dashboard. Hold the pointer on it to read what the next tap does.

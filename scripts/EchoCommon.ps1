@@ -1047,3 +1047,61 @@ function Initialize-EchoLoginVault([string]$Root) {
     else { Write-Host "  put the login vault key ($id) back into config\application-local.properties" -ForegroundColor Yellow }
     return $id
 }
+
+# ---- Story 7147: private folders -------------------------------------------------------------------------
+# A check at work (2026-12-14) found the backup's unencrypted staging copy in C:\Users\Public, which every local
+# sign-in may read, and config\ (the keys) open to Authenticated Users through the folder above it. These lock a
+# folder to the person, SYSTEM and Administrators (plus, for staging, the SQL Server service) with inheritance cut
+# off. Never throws: answers $null when done, else what went wrong.
+
+# The person's accounts: this process's and, when an administrator elevated it, the desktop user's too.
+function Get-EchoOwnerAccounts {
+    $list = @([Security.Principal.WindowsIdentity]::GetCurrent().Name)
+    $desk = Get-EchoDesktopAccount
+    if ($desk -and ($list -notcontains $desk)) { $list += $desk }
+    return $list
+}
+
+function Set-EchoPrivateFolder([string]$Path, [string[]]$ExtraModify = @()) {
+    try {
+        if (-not (Test-Path -LiteralPath $Path)) { New-Item -ItemType Directory -Force -Path $Path | Out-Null }
+        $grants = @('*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F')
+        foreach ($a in (Get-EchoOwnerAccounts)) { $grants += "${a}:(OI)(CI)F" }
+        foreach ($a in $ExtraModify) { if ($a) { $grants += "${a}:(OI)(CI)M" } }
+        $out = & icacls.exe $Path /inheritance:r /grant:r @grants 2>&1
+        if ($LASTEXITCODE -ne 0) { return (($out | Out-String).Trim()) }
+        return $null
+    } catch { return $_.Exception.Message }
+}
+
+# config\ holds the keys: once its ACL is protected (inheritance cut) it is left alone, so a person may widen it.
+function Protect-EchoConfigFolder([string]$Root) {
+    $cfg = Join-Path $Root 'config'
+    if (-not (Test-Path -LiteralPath $cfg)) { return $null }
+    try { if ((Get-Acl -LiteralPath $cfg).AreAccessRulesProtected) { return $null } } catch { }
+    $why = Set-EchoPrivateFolder $cfg
+    if ($why) { return "config could not be locked to you, SYSTEM and Administrators: $why" }
+    return 'locked config to you, SYSTEM and Administrators (Story 7147)'
+}
+
+# The SQL Server service's own account (NT SERVICE\MSSQL$X), or $null.
+function Get-EchoSqlServiceAccount($conn) {
+    try {
+        $svc = [string](Invoke-EchoScalar $conn 'SELECT @@SERVICENAME')
+        if (-not $svc) { return $null }
+        if ($svc -eq 'MSSQLSERVER') { return 'NT SERVICE\MSSQLSERVER' }
+        return "NT SERVICE\MSSQL`$$svc"
+    } catch { return $null }
+}
+
+# Echo's backup staging folder (EchoBackup.java uses the same), locked; SQL Server reads and writes it.
+# When Windows does not know the service's own account, the SERVICE group (S-1-5-6) stands in.
+function Get-EchoBackupStaging([string]$Root, $conn) {
+    $dir = Join-Path $Root 'backup-staging'
+    $svc = Get-EchoSqlServiceAccount $conn
+    $why = $null
+    if ($svc) { $why = Set-EchoPrivateFolder $dir @($svc) }
+    if (-not $svc -or $why) { $why = Set-EchoPrivateFolder $dir @('*S-1-5-6') }
+    if ($why) { Write-Warning "The backup staging folder could not be locked: $why" }
+    return $dir
+}
