@@ -137,7 +137,16 @@ try { $null = Initialize-EchoLoginVault $root } catch { Write-Warning "The login
 try { $null = Initialize-EchoReleaseTrust $root } catch { Write-Warning "The release key could not be checked: $($_.Exception.Message)" }
 # Story 7147: config\ holds the keys; lock it to the person, SYSTEM and Administrators once (here, so an update
 # brings it without a new install). Never stops Echo from starting.
-try { $locked = Protect-EchoConfigFolder $root; if ($locked) { Write-StartLog $locked } } catch { Write-StartLog "could not check config's permissions: $($_.Exception.Message)" }
+try {
+    $locked = Protect-EchoConfigFolder $root
+    if ($locked) { Write-StartLog $locked }
+    # Usually because install.cmd made config\ as administrator: a normal start may not change it. Say so once.
+    $told = Join-Path $root 'logs\config-lock-told.txt'
+    if ($locked -and $locked.StartsWith('config could not') -and -not (Test-Path $told)) {
+        Write-EchoNotification $root 'Echo: one step to lock the config folder' ("Echo keeps its keys in the **config** folder. Since 1.73.1 it locks that folder so only you, Windows and administrators can open it, but this start was not allowed to (the folder was made by an administrator).`n`n**Do this once:** right-click **lock-config.cmd** in the Echo folder and choose **Run as administrator**.`n`nWhat Windows said: $locked`n")
+        Set-Content -Path $told -Value (Get-Date -Format 's') -Encoding ASCII
+    }
+} catch { Write-StartLog "could not check config's permissions: $($_.Exception.Message)" }
 
 $javaw = Join-Path $info.javaHome 'bin\javaw.exe'
 if (-not (Test-Path $javaw)) { $javaw = Join-Path $info.javaHome 'bin\java.exe' }

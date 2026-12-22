@@ -6,6 +6,10 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.73.2 (2026-12-22)
+
+- **lock-config.cmd** locks the config folder when Echo itself is not allowed to (the folder was made by an administrator at install). Echo leaves one notification when that is the case: right-click **lock-config.cmd** in the Echo folder and choose **Run as administrator**, once.
+
 ## 1.73.1 (2026-12-22)
 
 - **Backups no longer leave an unencrypted copy of the database behind.** SQL Server now writes its copy into `backup-staging` in the Echo folder, which only you, Windows, administrators and SQL Server can open, and Echo empties it as soon as the encrypted backup is checked (or the backup fails). The old copy in `C:\Users\Public\Echo Backup Staging` is emptied a few minutes after Echo starts on this version, and Echo checks again every day. The backup notification says the copy was emptied.

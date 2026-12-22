@@ -30,6 +30,7 @@ start at sign-in (on unless you switch it off, see *Starting with Windows*), whi
 | `stop-echo.cmd` | Stops it. |
 | `update-echo.cmd` | Gets the newest Echo, backs up the database, updates it and restarts -- the same as **Settings -> Update Echo**. Nothing is compiled: it downloads the finished program. If the new Echo does not start, the one you had is put back. |
 | `backup-echo.cmd` | Backs up the Echo database to a dated file. |
+| `lock-config.cmd` | Locks the config folder (Echo's keys) to you, Windows and administrators. Run it once as administrator when Echo's notification asks (see **Backups** below). |
 | `restore-echo.cmd` | Puts one of Echo's own weekly backups back (see **Backups** below): the database, Echo's files and the login key. Run it as administrator. Add `-AsDatabase <new name>` to restore beside Echo instead, to look or to test, touching nothing that runs. |
 | `uninstall-echo.cmd` | Takes Echo off the computer again: backs up the database, removes it and Echo's SQL login (kept if another Echo database on that SQL Server still uses it), and moves Echo's settings, logs and files to the Recycle Bin. Run it as administrator. It asks twice before it changes anything: type YES, then type the database name (it tells you how many solutions go with it). Run `install.cmd` to put it back. |
 | `set-password.cmd` | Sets a new password (or creates another sign-in). Also how a forgotten password is reset. A password too short or typed differently twice is asked for again; Enter with nothing typed cancels. |
@@ -1315,8 +1316,10 @@ administrators and the SQL Server service can open it). Echo keeps the newest **
 ones to the Recycle Bin, only files it named itself. To keep a different number, add `"updateBackupsKeep": 10` to
 `config\echo-install.json` (0 keeps them all).
 
-**The config folder** holds Echo's keys. Since 1.73.1 Echo locks it, at install and the first time it starts, so
-only you, Windows (SYSTEM) and administrators can open it (before, it took whatever the folder above it allowed).
+**The config folder** holds Echo's keys. Since 1.73.1 Echo locks it, at install and when it starts, so only you,
+Windows (SYSTEM) and administrators can open it (before, it took whatever the folder above it allowed). When install.cmd
+made the folder as administrator, a normal start is not allowed to change it: Echo then leaves one notification, and
+you run `lock-config.cmd` in the Echo folder once, as administrator.
 
 **Setting it up (once):** Main menu -> Echo -> Settings -> **Backups** -> **Backup settings**. Choose a passphrase
 (12 characters at least, typed twice), leave the folder blank for the OneDrive default, and **Save**. Until a
