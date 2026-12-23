@@ -6,6 +6,10 @@
          - one change per line, in the words of someone who uses Echo
      Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.73.3 (2026-12-23)
+
+- Daily Work: a story's status button (Open, In Progress, Done, Closed) keeps what you set it to. Before, if the list redrew during the two seconds before the save, the change was lost and the story showed Open again. Leaving the page right after a tap now saves at once too.
+
 ## 1.73.2 (2026-12-22)
 
 - **lock-config.cmd** locks the config folder when Echo itself is not allowed to (the folder was made by an administrator at install). Echo leaves one notification when that is the case: right-click **lock-config.cmd** in the Echo folder and choose **Run as administrator**, once.

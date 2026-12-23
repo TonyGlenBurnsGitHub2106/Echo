@@ -9,6 +9,9 @@
  *   DWStatus.onSaved = fn(id, code) the page redraws after a save (set by each page)
  *   DWStatus.pending()              how many stories still wait for their save
  *
+ * Leonardo Story 7154 (2026-12-23): the waiting status lives with its timer (a redraw keeps it), and hiding or
+ * leaving the page saves at once.
+ *
  * One click listener for every page, in the capture phase, so a tap never also folds the story's card or band.
  */
 (function () {
@@ -18,9 +21,12 @@
     var ORDER = ['open', 'inprogress', 'done', 'closed'];
     var LABEL = { open: 'Open', inprogress: 'In Progress', done: 'Done', closed: 'Closed' };
     var IDLE_MS = 2000;
-    var mTimers = {};   // story id -> { timer, from }
+    var mTimers = {};   // story id -> { timer, from, to }
 
     function codeOf(e) {
+        // Leonardo Story 7154: a tap still waiting for its save wins, so a redraw inside the wait keeps it.
+        var w = e && mTimers[String(e.id)];
+        if (w && w.to) return w.to;
         var s = String((e && e.status) || '').toLowerCase();
         if (ORDER.indexOf(s) >= 0) return s;
         return e && e.resolvedDate ? 'closed' : 'open';
@@ -46,9 +52,10 @@
     async function save(id) {
         var w = mTimers[id];
         delete mTimers[id];
-        var btn = document.querySelector('[data-dw-status="' + id + '"]');
-        var code = btn ? btn.getAttribute('data-code') : null;
-        if (!code || !w || code === w.from) {   // stepped all the way round: nothing to save
+        // Leonardo Story 7154: the status to save is the one the taps reached, kept with the timer. It used to be
+        // read off the button, and a list redrawn inside the 2-second wait drew the OLD status, so nothing saved.
+        var code = w ? w.to : null;
+        if (!code || code === w.from) {   // stepped all the way round: nothing to save
             Array.prototype.forEach.call(document.querySelectorAll('[data-dw-status="' + id + '"]'), function (b) { b.classList.remove('waiting'); });
             return;
         }
@@ -74,10 +81,18 @@
         var w = mTimers[id];
         if (w) window.clearTimeout(w.timer); else w = mTimers[id] = { from: from };
         var code = next(from);
+        w.to = code;
         w.timer = window.setTimeout(function () { save(id); }, IDLE_MS);
         // Every button for this story on the page steps together (a card head and its body, say).
         Array.prototype.forEach.call(document.querySelectorAll('[data-dw-status="' + id + '"]'), function (b) { paint(b, code); });
     }, true);
+
+    // Leonardo Story 7154: leaving or hiding the page inside the wait saves at once instead of losing the tap.
+    function saveAllNow() {
+        Object.keys(mTimers).forEach(function (id) { window.clearTimeout(mTimers[id].timer); save(id); });
+    }
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') saveAllNow(); });
+    window.addEventListener('pagehide', saveAllNow);
 
     window.DWStatus = {
         ORDER: ORDER, LABEL: LABEL, IDLE_MS: IDLE_MS,

@@ -8,6 +8,10 @@
      When Echo starts on a new version it leaves each new version's section in the Rex Inbox nook (AgentNotes.java).
      tools\Publish-EchoRelease.ps1 refuses to publish a version that has no section here. -->
 
+## 1.73.3
+
+None.
+
 ## 1.73.2
 
 Found on the first real run: config\ made by install.cmd belongs to the Administrators group, so a normal Echo start may not lock it (logs\start.log: "config could not be locked ... Access is denied"). Echo now leaves Tony one notification asking him to run the new `lock-config.cmd` as administrator once (an admin prompt, his to do). After he has, `icacls config` should show only the user, SYSTEM and Administrators. The staging-copy fix works without admin: on the home machine both old Public copies were emptied five minutes after the update. No new skills.
